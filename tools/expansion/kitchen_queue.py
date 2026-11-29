@@ -32,6 +32,10 @@ def compile_helper():
         graphics = directory/'Graphics.java'
         graphics.write_text('package javax.microedition.lcdui; public class Graphics {'
                             'public void setColor(int c) {}}', encoding='ascii')
+        rms=directory/'RecordStore.java'
+        rms.write_text('package javax.microedition.rms; public class RecordStore {public static RecordStore openRecordStore(String n,boolean c)throws RecordStoreException{return null;} public int getNumRecords()throws RecordStoreException{return 0;} public byte[] getRecord(int i)throws RecordStoreException{return null;} public int addRecord(byte[] b,int o,int n)throws RecordStoreException{return 0;} public void setRecord(int i,byte[] b,int o,int n)throws RecordStoreException{} public void closeRecordStore()throws RecordStoreException{}}',encoding='ascii')
+        err=directory/'RecordStoreException.java';err.write_text('package javax.microedition.rms; public class RecordStoreException extends Exception {}',encoding='ascii')
+        missing=directory/'RecordStoreNotFoundException.java';missing.write_text('package javax.microedition.rms; public class RecordStoreNotFoundException extends RecordStoreException {}',encoding='ascii')
         declarations = [f'static {types[desc]} {k};' for k,(_,desc) in FIELDS.items()]
         stub.write_text('import javax.microedition.lcdui.Graphics; class a {' + '\n'.join(declarations) +
                         'static void gd() {} static void C() {} static void a(int m) {} '
@@ -51,7 +55,7 @@ def compile_helper():
                         'static void d(Graphics g,int x,int y,int w,int h,boolean rotate) {} '
                         'static byte[] a(String n){return null;} '
                         'static String c(int i){return null;}}', encoding='ascii')
-        subprocess.run(['javac','--release','8','-g:none','-d',str(directory),str(stub),str(graphics),
+        subprocess.run(['javac','--release','8','-g:none','-d',str(directory),str(stub),str(graphics),str(rms),str(err),str(missing),
                         str(root/'src/expansion/GF3HoneyKitchen.java'),
                         str(root/'src/expansion/GF3KitchenQueue.java')], check=True)
         cf = ClassFile((directory/'GF3KitchenQueue.class').read_bytes())

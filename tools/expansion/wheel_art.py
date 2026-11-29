@@ -196,7 +196,13 @@ def wheel_images(apk):
     rim=rgba_frame(source[41],34)
     # Keep the original one-pixel origin; its center is at (157,182).
     data=bytearray(316*412*4);blit(data,316,412,rim)
-    return {'gf3-wheel-bg.png':portrait(800,480,canvas),
+    tables=entries(apk.read('assets/800x480/13'))
+    animal=table(tables[0])[1][4];fertilizer=table(tables[1])[1][5]
+    world=[b for group in shards(apk,'assets/800x480/9').values() for b in group]
+    # The catalog's shop image is a world atlas ID plus 1000; row[5] is its frame.
+    pet=resize_parts(rgba_frame(world[animal[4]-1000],animal[5]),38,38)
+    feed=resize_parts(rgba_frame(source[34],5),38,38)
+    return {'gf3-wheel-animal.png':single(pet),'gf3-wheel-fertilizer.png':single(feed),'gf3-wheel-bg.png':portrait(800,480,canvas),
             'gf3-wheel-rim.png':portrait(316,412,data),
             'gf3-wheel-coin.png':single(rgba_frame(source[41],0)),
             'gf3-wheel-bill.png':single(rgba_frame(source[41],1))}

@@ -19,7 +19,7 @@ final class GF3Presentation {
     private static boolean saving;
 
     static synchronized void saveNow(){
-        if(saving || !a.gf3SaveReady())return;
+        if(saving || !a.gf3SaveReady() || a.f()<3)return;
         saving=true;
         try{a.c(true);lastSave=System.currentTimeMillis();}
         catch(Exception failure){System.out.println("GF3 save failed: "+failure);}
@@ -27,7 +27,7 @@ final class GF3Presentation {
     }
     private static void autosave(){
         long now=System.currentTimeMillis();
-        if(!a.gf3SaveReady()){lastSave=0;return;}
+        if(a.a()!=17 || !a.gf3SaveReady() || a.f()<3){lastSave=0;return;}
         if(lastSave==0){lastSave=now;return;}
         if(now<lastSave || now-lastSave>=15000L)saveNow();
     }

@@ -62,7 +62,7 @@ def patch_extractor_ui(classes,apk):
         stub.write_text("""class a {
           static short[][][] controls,templates;static e[] assets;static l[] images;static byte[] flags;
           static boolean gf3QueueScreen(int p){return false;}
-          static int g(int t,int n){return 0;}static void c(int n){}
+          static int g(int t,int n){return 0;}static void c(int n){}static boolean f(int n){return false;}static void h(int n){}static boolean a(int t,int i,int n){return false;}static void c(boolean force){}
           static void a(int gui,short[] c,int x,int y,int i){}
           static void a(String s,int gui,int i,int x,int y){}
           static void a(String s,int x,int y,int w,int h,int vert,int align,int font,int pal,boolean b,boolean u){}
@@ -77,7 +77,7 @@ def patch_extractor_ui(classes,apk):
             static void kitchen(){}static void drawPress(){}static void extractionFinished(){}}""",encoding='ascii')
         data=folder/'GF3ExtractorText.java'
         data.write_text('class GF3ExtractorText {static String extract='+json.dumps(words[12379])+
-                        ',combs='+json.dumps(words[8635])+',unavailable='+json.dumps(words[12333])+';}',encoding='ascii')
+                        ',combs='+json.dumps(words[8635])+',unavailable='+json.dumps(words[12333])+',bills="billetes";}',encoding='ascii')
         src=Path(__file__).resolve().parents[2]/'src/expansion/GF3ExtractorUI.java'
         subprocess.run(['javac','--release','8','-g:none','-d',str(folder),str(stub),str(data),str(src)],check=True)
         cf=ClassFile((folder/'GF3ExtractorUI.class').read_bytes())

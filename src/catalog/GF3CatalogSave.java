@@ -18,7 +18,10 @@ final class GF3CatalogSave {
 
     static byte[] read(String name) {
         byte[] saved = g.a(name);
-        return saved == null ? null : migrate(saved, widths());
+        if(saved==null){GF3Wheel.loadDaily(null);return null;}
+        byte[] state=migrate(saved,widths());
+        GF3Wheel.loadDaily(saved);
+        return state;
     }
 
     static void write(String name, byte[] state) {
@@ -29,6 +32,7 @@ final class GF3CatalogSave {
         if (state.length != RECORD_SIZE) throw new IllegalArgumentException();
         byte[] saved = new byte[RECORD_SIZE + FOOTER];
         System.arraycopy(state, 0, saved, 0, RECORD_SIZE);
+        GF3Wheel.saveDaily(saved);
         saved[RECORD_SIZE] = 'G';
         saved[RECORD_SIZE + 1] = 'F';
         saved[RECORD_SIZE + 2] = 'C';

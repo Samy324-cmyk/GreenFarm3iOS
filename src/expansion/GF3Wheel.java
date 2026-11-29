@@ -7,14 +7,25 @@ import java.util.Random;
  * Offline purchase and payout replace the discontinued advertising service.
  */
 final class GF3Wheel {
-    private static final int SCREEN=50,GUI=30,BASE=173,PRICE=3;
+    private static final int SCREEN=50,GUI=30,BASE=173,PRICE=12,DAILY_LIMIT=3;
     private static final int[] PARTS={3,4,5,6}; // Original /dh sheets 20,22,33,41.
-    private static final int[] ANGLES={120,80,40,60,60};
+    private static final int[] ANGLES={90,70,70,60,70};
     private static final int[] COLORS={0xffb23c,0xd8f158,0x58bdeb,0xf86456,0xb35bc1};
     // First two amounts are the Android qK defaults. The remaining rewards
     // are offline currency substitutions for unavailable online prize draws.
-    private static final int[] COINS={500,0,1500,0,3500};
-    private static final int[] BILLS={0,3,0,8,0};
+    private static final int[] COINS={25000,0,0,0,100000};
+    private static final int[] BILLS={0,25,0,0,0};
+    private static final int[] FERTILIZER={0,0,15,0,0};
+    private static final int[] ANIMAL={0,0,0,4,0}; // 1 Delaware chick, stored in inventory
+    private static long day;
+    private static int used;
+    private static Image fertilizer,animal;
+    private static final int DAILY_OFFSET=51184;
+    private static long today(){java.util.Calendar c=java.util.Calendar.getInstance();return c.get(java.util.Calendar.YEAR)*400L+c.get(java.util.Calendar.DAY_OF_YEAR);}
+    private static void refreshDay(){long now=today();if(now>day){day=now;used=0;}}
+    static int remaining(){refreshDay();return DAILY_LIMIT-used;}
+    static void saveDaily(byte[] data){refreshDay();int p=DAILY_OFFSET;data[p]='W';data[p+1]='H';data[p+2]='L';data[p+3]=1;for(int i=0;i<8;i++)data[p+4+i]=(byte)(day>>>(i*8));data[p+12]=(byte)used;}
+    static void loadDaily(byte[] data){day=0;used=0;int p=DAILY_OFFSET;if(data!=null && data.length>=51200 && data[p]=='W' && data[p+1]=='H' && data[p+2]=='L' && data[p+3]==1){for(int i=0;i<8;i++)day|=(data[p+4+i]&255L)<<(8*i);used=Math.min(DAILY_LIMIT,data[p+12]&255);}refreshDay();}
     private static final String[] EMPTY=new String[13];
     private static final Random random=new Random();
     private static l[] previousImages,images;
@@ -28,7 +39,7 @@ final class GF3Wheel {
     private static int pressedScreen=-1,pressedAction=-1;
     private static final int CASH_SCREEN=51,CASH_GUI=31;
     private static final int[] CASH_AMOUNTS={10,25,50,100,250,500};
-    private static final int[] CASH_COSTS={1500,3500,6500,12000,28000,50000};
+    private static final int[] CASH_COSTS={25000,60000,115000,220000,525000,1000000};
     private static final int[] GOLD_AMOUNTS={2000,9999,19999,100000,200000,500000};
     private static final int[] GOLD_COSTS={200,500,1000,2000,5000,10000};
     private static long started;
@@ -64,6 +75,7 @@ final class GF3Wheel {
             rim=Image.createImage("/gf3-wheel-rim.png");
             coin=Image.createImage("/gf3-wheel-coin.png");
             bill=Image.createImage("/gf3-wheel-bill.png");
+            fertilizer=Image.createImage("/gf3-wheel-fertilizer.png");animal=Image.createImage("/gf3-wheel-animal.png");
         }catch(IOException ex){throw new IllegalStateException("Missing original wheel artwork: "+ex);}
         loaded=true;
     }
@@ -76,23 +88,25 @@ final class GF3Wheel {
         String[] text=a.captions[GUI];
         text[2]=GF3WheelText.TITLE;
         text[8]=GF3WheelText.SPIN;
-        text[12]=spinning?"Girando...":result<0?"Usa "+PRICE+" billetes para girar.":"Premio: "+reward(result);
-        text[11]="Billetes: "+a.e();
+        text[12]=spinning?"Girando...":result>=0?"Premio: "+reward(result):remaining()==0?"Sin giros hasta mañana.":"Girar: "+PRICE+" billetes";
+        text[11]="Giros: "+remaining()+"/3";
         short[] balance=a.controls[GUI][11];balance[2]=374;balance[3]=315;balance[5]=240;
         short[] button=a.controls[GUI][6];button[2]=374;button[3]=224;button[6]=18;
-        show(4,true,!spinning);show(5,false,false);show(6,true,!spinning);
+        show(4,true,!spinning);show(5,false,false);show(6,true,!spinning && remaining()>0);
         show(7,false,false);show(8,true,false);show(9,false,false);show(10,false,false);
         show(11,true,false);show(12,true,false);
         a.gf();a.H(GUI);
     }
-    private static String reward(int i){return COINS[i]>0?COINS[i]+" monedas":BILLS[i]+" billetes";}
+    private static String reward(int i){return COINS[i]>0?COINS[i]+" monedas":BILLS[i]>0?BILLS[i]+" billetes":FERTILIZER[i]>0?FERTILIZER[i]+" fertilizante":"1 pollito";}
+    private static int amount(int i){return COINS[i]>0?COINS[i]:BILLS[i]>0?BILLS[i]:FERTILIZER[i]>0?FERTILIZER[i]:1;}
+    private static Image prizeIcon(int i){return COINS[i]>0?coin:BILLS[i]>0?bill:FERTILIZER[i]>0?fertilizer:animal;}
     static int sector(int angle){
         angle=(angle%360+360)%360;
         for(int i=0;i<ANGLES.length;i++){if(angle<ANGLES[i])return i;angle-=ANGLES[i];}
         return ANGLES.length-1;
     }
     private static void spin(){
-        if(spinning)return;
+        if(spinning || remaining()==0)return;
         if(a.e()<PRICE){a.c(56);return;}
         int angle=random.nextInt(360),pick=sector(angle),sum=0;
         for(int i=0;i<pick;i++)sum+=ANGLES[i];
@@ -103,7 +117,10 @@ final class GF3Wheel {
         // Apply debit and prize in the same farm save. Closing the game
         // cannot collect a second prize or lose an already paid spin.
         if(!a.f(PRICE))return;
-        if(COINS[pick]>0)a.g(COINS[pick]);else a.h(BILLS[pick]);
+        if(COINS[pick]>0)a.g(COINS[pick]);
+        else if(BILLS[pick]>0)a.h(BILLS[pick]);
+        else if(!a.a(FERTILIZER[pick]>0?0:3,FERTILIZER[pick]>0?5:ANIMAL[pick],FERTILIZER[pick]>0?FERTILIZER[pick]:1)){a.h(PRICE);a.c(56);return;}
+        used++;
         a.c(true);
         result=pick;spinning=true;started=System.currentTimeMillis();a.c(61);fill();
     }
@@ -136,12 +153,12 @@ final class GF3Wheel {
             for(int i=0;i<ANGLES.length;i++){
                 double r=(angle+ANGLES[i]/2-90)*3.141592653589793/180.0;
                 int ix=px+(int)(78*Math.cos(r)),iy=py-(int)(78*Math.sin(r));
-                screen.drawImage(COINS[i]>0?coin:bill,ix+13,iy,Graphics.HCENTER|Graphics.VCENTER);
+                screen.drawImage(prizeIcon(i),ix+13,iy,Graphics.HCENTER|Graphics.VCENTER);
                 short[] amount=a.controls[GUI][9];
                 short ox=amount[2],oy=amount[3],ow=amount[5],oh=amount[6],visible=amount[15];
                 try{
                     amount[2]=(short)(iy-42);amount[3]=(short)(479-ix+4);amount[5]=84;amount[6]=32;amount[15]=1;
-                    a.a(Integer.toString(COINS[i]>0?COINS[i]:BILLS[i]),GUI,9,0,0);
+                    a.a(Integer.toString(amount(i)),GUI,9,0,0);
                 }finally{amount[2]=ox;amount[3]=oy;amount[5]=ow;amount[6]=oh;amount[15]=visible;}
                 screen.setClip(0,0,480,800);
                 angle+=ANGLES[i];
@@ -313,7 +330,7 @@ final class GF3Wheel {
         if(phase==4)leaveCache();
         if(phase==5){
             leaveCache();loaded=false;spinning=false;images=null;flags=null;
-            background=rim=coin=bill=null;
+            background=rim=coin=bill=fertilizer=animal=null;
             for(int i=0;i<4;i++)a.assets[BASE+i]=null;
         }
         return false;

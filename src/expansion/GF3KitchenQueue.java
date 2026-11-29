@@ -3,6 +3,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import javax.microedition.rms.RecordStore;
+import javax.microedition.rms.RecordStoreException;
+import javax.microedition.rms.RecordStoreNotFoundException;
 
 /** Keeps the other kitchen's native queue available while one is on screen. */
 final class GF3KitchenQueue {
@@ -209,33 +212,100 @@ final class GF3KitchenQueue {
 
     /** Attach a generation pointer outside the inventory migration footer.
      * The previous side record stays valid until the main RMS write commits. */
-    static void write(String name, byte[] main) throws IOException {
-        if (usingHoney) honey.capture();
-        if (honey == null || (honey.slots == 2 && honey.count == 0)) {
-            g.a(name, main);
-            return;
+    private static final String BACKUP="gf3_progress_backup";
+    private static byte[] rawRead(String name) throws IOException {
+        RecordStore store=null;
+        try {
+            store=RecordStore.openRecordStore(name,false);
+            return store.getNumRecords()==0?null:store.getRecord(1);
+        }catch(RecordStoreNotFoundException missing){return null;}
+        catch(RecordStoreException error){throw new IOException("Cannot read "+name+": "+error);}
+        finally{if(store!=null)try{store.closeRecordStore();}catch(RecordStoreException ignored){}}
+    }
+    private static void rawWrite(String name,byte[] data) throws IOException {
+        RecordStore store=null;
+        try {
+            store=RecordStore.openRecordStore(name,true);
+            if(store.getNumRecords()==0)store.addRecord(data,0,data.length);
+            else store.setRecord(1,data,0,data.length);
+            byte[] check=store.getRecord(1);
+            if(check.length!=data.length)throw new IOException("Incomplete RMS write");
+            for(int i=0;i<check.length;i++)if(check[i]!=data[i])throw new IOException("RMS write mismatch");
+        }catch(RecordStoreException error){throw new IOException("Cannot write "+name+": "+error);}
+        finally{if(store!=null)try{store.closeRecordStore();}catch(RecordStoreException ignored){}}
+    }
+    private static int little(byte[] data,int at){
+        return (data[at]&255)|((data[at+1]&255)<<8)|((data[at+2]&255)<<16)|(data[at+3]<<24);
+    }
+    private static int questCount(byte[] data){
+        if(data==null || data.length<51200)return -1;
+        if(data.length==51200)return 297;
+        if(data.length<51218 || data[51200]!='G' || data[51201]!='F' || data[51202]!='C' || data[51203]!=1)return -1;
+        int count=(data[51204]&255)|((data[51205]&255)<<8);
+        return count>=297 && count<=1024?count:-1;
+    }
+    static int progressLevel(byte[] data){
+        int count=questCount(data);
+        if(count<0)return -1;
+        int value=little(data,111+count*4)^(-1413816336);
+        int level=(value>>9)|(value<<23);
+        return level>=0 && level<=100?level:-1;
+    }
+    private static int completed(byte[] data){
+        int count=questCount(data),done=0;
+        for(int i=0;i<count;i++)if(little(data,111+i*4)>=9000)done++;
+        return done;
+    }
+    private static boolean regresses(byte[] candidate,byte[] prior){
+        int before=progressLevel(prior),after=progressLevel(candidate);
+        return before>=0 && (after<before || completed(candidate)<completed(prior));
+    }
+    private static byte[] recover(byte[] primary,byte[] backup){
+        if(progressLevel(primary)<0)return progressLevel(backup)>=0?backup:primary;
+        if(regresses(primary,backup))return backup;
+        return primary;
+    }
+    static synchronized void write(String name, byte[] main) throws IOException {
+        if(usingHoney && honey!=null)honey.capture();
+        byte[] previous=rawRead(name);
+        byte[] backup=rawRead(BACKUP);
+        if(progressLevel(main)<0 || regresses(main,previous) || regresses(main,backup))
+            throw new IOException("Refused to overwrite existing farm progression");
+        // Keep last verified full progression record before the next write.
+        // Never replace a good backup with a damaged or lower-level record.
+        if(progressLevel(previous)>=0 && !regresses(previous,backup))rawWrite(BACKUP,previous);
+        if(honey==null || (honey.slots==2 && honey.count==0)){
+            rawWrite(name,main);return;
         }
-        int next = generation + 1;
-        g.a(STORES[next & 1], honey.encode(next));
-        byte[] linked = new byte[main.length+8];
-        System.arraycopy(main, 0, linked, 0, main.length);
-        word(linked, main.length, MAGIC);
-        word(linked, main.length+4, next);
-        g.a(name, linked);
-        generation = next;
+        int next=generation+1;
+        rawWrite(STORES[next&1],honey.encode(next));
+        byte[] linked=new byte[main.length+8];
+        System.arraycopy(main,0,linked,0,main.length);
+        word(linked,main.length,MAGIC);word(linked,main.length+4,next);
+        rawWrite(name,linked);generation=next;
     }
 
-    static byte[] read(String name) throws IOException {
-        byte[] main = g.a(name);
-        select(false);
-        honey = null;
-        generation = 0;
-        if (main == null || main.length < 8 || word(main, main.length-8) != MAGIC)
-            return main;
-        generation = word(main, main.length-4);
-        honey = decode(g.a(STORES[generation & 1]), generation);
-        byte[] legacy = new byte[main.length-8];
-        System.arraycopy(main, 0, legacy, 0, legacy.length);
+    static synchronized byte[] read(String name) throws IOException {
+        byte[] primary;
+        try{primary=rawRead(name);}catch(IOException bad){primary=null;System.out.println(bad);}
+        byte[] backup=rawRead(BACKUP);
+        byte[] main=recover(primary,backup);
+        select(false);honey=null;generation=0;
+        if(main==null){
+            if(rawRead("save_farm")!=null)throw new IOException("Farm exists but progress is missing; restore a backup");
+            return null;
+        }
+        if(progressLevel(main)<0)throw new IOException("Invalid farm progress; original record preserved");
+        if(main==backup)System.out.println("GF3 recovered previous progression backup");
+        if(main.length<8 || word(main,main.length-8)!=MAGIC)return main;
+        generation=word(main,main.length-4);
+        // A lost ancillary honey queue must not reset the player's level
+        // and quests. Keep the raw backup and recover the main record.
+        try{honey=decode(rawRead(STORES[generation&1]),generation);}
+        catch(IOException bad){System.out.println("GF3 honey queue unavailable: "+bad);honey=null;}
+        byte[] legacy=new byte[main.length-8];
+        System.arraycopy(main,0,legacy,0,legacy.length);
         return legacy;
     }
+
 }

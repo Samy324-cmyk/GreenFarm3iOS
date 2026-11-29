@@ -105,7 +105,7 @@ final class GF3ExtractorUI {
         if(ready) sprite(150);
         else {
             sprite(156);
-            caption(157,GF3HoneyTutorial.phase()==1077?"0":GF3ExtractorText.unavailable);
+            caption(157,GF3HoneyTutorial.phase()==1077?"0":GF3HoneyTutorial.phase()==0?Integer.toString(refillCost(recipe,stock))+" "+GF3ExtractorText.bills:GF3ExtractorText.unavailable);
         }
         if(animation==null) {
             row(151)[6]=(short)(ready?3:0);
@@ -132,6 +132,15 @@ final class GF3ExtractorUI {
         return x>=0 && x<bounds[2] && y>=0 && y<bounds[3];
     }
 
+    private static int refillCost(int[] recipe,int stock){return Math.max(0,recipe[7]-stock)*2;}
+    private static boolean refill(int[] recipe,int stock){
+        int missing=recipe[7]-stock;
+        if(missing<=0 || GF3HoneyTutorial.phase()!=0)return false;
+        int cost=refillCost(recipe,stock);
+        if(!a.f(cost))return false;
+        if(!a.a(0,recipe[6],missing)){a.h(cost);return false;}
+        a.c(true);return true;
+    }
     private static boolean input(int[] recipe,int stock) {
         if(dropStep>0) {
             dropX+=dropStep*8/10; dropY+=dropStep*dropStep/10; dropStep++;
@@ -148,11 +157,11 @@ final class GF3ExtractorUI {
                 GF3HoneyTutorial.extractionFinished();
             }
         }
-        if(g.ab==1) pressed=overButton(152)?152:GF3HoneyTutorial.phase()==1077 && overButton(156)?156:0;
+        if(g.ab==1) pressed=overButton(152)?152:stock<recipe[7] && (GF3HoneyTutorial.phase()==1077 || GF3HoneyTutorial.phase()==0) && overButton(156)?156:0;
         if(g.ab!=2 || pressed==0) return pressed!=0;
         int hit=pressed;pressed=0;
         if(!overButton(hit)) return true;
-        if(hit==156) {GF3HoneyTutorial.refill();return true;}
+        if(hit==156) {boolean ok=GF3HoneyTutorial.phase()==1077?GF3HoneyTutorial.refill():refill(recipe,stock);a.c(ok?61:56);return true;}
         int lesson=GF3HoneyTutorial.phase();
         if((lesson==0 || lesson==1078) && animation==null && stock>=recipe[7] && GF3KitchenQueue.extract(recipe)) {
             short[] machine=row(151);

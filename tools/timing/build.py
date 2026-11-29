@@ -132,7 +132,7 @@ def patch(data, entry):
             if len(matches)!=1:raise ValueError('Missing lifecycle '+name)
             i=matches[0];flags,n,d,attrs=cf.methods[i]
             cf.methods[i]=(flags,cf.utf(alias),d,attrs)
-            call=b'\xb8'+u2(cf.ref('GF3Presentation','saveNow','()V'))
+            call=b'' if load else b'\xb8'+u2(cf.ref('GF3Presentation','saveNow','()V'))
             call+=load+(b'\xb7' if load else b'\xb8')+u2(cf.ref('a',alias,desc))+ret
             cf.methods.append((flags,n,d,[(cf.utf('Code'),pack_code(u2(1)+u2(flagsize),call,u2(0),[]))]))
         if len(pointers)!=3: raise ValueError("Missing physical touch inputs")
@@ -141,7 +141,7 @@ def patch(data, entry):
         i,=[i for i,(_,n,d,_) in enumerate(cf.methods) if (cf.string(n),cf.string(d))==('destroyApp','(Z)V')]
         flags,n,d,attrs=cf.methods[i]
         cf.methods[i]=(2,cf.utf('gf3DestroyNative'),d,attrs)
-        call=b'\xb8'+u2(cf.ref('GF3Presentation','saveNow','()V'))+b'\x2a\x1b\xb7'+u2(cf.ref('GloftGF2M','gf3DestroyNative','(Z)V'))+b'\xb1'
+        call=b'\x2a\x1b\xb7'+u2(cf.ref('GloftGF2M','gf3DestroyNative','(Z)V'))+b'\xb1'
         cf.methods.append((flags,n,d,[(cf.utf('Code'),pack_code(u2(2)+u2(2),call,u2(0),[]))]))
         changed=True
     if entry in ("f.class","a.class") and not recognized:
@@ -155,7 +155,7 @@ def build(source, output, api, javac="javac"):
         stub = temp / "g.java"
         stub.write_text("abstract class g extends javax.microedition.lcdui.Canvas {static boolean o; static int M;"
                         "public abstract void gf3OriginalPaint(javax.microedition.lcdui.Graphics graphics);}"
-                        "abstract class a extends g {static int a(){return 0;}static boolean gf3SaveReady(){return false;}static void c(boolean force){}void gf3PointerPressed(int x,int y){} "
+                        "abstract class a extends g {static int a(){return 0;}static boolean gf3SaveReady(){return false;}static int f(){return 0;}static void c(boolean force){}void gf3PointerPressed(int x,int y){} "
                         "void gf3PointerReleased(int x,int y){} void gf3PointerDragged(int x,int y){}} "
                         "class GF3Wheel {static boolean resourcePointer(int x,int y,int phase){return false;}} "
                         "class GF3DogToys {static boolean pointer(int x,int y,int phase){return false;}} "
