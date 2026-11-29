@@ -106,7 +106,7 @@ def patch_hives(a_class, f_class, javac='javac'):
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
         stub = folder/'f.java'
-        stub.write_text("""class f { int q,E,F,w,x,as,r,s,u,v,D,I,J; k a;
+        stub.write_text("""class f { int q,E,F,w,x,as,r,s,u,v,D,I,J,y; k a;
         void gf3TreeState(int s){} void gf3AnimalCare(){} boolean gf3TouchTree(){return false;}
         void gf3Link(f x){} void h(int s){} void H(){} boolean a(int flag){return false;}
         static int b(int layer,int id){return 0;} static f a(int t,int layer,int[] data){return null;} }

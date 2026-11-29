@@ -62,7 +62,7 @@ def patch_extractor_ui(classes,apk):
         stub.write_text("""class a {
           static short[][][] controls,templates;static e[] assets;static l[] images;static byte[] flags;
           static boolean gf3QueueScreen(int p){return false;}
-          static int g(int t,int n){return 0;}static void c(int n){}static boolean f(int n){return false;}static void h(int n){}static boolean a(int t,int i,int n){return false;}static void c(boolean force){}
+          static int g(int t,int n){return 0;}static int e(){return 0;}static void c(int n){}static boolean f(int n){return false;}static void h(int n){}static boolean a(int t,int i,int n){return false;}static void c(boolean force){}
           static void a(int gui,short[] c,int x,int y,int i){}
           static void a(String s,int gui,int i,int x,int y){}
           static void a(String s,int x,int y,int w,int h,int vert,int align,int font,int pal,boolean b,boolean u){}

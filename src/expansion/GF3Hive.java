@@ -24,6 +24,11 @@ final class GF3Hive {
     }
 
     static f configure(f actor) {
+        // Android building table 3 rows 20/21 refer to world sheet 167.
+        // Its frame zero is the blue movable sign only; the original
+        // complete wind/flower enclosure frames are 1 and 2. Native
+        // placement and RMS reconstruction both pass this factory.
+        if(actor!=null && actor.q==50 && actor.E==167 && (actor.y==20 || actor.y==21))actor.F=actor.y-19;
         if (actor != null && isHive(actor)) {
             actor.w = 3;
             actor.x = 3;

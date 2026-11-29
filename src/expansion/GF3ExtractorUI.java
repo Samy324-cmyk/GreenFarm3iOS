@@ -36,7 +36,7 @@ final class GF3ExtractorUI {
             System.arraycopy(a.assets,0,resized,0,a.assets.length);
             a.assets=resized;
         }
-        if(a.assets[SHEET+4]!=null) return;
+        if(a.assets[SHEET+4]!=null && buttons[0]!=null && buttons[1]!=null) return;
         g.gf3Open("/dh");
         for(int i=0;i<3;i++) {
             e art=new e(); art.a(g.gf3Read(fromHouse[i]),0); a.assets[SHEET+i]=art;
@@ -88,24 +88,30 @@ final class GF3ExtractorUI {
 
     private static void sprite(int slot) {
         short[] item=row(slot);
-        item[10]=1;
-        a.a(GUI,item,0,0,FIRST+slot-147);
-        item[10]=0;
+        short visible=item[10];
+        try{item[10]=1;a.a(GUI,item,0,0,FIRST+slot-147);}
+        finally{item[10]=visible;}
     }
 
     private static void caption(int slot,String text) {
         short[] item=row(slot);
-        item[15]=1;
-        a.a(text,GUI,FIRST+slot-147,0,0);
-        item[15]=0;
+        short visible=item[15];
+        try{item[15]=1;a.a(text,GUI,FIRST+slot-147,0,0);}
+        finally{item[15]=visible;}
     }
 
     private static void paint(int[] recipe,int stock) {
         boolean ready=stock>=recipe[7];
         if(ready) sprite(150);
         else {
+            int lesson=GF3HoneyTutorial.phase();
+            int price=refillCost(recipe,stock);
+            boolean allowed=animation==null && (lesson==1077 || lesson==0 && a.e()>=price);
+            row(156)[6]=(short)(allowed?244:245);
             sprite(156);
-            caption(157,GF3HoneyTutorial.phase()==1077?"0":GF3HoneyTutorial.phase()==0?Integer.toString(refillCost(recipe,stock))+" "+GF3ExtractorText.bills:GF3ExtractorText.unavailable);
+            // The original buy-more control stays in its own slot, with
+            // the price (even if the balance is insufficient). No ad gate.
+            caption(157,lesson==1077?"0":lesson==0?Integer.toString(price)+" "+GF3ExtractorText.bills:GF3ExtractorText.unavailable);
         }
         if(animation==null) {
             row(151)[6]=(short)(ready?3:0);
@@ -157,7 +163,7 @@ final class GF3ExtractorUI {
                 GF3HoneyTutorial.extractionFinished();
             }
         }
-        if(g.ab==1) pressed=overButton(152)?152:stock<recipe[7] && (GF3HoneyTutorial.phase()==1077 || GF3HoneyTutorial.phase()==0) && overButton(156)?156:0;
+        if(g.ab==1) pressed=overButton(152)?152:animation==null && stock<recipe[7] && (GF3HoneyTutorial.phase()==1077 || GF3HoneyTutorial.phase()==0) && overButton(156)?156:0;
         if(g.ab!=2 || pressed==0) return pressed!=0;
         int hit=pressed;pressed=0;
         if(!overButton(hit)) return true;

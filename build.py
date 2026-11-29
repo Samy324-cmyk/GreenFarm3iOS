@@ -12,6 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from tools.media import build_media
 from tools.mexican_spanish import regionalize
+from tools.locale_variants import prepare_locales
 from tools.farm_layout import build_layout
 from tools.farm_art import build_farm_art, patch_farm_zoom, patch_farm_decode_buffer
 from tools.hud_art import build_hud_art, farm_hud_panel, FARM_CONTROLS, HUD_SLOTS
@@ -157,6 +158,8 @@ def build(args):
             world['9'] = pack(mobile)
             world['10'], world_report['layout'] = build_layout(world['10'], apk, mobile)
             media['EN'], media_report['mexicanVocabularyLines'] = regionalize(media['EN'])
+            locale_packs, locale_report = prepare_locales(jar,apk,media['EN'])
+            media_report['localePreviewCoverage'] = locale_report
             sprites, sprite_report = build_sprites(jar, apk)
             farm, slots = build_farm_art(jar, apk, sprites)
             sprites.update(farm)
@@ -234,10 +237,15 @@ def build(args):
                   'media': media_report, 'sprites': sprite_report,
                   'timingPatchApplied': True, 'targetFps': 60,
                   'originalSceneSize': [800,480]}
+        # Store index-aligned language previews separately from the playable
+        # MIDlet until the font and all offline captions have been verified.
+        with ZipFile(temp/'locale-previews.zip','w',ZIP_DEFLATED) as archive:
+            for language,pack_data in sorted(locale_packs.items()):archive.writestr(language,pack_data)
+            archive.writestr('coverage.json',json.dumps(locale_report,ensure_ascii=False,indent=2))
         (temp / 'build.json').write_text(json.dumps(report, ensure_ascii=False, indent=2),
                                          encoding='utf-8')
         for p, dest in ((result, target), (temp / 'GreenFarm3-MX.jad', directory / 'GreenFarm3-MX.jad'),
-                        (temp / 'build.json', directory / 'build.json')):
+                        (temp / 'build.json', directory / 'build.json'), (temp/'locale-previews.zip',directory/'locale-previews.zip')):
             os.replace(p, dest)
     print(target)
 
