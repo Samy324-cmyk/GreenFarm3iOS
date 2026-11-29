@@ -57,8 +57,8 @@ def patch_home(game_data, actor_data, layout, apk):
     game,actor=ClassFile(game_data),ClassFile(actor_data)
     expose(game,game.methods,{('a','(II)Lf;'),('f','(IIZ)V'),('O','(I)Z'),
                               ('r','(II)V'),('d','(IIZ)V'),('ad','(I)V'),('t','(Z)V'),('J','(I)V'),
-                              ('a','(Lf;[I)Z'),('av','(I)V'),('u','(I)V'),('a','(IIZ)V')})
-    expose(game,game.fields,{('fE','I'),('k','C'),('C','I'),('af','I'),('bH','[I'),('M','[I'),('Q','[I'),('R','[I'),
+                              ('a','(Lf;[I)Z'),('av','(I)V'),('u','(I)V'),('a','(IIZ)V'),('d','(Z)V')})
+    expose(game,game.fields,{('fE','I'),('k','C'),('C','I'),('af','I'),('bH','[I'),('bE','[I'),('bI','[I'),('bN','[I'),('bS','[I'),('j','[Z'),('k','[Z'),('l','[Z'),('M','[I'),('Q','[I'),('R','[I'),
                              ('a','Lf;'),('l','Z'),('b','[[I'),('dp','I'),('dr','I'),('a','[[[S')})
     # HUD sheet 10 keeps MIDP frames 10..13 for the old lock animation.
     # Android portraits 10/11 are relocated to 14/15 by hud_art.SHOP_FRAMES.
@@ -71,7 +71,8 @@ def patch_home(game_data, actor_data, layout, apk):
     # The native scheduler's outer bound is a.k (four journal entries).
     field=game.intern(b'\x09'+u2(game.cls('a'))+u2(game.intern(b'\x0c'+u2(game.utf('k'))+u2(game.utf('C')))))
     patch_code(game,'u','()Z',[(31,b'\xb2'+u2(field),b'\xb8'+u2(game.ref('GF3HomePredator','ordinarySlots','()I'))),
-                                (49,bytes.fromhex('b2033f'),bytes.fromhex('110129'))])
+                                (49,bytes.fromhex('b2033f'),bytes.fromhex('110129')),
+                                (123,b'\xb8'+u2(game.ref('a','h','(I)Z')),b'\xb8'+u2(game.ref('GF3HomePredator','completedOrSuspended','(I)Z')))])
     entry(game,'u','()Z','gf3Schedule','schedule','()Z',b'','GF3HomePredator')
     entry(game,'D','(I)Z','gf3OwnFarm','farm','(I)Z',b'\x1a','GF3HomePredator')
     patch_code(game,'o','(I)Z',[(139,b'\xb8'+u2(game.ref('a','ad','(I)V')),
@@ -94,7 +95,7 @@ def build_home_helpers(apk):
         stub=folder/'a.java'
         stub.write_text('''class a {
             static int F,C,fE,B,dp,dr,af; static boolean redrawObjects; static char k;
-            static int[] bD,cb,bH,M,Q,R; static int[][] scroll; static f c,placing; static e[] art;
+            static int[] bD,cb,bH,bE,bI,bN,bS,M,Q,R;static boolean[] done1,done2,done3;static void refreshJournal(boolean visible){} static int[][] scroll; static f c,placing; static e[] art;
             static short[][][] controls; static void showControl(int panel,int index,boolean visible){}
             static int f(){return 0;} static boolean h(int id){return false;} static boolean i(int row){return false;}
             static void f(int q,int slot,boolean intro){} static boolean O(int s){return false;}
@@ -144,7 +145,7 @@ def build_home_helpers(apk):
                            ('art','b'),('scroll','b'),('flags','a'),('animation','a'),
                            ('frame','b'),('treeStart','c'),('birth','e'),('feedStart','d'),
                            ('heads','a'),('next','a'),('owned','b'),('region','a'),
-                           ('showControl','a'),('controls','a')):
+                           ('showControl','a'),('controls','a'),('done1','j'),('done2','k'),('done3','l'),('refreshJournal','d')):
             helper.pool[helper.utf(alias)]=helper.pool[helper.utf(real)]
         return {'GF3ThiefClock.class':convert_helper(clock.bytes()),
                 'GF3HomePredator.class':convert_helper(helper.bytes()),

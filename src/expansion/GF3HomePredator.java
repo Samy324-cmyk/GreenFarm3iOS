@@ -17,6 +17,8 @@ final class GF3HomePredator {
     private static boolean showingChicken;
     private static int resume;
     private static long appeared;
+    private static int[] suspended;
+    private static int suspendUntil;
 
     private GF3HomePredator() {}
 
@@ -35,6 +37,11 @@ final class GF3HomePredator {
         return false;
     }
 
+    static boolean accepted(int id){
+        if(a.bD!=null && a.cb!=null)for(int i=0;i<a.bD.length;i++)if(a.bD[i]==id && a.cb[i]>=2)return true;
+        return false;
+    }
+    static boolean completedOrSuspended(int id){return a.h(id) || suspended!=null && suspended[0]==id;}
     static int journalIcon(int slot){
         int category=a.bH[slot];
         if(category==11 && a.bD[slot]>=9297 && a.bD[slot]<=9301)return 14;
@@ -54,7 +61,7 @@ final class GF3HomePredator {
         int[] chain=GF3HomeData.quests;
         for(int i=0;i<chain.length;i++){
             if(a.f()<GF3HomeData.levels[i] || a.h(chain[i]) || active(chain[i]))continue;
-            if(chain[i]>=9302 && chain[i]<=9304 && (!a.h(9299) || active(9299) || active(9301)))continue;
+            if(chain[i]>=9302 && chain[i]<=9304 && (!a.h(9299) || active(9299) || accepted(9301)))continue;
             boolean ready=true;
             for(int dependency:GF3HomeData.prerequisites[i])if(!a.h(dependency) || active(dependency))ready=false;
             if(ready)return 297+i;
@@ -62,10 +69,42 @@ final class GF3HomePredator {
         return -1;
     }
     static int ordinarySlots(){
-        // Leave a fourth slot free shortly before either APK unlock.
-        if((a.f()>=9 && a.f()<15 && !a.h(9299)) ||
-           (a.f()>=14 && !a.h(9304)))return Math.max(1,a.k-1);
-        return a.k;
+        // Reserve a slot only while an APK guide has displaced a quest.
+        return suspended==null?a.k:Math.max(1,a.k-1);
+    }
+    // APK XA/YA store the row, status, objective counters and completion
+    // flags. Preserve the one overwritten slot in MIDP without rewinding
+    // any of the other three slots if they progress during the lesson.
+    private static void suspend(int slot,int end){
+        if(suspended!=null || !a.O(slot))return;
+        suspended=new int[]{a.bD[slot],a.bE[slot],a.cb[slot],a.bI[slot],a.bN[slot],a.bS[slot],
+                 (a.done1[slot]?1:0)|(a.done2[slot]?2:0)|(a.done3[slot]?4:0),slot};
+        suspendUntil=end;
+    }
+    private static void restoreJournal(){
+        if(suspended==null || !a.h(suspendUntil) || active(suspendUntil))return;
+        int target=-1;
+        for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
+        if(target<0)return;
+        int[] old=suspended;
+        if(!active(old[0]) && (!a.h(old[0]) || old[2]==3)){
+            a.f(old[1],target,false);
+            a.cb[target]=old[2];a.bI[target]=old[3];a.bN[target]=old[4];a.bS[target]=old[5];
+            a.done1[target]=(old[6]&1)!=0;a.done2[target]=(old[6]&2)!=0;a.done3[target]=(old[6]&4)!=0;
+            a.refreshJournal(false);
+        }
+        suspended=null;suspendUntil=0;
+    }
+    private static int slotFor(int row){
+        int target=-1;
+        for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
+        if(row==297 && suspended==null && a.O(0) && !special(a.bD[0])){
+            suspend(0,9299);return 0;
+        }
+        if(target<0 && row>=300 && row<=302 && suspended==null){
+            for(int i=a.k-1;i>=0;i--)if(!special(a.bD[i])){suspend(i,9304);return i;}
+        }
+        return target;
     }
     static boolean schedule() {
         int next=due();
@@ -79,12 +118,13 @@ final class GF3HomePredator {
     }
     private static void automatic(){
         if(a.C!=-1 || a.af!=-1 || a.F!=0 || a.bD==null || a.cb==null)return;
+        restoreJournal();
         // A queued native journal entry is status 1. Guided APK chapters
         // begin on the farm, without requiring the player to open the diary.
         for(int i=0;i<a.k;i++)if(guided(a.bD[i])){
             if(a.cb[i]==1){
                 int id=a.bD[i];
-                if(id>=9302 && id<=9304 && (!a.h(9299) || active(9299) || active(9301)))continue;
+                if(id>=9302 && id<=9304 && (!a.h(9299) || active(9299) || accepted(9301)))continue;
                 a.cb[i]=2;announce(id);
             }
             return;
@@ -93,11 +133,7 @@ final class GF3HomePredator {
         if(next<0)return;
         int target=-1;
         for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
-        // Old saves may already fill all four entries. Only an untouched,
-        // not-yet-accepted ordinary offer can safely be returned to the
-        // normal scheduler; active objectives and unclaimed rewards stay.
-        if(target<0)for(int i=a.k-1;i>=0;i--)
-            if(a.cb[i]==1 && a.bD[i]>=9000 && !special(a.bD[i])){target=i;break;}
+        target=slotFor(next);
         if(target<0)return;
         a.f(next,target,true);
         if(guided(a.bD[target])){a.cb[target]=2;a.fE=target;announce(a.bD[target]);}
@@ -220,8 +256,35 @@ final class GF3HomePredator {
         return actor.gf3OtherTreeTouch();
     }
 
+    private static byte[] packJournal(byte[] main){
+        if(suspended==null)return main;
+        int n=main.length;
+        byte[] out=new byte[n+40];System.arraycopy(main,0,out,0,n);
+        for(int i=0;i<9;i++){
+            int value=i==8?suspendUntil:suspended[i];
+            for(int b=0;b<4;b++)out[n+4*i+b]=(byte)(value>>>(8*b));
+        }
+        out[n+36]='J';out[n+37]='R';out[n+38]='N';out[n+39]=1;
+        return out;
+    }
+    private static byte[] unpackJournal(byte[] main){
+        suspended=null;suspendUntil=0;
+        if(main==null || main.length<40)return main;
+        int n=main.length-40;
+        if(main[n+36]!='J' || main[n+37]!='R' || main[n+38]!='N' || main[n+39]!=1)return main;
+        int[] values=new int[8];
+        for(int i=0;i<9;i++){
+            int value=0;
+            for(int b=0;b<4;b++)value|=(main[n+4*i+b]&255)<<(8*b);
+            if(i==8)suspendUntil=value;else values[i]=value;
+        }
+        if(values[0]>=9000 && values[1]>=0 && values[1]<304 && values[2]>=1 && values[2]<=3 &&
+                values[6]>=0 && values[6]<=7 && (suspendUntil==9299 || suspendUntil==9304))suspended=values;
+        else suspendUntil=0;
+        byte[] out=new byte[n];System.arraycopy(main,0,out,0,n);return out;
+    }
     static void write(String name,byte[] main) throws IOException {
-        main=GF3ThiefClock.save(main);
+        main=GF3ThiefClock.save(packJournal(main));
         int phase=step==0?resume:step;
         if(phase==0) { GF3VisitPredators.write(name,main); return; }
         byte[] saved=new byte[main.length+13];
@@ -235,16 +298,16 @@ final class GF3HomePredator {
     static byte[] read(String name) throws IOException {
         byte[] saved=GF3VisitPredators.read(name);
         reset(); resume=0; appeared=0;
-        if(saved==null || saved.length<13) return GF3ThiefClock.load(saved);
+        if(saved==null || saved.length<13) return unpackJournal(GF3ThiefClock.load(saved));
         int n=saved.length-13;
         if(saved[n+9]!='F' || saved[n+10]!='O' || saved[n+11]!='X' || saved[n+12]!=1)
-            return GF3ThiefClock.load(saved);
+            return unpackJournal(GF3ThiefClock.load(saved));
         resume=saved[n+8]&255;
         for(int i=0;i<8;i++) appeared|=(saved[n+i]&255L)<<(8*i);
         if(resume<1 || resume>PLACE_CHICKEN || appeared<=0) throw new IOException();
         byte[] main=new byte[n];
         System.arraycopy(saved,0,main,0,n);
-        return GF3ThiefClock.load(main);
+        return unpackJournal(GF3ThiefClock.load(main));
     }
 
     private static void focus(f actor) {
@@ -413,8 +476,9 @@ final class GF3HomePredator {
             redrawFrames=3;
             redrawMap=false;
         }
-        if(event!=2 || a.F!=0 || a.a()!=17 || a.c==null) return handled;
+        if(event!=2 || a.F!=0 || a.a()!=17 || a.af!=-1 || a.c==null) return handled;
         automatic();
+        if(a.a()!=17 || a.af!=-1)return handled;
         boolean chapter=slot()>=0;
         if(!chapter && !GF3ThiefClock.ready()) {
             if(step!=0 || resume!=0) {reset();resume=0;appeared=0;}

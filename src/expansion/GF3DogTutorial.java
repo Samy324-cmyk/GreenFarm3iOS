@@ -55,6 +55,7 @@ final class GF3DogTutorial {
         if(event!=2 || a.F!=0 || a.a()!=17 || a.transition!=-1 || a.c==null)return handled;
         if(!active()){if(phase!=0)go(0);return handled;}
         if(phase==0)go(GF3Doghouse.placed(null)==null?1026:1031);
+        if(phase==1026){a.d(3,0,true);return handled;}
         if(phase==1039){
             // The animation has finished. Dispatch the journal event only on
             // the farm tick, never while the actor list is being updated.

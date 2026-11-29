@@ -213,6 +213,7 @@ final class GF3KitchenQueue {
     /** Attach a generation pointer outside the inventory migration footer.
      * The previous side record stays valid until the main RMS write commits. */
     private static final String BACKUP="gf3_progress_backup";
+    private static boolean freshSession;
     private static byte[] rawRead(String name) throws IOException {
         RecordStore store=null;
         try {
@@ -269,7 +270,7 @@ final class GF3KitchenQueue {
         if(usingHoney && honey!=null)honey.capture();
         byte[] previous=rawRead(name);
         byte[] backup=rawRead(BACKUP);
-        if(previous==null && backup==null && rawRead("save_farm0")!=null)
+        if(!freshSession && previous==null && backup==null && rawRead("save_farm0")!=null)
             throw new IOException("Farm exists without a verified progression record");
         if(progressLevel(main)<0 || regresses(main,previous) || regresses(main,backup))
             throw new IOException("Refused to overwrite existing farm progression");
@@ -277,17 +278,18 @@ final class GF3KitchenQueue {
         // Never replace a good backup with a damaged or lower-level record.
         if(progressLevel(previous)>=0 && !regresses(previous,backup))rawWrite(BACKUP,previous);
         if(honey==null || (honey.slots==2 && honey.count==0)){
-            rawWrite(name,main);return;
+            rawWrite(name,main);freshSession=false;return;
         }
         int next=generation+1;
         rawWrite(STORES[next&1],honey.encode(next));
         byte[] linked=new byte[main.length+8];
         System.arraycopy(main,0,linked,0,main.length);
         word(linked,main.length,MAGIC);word(linked,main.length+4,next);
-        rawWrite(name,linked);generation=next;
+        rawWrite(name,linked);generation=next;freshSession=false;
     }
 
     static synchronized byte[] read(String name) throws IOException {
+        freshSession=false;
         byte[] primary;
         try{primary=rawRead(name);}catch(IOException bad){primary=null;System.out.println(bad);}
         byte[] backup=rawRead(BACKUP);
@@ -295,7 +297,7 @@ final class GF3KitchenQueue {
         select(false);honey=null;generation=0;
         if(main==null){
             if(rawRead("save_farm0")!=null)throw new IOException("Farm exists but progress is missing; restore a backup");
-            return null;
+            freshSession=true;return null;
         }
         if(progressLevel(main)<0)throw new IOException("Invalid farm progress; original record preserved");
         if(main==backup)System.out.println("GF3 recovered previous progression backup");
