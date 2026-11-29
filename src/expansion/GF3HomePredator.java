@@ -98,8 +98,14 @@ final class GF3HomePredator {
     private static int slotFor(int row){
         int target=-1;
         for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
-        if(row==297 && suspended==null && a.O(0) && !special(a.bD[0])){
-            suspend(0,9299);return 0;
+        // cGame.hk() inserts row 297 into slot zero, even when a
+        // different slot is empty. Never displace another guided chapter.
+        if(row==297){
+            if(!a.O(0))return 0;
+            if(suspended==null && !special(a.bD[0])){
+                suspend(0,9299);return 0;
+            }
+            return -1;
         }
         if(target<0 && row>=300 && row<=302 && suspended==null){
             for(int i=a.k-1;i>=0;i--)if(!special(a.bD[i])){suspend(i,9304);return i;}
@@ -108,7 +114,10 @@ final class GF3HomePredator {
     }
     static boolean schedule() {
         int next=due();
-        if(next>=0)for(int i=0;i<a.k;i++)if(!a.O(i)){
+        // APK hk() triggers these rows on the farm, not in the ordinary
+        // journal scheduler. Let automatic() perform the snapshot and
+        // insertion so an empty slot cannot bypass the original transition.
+        if(next>=0 && next!=297 && next!=300 && next!=301)for(int i=0;i<a.k;i++)if(!a.O(i)){
             a.f(next,i,true);
             a.gf3Schedule();
             a.fE=i;
@@ -131,9 +140,7 @@ final class GF3HomePredator {
         }
         int next=due();
         if(next<0)return;
-        int target=-1;
-        for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
-        target=slotFor(next);
+        int target=slotFor(next);
         if(target<0)return;
         a.f(next,target,true);
         if(guided(a.bD[target])){a.cb[target]=2;a.fE=target;announce(a.bD[target]);}
