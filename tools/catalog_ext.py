@@ -232,6 +232,13 @@ def patch_catalog_class(data, counts=None, feed_count=7):
                     code[pc:pc+2] = bytes((0x10,new)) if new<=127 else bytes((0x12,constants[new]))
                 else:
                     raise ValueError(f'Unexpected catalog operand at {key}')
+            if method=='c(Z)V':
+                if ins[1415]!=0x57 or ins[2538]!=0x57 or ins[2549]!=0xb1:
+                    raise ValueError('Unknown native save error handler')
+                # On a progress-write error, use the existing farm-write
+                # error handler and RETURN. Previously it kept serializing
+                # the farm, causing the two RMS records to diverge.
+                code[1415:1426]=b'\xa7'+struct.pack('>h',2538-1415)+bytes(8)
             if code != ins:
                 attrs[i] = tag,pack_code(header,code,exceptions,extra)
     if sites or savehooks:

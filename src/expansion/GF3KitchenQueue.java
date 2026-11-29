@@ -269,6 +269,8 @@ final class GF3KitchenQueue {
         if(usingHoney && honey!=null)honey.capture();
         byte[] previous=rawRead(name);
         byte[] backup=rawRead(BACKUP);
+        if(previous==null && backup==null && rawRead("save_farm0")!=null)
+            throw new IOException("Farm exists without a verified progression record");
         if(progressLevel(main)<0 || regresses(main,previous) || regresses(main,backup))
             throw new IOException("Refused to overwrite existing farm progression");
         // Keep last verified full progression record before the next write.
@@ -292,7 +294,7 @@ final class GF3KitchenQueue {
         byte[] main=recover(primary,backup);
         select(false);honey=null;generation=0;
         if(main==null){
-            if(rawRead("save_farm")!=null)throw new IOException("Farm exists but progress is missing; restore a backup");
+            if(rawRead("save_farm0")!=null)throw new IOException("Farm exists but progress is missing; restore a backup");
             return null;
         }
         if(progressLevel(main)<0)throw new IOException("Invalid farm progress; original record preserved");
