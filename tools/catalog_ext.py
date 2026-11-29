@@ -198,6 +198,11 @@ def patch_catalog_class(data, counts=None, feed_count=7):
 
     sites = {(method,pc):(old,resize[old]) for old, methods in SITES.items()
              for method, pcs in methods.items() for pc in pcs}
+    # Preserve the canonical encoded level, XP and balances read by the HUD.
+    def stat_ref(name,desc):
+        typ=cf.intern(b'\x0c'+u2(cf.utf(name))+u2(cf.utf(desc)))
+        return u2(cf.intern(b'\x09'+u2(cf.cls('a'))+u2(typ)))
+    canonical={414:('bN','ck','I'),423:('bO','cl','I'),432:('m','n','J'),441:('bQ','cm','I')}
     savehooks = {('c(Z)V',1409):('write','(Ljava/lang/String;[B)V'),
                  ('b(Z)Z',2):('read','(Ljava/lang/String;)[B')}
     for flags,n,d,attrs in cf.methods:
@@ -209,6 +214,10 @@ def patch_catalog_class(data, counts=None, feed_count=7):
             code = bytearray(ins)
             for pc in instruction_offsets(ins):
                 key = method,pc
+                if method=='c(Z)V' and pc in canonical:
+                    old,new,desc=canonical[pc]
+                    if ins[pc:pc+3]!=b'\xb2'+stat_ref(old,desc):raise ValueError('Unexpected player stat serializer')
+                    code[pc+1:pc+3]=stat_ref(new,desc)
                 if key in savehooks:
                     name,desc = savehooks.pop(key)
                     if ins[pc:pc+3] != b'\xb8'+u2(cf.ref('g','a',desc)):

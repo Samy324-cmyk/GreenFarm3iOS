@@ -21,7 +21,7 @@ final class GF3Wheel {
     private static int used;
     private static Image fertilizer,animal;
     private static final int DAILY_OFFSET=51184;
-    private static long today(){java.util.Calendar c=java.util.Calendar.getInstance();return c.get(java.util.Calendar.YEAR)*400L+c.get(java.util.Calendar.DAY_OF_YEAR);}
+    private static long today(){java.util.Calendar c=java.util.Calendar.getInstance();return c.get(java.util.Calendar.YEAR)*512L+c.get(java.util.Calendar.MONTH)*32L+c.get(java.util.Calendar.DATE);}
     private static void refreshDay(){long now=today();if(now>day){day=now;used=0;}}
     static int remaining(){refreshDay();return DAILY_LIMIT-used;}
     static void saveDaily(byte[] data){refreshDay();int p=DAILY_OFFSET;data[p]='W';data[p+1]='H';data[p+2]='L';data[p+3]=1;for(int i=0;i<8;i++)data[p+4+i]=(byte)(day>>>(i*8));data[p+12]=(byte)used;}

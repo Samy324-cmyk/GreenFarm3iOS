@@ -6,6 +6,7 @@ avoid the shared native sprite/animation cache, including the shop price sheet.
 import struct
 import zlib
 from tools.sprites import geometry, indices, shards
+from tools.world import entries, table
 
 def png(w,h,rgba):
     def chunk(name,data):
@@ -201,7 +202,7 @@ def wheel_images(apk):
     world=[b for group in shards(apk,'assets/800x480/9').values() for b in group]
     # The catalog's shop image is a world atlas ID plus 1000; row[5] is its frame.
     pet=resize_parts(rgba_frame(world[animal[4]-1000],animal[5]),38,38)
-    feed=resize_parts(rgba_frame(source[34],5),38,38)
+    feed=resize_parts(rgba_frame(source[fertilizer[3]],fertilizer[4]),38,38)
     return {'gf3-wheel-animal.png':single(pet),'gf3-wheel-fertilizer.png':single(feed),'gf3-wheel-bg.png':portrait(800,480,canvas),
             'gf3-wheel-rim.png':portrait(316,412,data),
             'gf3-wheel-coin.png':single(rgba_frame(source[41],0)),

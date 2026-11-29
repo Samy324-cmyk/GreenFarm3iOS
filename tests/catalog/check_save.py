@@ -31,6 +31,8 @@ def main():
     shutil.copytree(a.legacy_profile/'rms',root/'rms')
     record, = [p for p in (root/'rms').rglob('*.1') if p.stat().st_size == 51200]
     legacy = record.read_bytes()
+    legacy_level=decoded(legacy,111+4*297,1)[0]
+    assert 1<=legacy_level<=50, 'Fixture player level is invalid'
     # Native four quest slots, 297 flags, 40 player stat bytes, then silo
     # stock, the five barn groups and the next saved farm subsystem.
     start = 111 + 4*297 + 40
@@ -70,6 +72,15 @@ def main():
                     m.setAccessible(true);m.invoke(null,6,5);
                 }
             }
+            Class<?> persistence=Class.forName("GF3KitchenQueue",true,Mobile.getPlatform().loader);
+            java.lang.reflect.Method recover=persistence.getDeclaredMethod("recover",byte[].class,byte[].class);
+            recover.setAccessible(true);
+            byte[] high=new byte[51200],low=new byte[51200];
+            int hi=Integer.rotateLeft(43,9)^-1413816336,lo=Integer.rotateLeft(1,9)^-1413816336;
+            for(int z=0;z<4;z++){high[1299+z]=(byte)(hi>>>(z*8));low[1299+z]=(byte)(lo>>>(z*8));}
+            if(recover.invoke(null,low,high)!=high)throw new AssertionError("Regressed level must recover prior record");
+            if(recover.invoke(null,new byte[1],high)!=high)throw new AssertionError("Truncated save must recover backup");
+            System.out.println("PROGRESS_RECOVERY_OK");
             Class<?> presentation=Class.forName("GF3Presentation",true,Mobile.getPlatform().loader);
             java.lang.reflect.Field last=presentation.getDeclaredField("lastSave");last.setAccessible(true);
             long previous=last.getLong(null),deadline=System.currentTimeMillis()+24000L;
@@ -109,6 +120,9 @@ def main():
         data=record.read_bytes()
         if data[51200:51204]!=b'GFC\1':
             raise AssertionError('Catalog record did not reach the RMS writer')
+        quests=struct.unpack_from('<H',data,51204)[0]
+        if decoded(data,111+4*quests,1)[0]!=legacy_level:
+            raise AssertionError('Player level changed across save/load')
         report.append({'launch':run,'counts':{k:len(v) for k,v in got.items()},
                        'legacyCountsVerified':sum(map(len,expected.values())),
                        'newBarn':got['p'][117],'newSilo':got['silo'][6]})

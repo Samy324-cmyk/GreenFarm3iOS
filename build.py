@@ -121,6 +121,7 @@ def build(args):
         temp = Path(scratch)
         with ZipFile(args.jar) as jar, ZipFile(args.apk) as apk:
             media, media_report = build_media(jar, apk, decoder=args.decoder)
+            media_report['apkLanguagePacks'] = sorted(n.rsplit('/',1)[1] for n in apk.namelist() if n.startswith('assets/800x480/') and n.rsplit('/',1)[1] in ('BR','DE','EN','ES','FR','IT','JP','KR','LATAM','PL','RU','TH','TR','VI'))
             world, media['EN'], world_report = build_world(jar, apk, media['EN'])
             limits = {0:76, 1:141, 2:24, 3:30, 4:69}
             world['9'], media['EN'], catalog_report = build_catalog(
