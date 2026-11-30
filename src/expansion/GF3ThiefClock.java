@@ -4,7 +4,7 @@ import java.io.IOException;
 final class GF3ThiefClock {
     private static final int INTERVAL=300000, LIMIT=2;
     private static int elapsed, count;
-    private static long day, previous;
+    private static long day;
     private static boolean positioned;
     static int row, x, y;
 
@@ -12,11 +12,11 @@ final class GF3ThiefClock {
 
     static void startDay() {
         day=System.currentTimeMillis()/1000;
-        count=0; elapsed=0; previous=0;
+        count=0; elapsed=0;
     }
 
     static void clearEncounter() {
-        row=0; x=0; y=0; elapsed=0; previous=0;positioned=false;
+        row=0; x=0; y=0; elapsed=0;positioned=false;
     }
 
     private static f victim() {
@@ -41,14 +41,11 @@ final class GF3ThiefClock {
             if(now-day>=86400) {day=now;count=1;}
             return true;
         }
-        if(a.f()<10 || !a.h(9299) || a.i(302)) {previous=0;return false;}
+        if(a.f()<10 || !a.h(9299) || a.i(302)) return false;
         long now=System.currentTimeMillis(), seconds=now/1000;
         if(day==0 || seconds-day>=86400) {day=seconds; count=0;}
-        if(previous!=0) {
-            long delta=now-previous;
-            if(delta>0 && delta<=500) elapsed=(int)Math.min(INTERVAL,elapsed+delta);
-        }
-        previous=now;
+        // The APK accumulates GLLib.h0, the game-frame delta capped at one second.
+        elapsed=Math.min(INTERVAL,elapsed+g.N);
         if(elapsed<INTERVAL || count>=LIMIT) return false;
         f target=victim();
         if(target==null) return false;
@@ -105,7 +102,7 @@ final class GF3ThiefClock {
     }
 
     static byte[] load(byte[] saved) throws IOException {
-        day=previous=0;count=0;clearEncounter();
+        day=0;count=0;clearEncounter();
         if(saved==null || saved.length<22) return saved;
         int n=saved.length-22;
         if(saved[n+18]!='R' || saved[n+19]!='A' || saved[n+20]!='D' || saved[n+21]!=1) return saved;

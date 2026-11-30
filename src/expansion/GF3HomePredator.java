@@ -83,8 +83,11 @@ final class GF3HomePredator {
     }
     private static void restoreJournal(){
         if(suspended==null || !a.h(suspendUntil) || active(suspendUntil))return;
-        int target=-1;
-        for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
+        int target=suspended[7];
+        if(target<0 || target>=a.k || a.O(target)){
+            target=-1;
+            for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
+        }
         if(target<0)return;
         int[] old=suspended;
         if(!active(old[0]) && (!a.h(old[0]) || old[2]==3)){
@@ -98,17 +101,17 @@ final class GF3HomePredator {
     private static int slotFor(int row){
         int target=-1;
         for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
-        // cGame.hk() inserts row 297 into slot zero, even when a
-        // different slot is empty. Never displace another guided chapter.
-        if(row==297){
+        // hk and the quest-claim handler call VA(row,0,true) for these chapters.
+        if(row==297 || (row>=300 && row<=302)){
             if(!a.O(0))return 0;
-            if(suspended==null && !special(a.bD[0])){
-                suspend(0,9299);return 0;
+            if(special(a.bD[0]))return -1;
+            if(suspended==null)suspend(0,row==297?9299:9304);
+            else {
+                // An older save can already hold a displaced quest. Preserve
+                // both objectives until the first slot becomes available.
+                return -1;
             }
-            return -1;
-        }
-        if(target<0 && row>=300 && row<=302 && suspended==null){
-            for(int i=a.k-1;i>=0;i--)if(!special(a.bD[i])){suspend(i,9304);return i;}
+            return 0;
         }
         return target;
     }
@@ -117,7 +120,7 @@ final class GF3HomePredator {
         // APK hk() triggers these rows on the farm, not in the ordinary
         // journal scheduler. Let automatic() perform the snapshot and
         // insertion so an empty slot cannot bypass the original transition.
-        if(next>=0 && next!=297 && next!=300 && next!=301)for(int i=0;i<a.k;i++)if(!a.O(i)){
+        if(next>=0 && next!=297 && (next<300 || next>302))for(int i=0;i<a.k;i++)if(!a.O(i)){
             a.f(next,i,true);
             a.gf3Schedule();
             a.fE=i;
