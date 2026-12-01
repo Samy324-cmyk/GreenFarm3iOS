@@ -42,7 +42,7 @@ final class GF3MarketFront {
     static String countdown(){
         Calendar c=Calendar.getInstance();
         int seconds=secondsToReset(c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),c.get(Calendar.SECOND));
-        return "Próxima rotación en: "+two(seconds/3600)+"h "+two(seconds/60%60)+"m "+two(seconds%60)+"s";
+        return "Próxima rotación: "+two(seconds/3600)+"h "+two(seconds/60%60)+"m "+two(seconds%60)+"s";
     }
 
     private static int getInt(byte[] b,int pos) {
@@ -408,12 +408,16 @@ final class GF3MarketFront {
                 try{
                     gr.setClip(0,0,480,800);
                     short[] label=a.controls[GUI][127];label[15]=1;label[16]=-1;label[13]=label[14]=0;label[9]=1;
-                    a.a(timer,GUI,127,0,0);
+
                     gr.setClip(0,0,480,800);
                     try{
                         if(offerClock==null)offerClock=Image.createImage("/gf3-offer-clock.png");
-                        gr.drawImage(offerClock,479-440,185,Graphics.HCENTER|Graphics.VCENTER);
+                        gr.drawImage(offerClock,479-440,400,Graphics.HCENTER|Graphics.VCENTER);
+                        gr.setColor(0x523755);
+                        gr.fillRect(479-440-13,247,25,325);
                     }catch(IOException ignored){}
+                    label[2]=251;label[5]=316;
+                    a.a(timer,GUI,127,0,0);
                 }finally{gr.setClip(x,y,cw,ch);}
             }
         }

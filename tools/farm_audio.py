@@ -32,7 +32,7 @@ def patch_farm_audio(game_data,sound_data):
                     header,code,ex,extras=code_parts(body)
                     if code[5:9]!=bytes.fromhex('04b3006c') or ex!=u2(0) or extras:
                         raise ValueError('Unknown sound channel initialization')
-                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x08'+code[6:],ex,extras)
+                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x0a'+code[6:],ex,extras)
     # k.a(String,int,boolean) originally opens the global g resource reader.
     # Load only the requested audio shard using an independent stream instead.
     def field(owner,name,desc):

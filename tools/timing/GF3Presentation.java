@@ -4,6 +4,32 @@ import javax.microedition.lcdui.Image;
 /** The original 50-ms updates run once. MIDP presentations subdivide their idle time. */
 final class GF3Presentation {
     private static final int PERIOD=50;
+    private static int rate;
+    static int fps(){
+        if(rate!=0)return rate;
+        rate=60;
+        javax.microedition.rms.RecordStore store=null;
+        try{
+            store=javax.microedition.rms.RecordStore.openRecordStore("GF3-FPS",false);
+            byte[] saved=store.getRecord(1);
+            if(saved.length==1 && saved[0]==120)rate=120;
+        }catch(javax.microedition.rms.RecordStoreException unavailable){}
+        finally{closeRate(store);}
+        return rate;
+    }
+    private static void closeRate(javax.microedition.rms.RecordStore store){
+        if(store!=null)try{store.closeRecordStore();}catch(javax.microedition.rms.RecordStoreException ignored){}
+    }
+    static void toggleRate(){
+        rate=fps()==60?120:60;
+        javax.microedition.rms.RecordStore store=null;
+        try{
+            store=javax.microedition.rms.RecordStore.openRecordStore("GF3-FPS",true);
+            byte[] data={(byte)rate};
+            if(store.getNumRecords()==0)store.addRecord(data,0,1);else store.setRecord(1,data,0,1);
+        }catch(javax.microedition.rms.RecordStoreException unavailable){}
+        finally{closeRate(store);}
+    }
     private static volatile g canvas;
     private static volatile boolean nativePending;
     private static int lastRemaining;
@@ -123,11 +149,12 @@ final class GF3Presentation {
         nextDeadline=end;
         g owner=canvas;
         // Only fill actual idle time. A slow renderer never causes extra simulation updates.
-        for(int step=1;owner!=null && step<=2;step++) {
+        int target=fps();
+        for(int step=1;owner!=null && step<target/20;step++) {
             // A simulation frame takes longer to draw than an intermediate
             // frame. Align completed presentations, not just repaint calls.
             int compensation=Math.max(0,Math.min(7,nativeCost-betweenCost));
-            long due=end-PERIOD+(step*1000+30)/60+compensation;
+            long due=end-PERIOD+(step*1000+target/2)/target+compensation;
             long delay=due-System.currentTimeMillis();
             if(due>=end || delay< -4 || owner!=canvas || g.o) continue;
             if(delay>0) Thread.sleep(delay);

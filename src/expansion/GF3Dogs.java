@@ -35,7 +35,14 @@ final class GF3Dogs {
         if(x.D!=0 && x.D!=1)return;
         if(x.gf3PetPrompt==0){bubble(x,21);x.gf3PetPrompt=21;}
         // APK s1.t0 selects clip 24 for a tired adult with the toy flag.
-        if(x.D==0 && x.a.clip()!=24)x.a.b(24,-1);
+
+    }
+    static void state(f x,int state){
+        if(state!=0 || !dog(x) || x.a==null)return;
+        int roll=g.c(1,100);
+        int clip=puppy(x)?(roll<70?5:7):roll<40?0:roll<60?2:roll<80?22:23;
+        if(!puppy(x) && x.a(131072) && x.gf3PetPrompt!=0 && roll>=20)clip=24;
+        x.a.b(clip,clip==22 || clip==23?g.c(1,3):g.c(1,5));
     }
     static void normalize(f x){
         if(!dog(x))return;

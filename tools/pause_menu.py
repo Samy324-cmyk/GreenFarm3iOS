@@ -60,6 +60,14 @@ def panel(data,android):
     struct.pack_into('<h',old[162],3,636)
     struct.pack_into('<h',old[162],8,122)
     old[162][-1]=0
+    # Share the last settings row with Back using the native action button and caption.
+    for i,offset in ((30,-113),(31,-113)):
+        item=bytearray(old[i]);struct.pack_into('<h',item,3,struct.unpack_from('<h',item,3)[0]+offset);old[i]=item
+    for i in (32,33):
+        item=bytearray(old[i])
+        struct.pack_into('<H',item,1,400+i)
+        struct.pack_into('<hh',item,3,401+(4 if i==33 else 0),353+(14 if i==33 else 0))
+        old.append(item)
     menus[15]=menus[15][:1]+b''.join(old)
     return pack(menus)
 
@@ -137,7 +145,7 @@ def patch_pause(classes,apk,api):
           static boolean gf3PausePhase(int p){return false;}}
           class g {static javax.microedition.lcdui.Graphics screen;}
           class GF3FarmAudio {static void original(int cue){}}
-          class GF3Zoom {static boolean onePointer(){return true;}static String choice(){return "";}
+          class GF3Presentation {static int fps(){return 60;}static void toggleRate(){}} class GF3Zoom {static boolean onePointer(){return true;}static String choice(){return "";}
           static void toggle(){}}''',encoding='ascii')
         textsrc=p/'GF3PauseWords.java'
         # cGame.Gs/Es/Bq use this ordering. The restricted offline profile

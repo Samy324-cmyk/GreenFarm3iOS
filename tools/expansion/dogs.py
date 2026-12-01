@@ -25,6 +25,13 @@ def patch_dogs(f_class, javac='javac'):
         else:
             raise ValueError(f'Missing pet actor hook {key}')
 
+    for idx,(flags,n,d,attrs) in enumerate(actor.methods):
+        if (actor.string(n),actor.string(d))==('i','(I)V'):
+            actor.methods[idx]=flags,actor.utf('gf3NativeState'),d,attrs
+            body=bytes.fromhex('2a1bb6')+u2(actor.ref('f','gf3NativeState','(I)V'))+bytes.fromhex('2a1b')+call('state','(Lf;I)V')+b'\xb1'
+            actor.methods.append((flags,n,d,[(actor.utf('Code'),pack_code(u2(2)+u2(2),body,u2(0),[]))]))
+            break
+    else:raise ValueError('Missing animal animation entry')
     # Only the timer-driven maturity call is suppressed for a puppy. The
     # separate instant-finish entry still calls J() just as the APK does.
     grow = b'\x2a\xb7'+u2(actor.ref('f','J','()V'))+b'\xb1'
@@ -45,7 +52,7 @@ def patch_dogs(f_class, javac='javac'):
         static f a(int t,int l,int[] p){return null;} void a(int x,int y,int t,int d,boolean collect,int n){}
         void i(int s){} void j(int flags){} void l(int flags){} void H(){} void r(){} boolean gf3AnimalTouch(){return false;}
         void gf3Link(f prompt){} void gf3Mature(){} void gf3NativeCare(){} } class k {int clip(){return 0;}void b(int i,int n){}} class a {static int F;static int b(int i,int n,int action){return 0;}}
-        class GF3FarmAudio {static void original(int cue){}}""",encoding='ascii')
+        class g {static int c(int a,int b){return a;}} class GF3FarmAudio {static void original(int cue){}}""",encoding='ascii')
         subprocess.run([javac,'--release','8','-g:none','-d',str(folder),str(stub),str(source)],check=True)
         helper=ClassFile((folder/'GF3Dogs.class').read_bytes())
         helper.pool[helper.utf('clip')]=helper.pool[helper.utf('a')]

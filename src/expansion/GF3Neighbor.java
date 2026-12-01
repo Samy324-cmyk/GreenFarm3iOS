@@ -43,6 +43,19 @@ final class GF3Neighbor {
     static void approach(f pet,f target){
         // d(II) initializes the native walking animation and world target.
         // Do not jump to a cached path node while the camera is panning.
+        if(a.c!=null && a.B>0){
+            int left=a.c.r-64,top=a.c.s-64;
+            int right=a.c.r+800*100/a.B+64,bottom=a.c.s+480*100/a.B+64;
+            if(target.r>=left && target.r<=right && target.s>=top && target.s<=bottom &&
+               (pet.r<left || pet.r>right || pet.s<top || pet.s>bottom)){
+                int dx=pet.r-target.r,dy=pet.s-target.s,scale=1024;
+                if(pet.r<left)scale=Math.min(scale,(left-target.r)*1024/dx);
+                if(pet.r>right)scale=Math.min(scale,(right-target.r)*1024/dx);
+                if(pet.s<top)scale=Math.min(scale,(top-target.s)*1024/dy);
+                if(pet.s>bottom)scale=Math.min(scale,(bottom-target.s)*1024/dy);
+                pet.r=target.r+dx*scale/1024;pet.s=target.s+dy*scale/1024;
+            }
+        }
         pet.d(target.r,target.s);
         pet.D=9;
     }

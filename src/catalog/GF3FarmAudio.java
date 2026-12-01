@@ -1,6 +1,6 @@
 /** Play the 4.4.4 farm music and ambience alongside the native MIDP effects. */
 final class GF3FarmAudio {
-    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=5,WILDLIFE=6,FEEDING=7;
+    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9;
     private static final int[] tracks=new int[9];
     private static long musicStarted,ambientRequested;
     private static int next,previous=-1,effectChannel=FIRST_EFFECT;
@@ -11,7 +11,7 @@ final class GF3FarmAudio {
     private static int warmCursor;
     private static long warmAt;
     private static final long[] lastCue=new long[163];
-    private static final long[] reservedUntil=new long[8];
+    private static final long[] reservedUntil=new long[10];
 
     private static void loadSlot(int cue) {
         if(!k.loaded(cue)) {
@@ -45,7 +45,7 @@ final class GF3FarmAudio {
     private static void farmEffect(int channel,int cue) {
         if(!a.R || !a.S || a.W)return;
         long now=System.currentTimeMillis();
-        if(now<reservedUntil[channel] || k.playing(channel))return;
+        if(now<reservedUntil[channel])return;
         loadSlot(cue);
         if(!k.loaded(cue))return;
         reservedUntil[channel]=now+180L;

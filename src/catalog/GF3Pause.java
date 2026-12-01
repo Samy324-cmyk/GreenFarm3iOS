@@ -48,6 +48,7 @@ final class GF3Pause {
     }
     static void options() {
         a.gf3PauseOptions();
+        button(163,true);label(164,GF3Presentation.fps()+" FPS",true);
         button(28,true);
         button(32,GF3Zoom.onePointer());
         label(33,GF3Zoom.choice(),GF3Zoom.onePointer());
@@ -55,6 +56,7 @@ final class GF3Pause {
     }
     static void closeOptions() {
         a.gf3PauseCloseOptions();
+        button(163,false);a.a(PANEL,164,false);
         button(28,false);
         button(32,false);
         a.a(PANEL,33,false);
@@ -108,6 +110,12 @@ final class GF3Pause {
     static void input(int id) {
         if((id>>>16)==PANEL) {
             int i=id&65535;
+            if(i==163 && a.N){
+                GF3Presentation.toggleRate();
+                label(164,GF3Presentation.fps()+" FPS",true);
+                GF3FarmAudio.original(60);
+                return;
+            }
             if(i==32 && a.N && GF3Zoom.onePointer()) {
                 GF3FarmAudio.original(60);
                 GF3Zoom.toggle();
@@ -153,7 +161,7 @@ final class GF3Pause {
     }
     private static void reset() {
         choosingLanguage=false;
-        for(int i=COOKIE;i<=CONTACT+1;i++) {
+        for(int i=COOKIE;i<=164;i++) {
             a.a(PANEL,i,false);
             a.b(PANEL,i,false);
         }

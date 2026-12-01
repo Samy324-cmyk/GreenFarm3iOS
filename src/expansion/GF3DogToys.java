@@ -14,12 +14,13 @@ final class GF3DogToys {
     private static volatile int dragging=-1,dragX,dragY,armed=-1;
     private static final int[] SLOT_X={245,320,400,480,555},SLOT_Y={443,420,405,420,443};
     private static volatile int scrollPixels;
+    private static int wheel, startWheel;
     static int slotX(int i){return SLOT_X[i]+scrollPixels;}
     static int slotY(int i){return SLOT_Y[i];}
     static int dragToy(){return dragging;}
     static int dragX(){return dragX;}
     static int dragY(){return dragY;}
-    static int visibleToy(int i){return (a.aF+i+2)%4;}
+    static int visibleToy(int i){return (wheel+i+2)%4;}
     static boolean ribbonActive(){return selected!=null && a.screen()==17 && a.F==0;}
     static void wheelSound(int cue){if(selected==null)a.sound(cue);}
     private static f sounding;
@@ -55,7 +56,7 @@ final class GF3DogToys {
         if(phase==0){
             pointerCaptured=ribbonActive();
             if(pointerCaptured){
-                pressX=x;pressY=y;dragX=x;dragY=y;scrollPixels=0;
+                startWheel=wheel;pressX=x;pressY=y;dragX=x;dragY=y;scrollPixels=0;
                 int slot=slotAt(x,y);
                 dragging=slot<0?-1:visibleToy(slot);
             }
@@ -63,7 +64,9 @@ final class GF3DogToys {
         if(!pointerCaptured)return false;
         dragX=x;dragY=y;
         if(phase==2 && pressY>=365 && y>=365 && Math.abs(x-pressX)>20){
-            dragging=-1;scrollPixels=Math.max(-78,Math.min(78,x-pressX));
+            dragging=-1;
+            int delta=x-pressX, steps=delta/78;
+            wheel=(startWheel-steps%4+4)%4;scrollPixels=delta%78;
         }
         if(phase==1){
             scrollPixels=0;
@@ -71,7 +74,10 @@ final class GF3DogToys {
             dragging=-1;
             if(item>=0 && onDog(x,y))gesture=item;
             else if(item>=0 && Math.abs(x-pressX)<20 && Math.abs(y-pressY)<20)armed=item;
-            else if(pressY>=365 && y>=365 && Math.abs(x-pressX)>38)gesture=x>pressX?101:102;
+            else if(pressY>=365 && y>=365 && Math.abs(x-pressX)>20){
+                int delta=x-pressX;int steps=(delta+(delta<0?-39:39))/78;
+                wheel=(startWheel-steps%4+4)%4;armed=-1;
+            }
             else if(armed>=0 && onDog(x,y))gesture=armed;
             else if(y<365 || x<190 || x>610)gesture=100;
             pointerCaptured=false;
@@ -87,12 +93,8 @@ final class GF3DogToys {
         int action=gesture;gesture=-1;
         if(action<0 || !ribbonActive())return;
         if(action==100){dismiss();return;}
-        if(action==101 || action==102){
-            a.aF=(a.aF+(action==101?3:1))%4;
-            armed=-1;
-            return;
-        }
-        if(action<4)play(action);
+
+        if(action<4){wheel=action;play(action);}
     }
     private GF3DogToys() {}
 
@@ -128,7 +130,7 @@ final class GF3DogToys {
         a.clearTool(-1);
         a.a(false,(f)null);
         selected=pet;
-        a.aF=0;
+        scrollPixels=0;
         armed=dragging=-1;
         pet.i(0);
     }

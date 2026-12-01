@@ -8,10 +8,10 @@ import java.io.ByteArrayInputStream;
 
 /** Track source duration on providers that leave completed WAV players started. */
 final class GF3AudioDevice {
-    private static final Player[] players=new Player[8];
-    private static final int[] durations=new int[8];
-    private static final boolean[] looping=new boolean[8];
-    private static final long[] ends=new long[8];
+    private static final Player[] players=new Player[10];
+    private static final int[] durations=new int[10];
+    private static final boolean[] looping=new boolean[10];
+    private static final long[] ends=new long[10];
     private static boolean missedEnd;
 
     static int soundType;
