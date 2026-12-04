@@ -40,7 +40,7 @@ def main():
     elif args.save: commands+='shot colmena-limpia\nhoney checkpoint\nclose\nwait 700\n'
     else:
         commands+='shot extractor\nhoney press\nshot miel\n'
-        if args.predator: commands+='honey resume-raids\n'
+        if args.predator: commands+='honey protection-ended\n'
     commands+='quit\n'
     with (out/'run.log').open('wb') as log:
         r=subprocess.run([args.java,'-Djava.security.manager=allow','-Djava.awt.headless=true',
@@ -53,7 +53,7 @@ def main():
     markers=[] if args.guard_only else ['HONEY_SAVE_OK' if args.save else 'HONEY_OK']
     if args.predator:
         markers.append('HONEY_PREDATOR_OK')
-        if not args.save: markers.append('HONEY_RAIDS_RESUME_OK')
+        if not args.save: markers.append('HONEY_RAIDS_RESUME_OK' if args.guard_only else 'HONEY_PROTECTION_ENDED_OK')
     if args.reload_from: markers.append('HONEY_RELOAD_OK')
     if r.returncode or not all(any(line.startswith(m) for line in lines) for m in markers):
         raise SystemExit(f'Incomplete beekeeping lesson: {out/"run.log"}')

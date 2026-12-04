@@ -51,6 +51,8 @@ def main():
     parser.add_argument('--script', type=Path, default=ROOT/'verify-harvest.txt')
     parser.add_argument('--rms-from', type=Path, help='Copy only MIDP RecordStores from an earlier run')
     parser.add_argument('--audio', action='store_true', help='Enable MMAPI and capture PCM in a silent test mixer')
+    parser.add_argument('--emulator-cap',type=int,choices=(0,30,60),default=0,
+                        help='Use the FreeJ2ME frame limiter (0 = disabled); not a physical VSync test')
     parser.add_argument('--size',choices=('480x800','1280x720','1920x1080','720x1280'),default='480x800',
                         help='Physical emulator display dimensions for the pan benchmark')
     args = parser.parse_args()
@@ -93,7 +95,7 @@ def main():
                '-Dgf3.bench.glyphSeconds='+('25' if args.size=='480x800' else '60'),
                '-Dfile.encoding=ISO_8859_1', f'-Duser.home={profile}', f'-Djava.io.tmpdir={profile}',
                '-cp', os.pathsep.join([str(profile), str(lib)]), 'TouchBench',
-               str(game), width, height, '0']
+               str(game), width, height, str(args.emulator_cap)]
     logfile = profile/'run.log'
     with logfile.open('wb') as stream:
         finished = subprocess.run(command, cwd=profile, input=inputs.encode(), stdout=stream,
@@ -103,7 +105,7 @@ def main():
     measures = re.findall(r'^(?:SCENARIO|METRIC|PIXELS|COUNTERS) [^\r\n]+', log, re.MULTILINE)
     report = {'emulator': 'FreeJ2ME-Plus 1.53', 'emulatorJarSha256': LIB_HASH,
               'gameSha256': digest(game.read_bytes()), 'offline': True, 'width':int(width), 'height':int(height),
-              'emulatorFrameCap':0, 'emulatorFrameHack':'Default', 'emulatorOutputSound':args.audio,
+              'emulatorFrameCap':args.emulator_cap, 'emulatorFrameHack':'Default', 'emulatorOutputSound':args.audio,
               'commands':inputs.splitlines(), 'saveRestored':bool(args.rms_from),
               'measurements':measures, 'screenshots':snapshots,
               'exitCode':finished.returncode}
@@ -128,7 +130,7 @@ def main():
         static=report['scenarios'].get('static',{})
         if (not pan or not static or static['cameraPixels']!=0 or pan['cameraPixels']<400 or
                 pan['capturedTerrainFrames']<pan['presents']*.9 or
-                pan['changedFrames']<=pan['simulationTicks']*1.5):
+                args.emulator_cap!=30 and pan['changedFrames']<=pan['simulationTicks']*1.5):
             raise SystemExit('Camera motion or intermediate terrain painting was not verified')
 
 

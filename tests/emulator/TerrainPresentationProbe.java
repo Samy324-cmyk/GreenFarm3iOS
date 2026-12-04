@@ -1,4 +1,5 @@
 import java.util.Arrays;
+import java.lang.reflect.Field;
 import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
 import org.recompile.mobile.Mobile;
@@ -13,7 +14,20 @@ public final class TerrainPresentationProbe {
         return 0xff000000 | ((17*x+3*y)&255)<<16 | ((5*x+13*y)&255)<<8 | ((x+3*y)&255);
     }
     static int mod(int n,int p) {return Math.floorMod(n,p);}
-    static void nativeFrame(int worldX,int worldY) {
+    static Field field(Class<?> type,String name,Class<?> valueType) {
+        for(Field f:type.getDeclaredFields()) if(f.getName().equals(name) && f.getType()==valueType) {
+            f.setAccessible(true);
+            return f;
+        }
+        throw new AssertionError("Missing "+type.getName()+"."+name+" of "+valueType.getName());
+    }
+    static void markWorld() throws ReflectiveOperationException {
+        Field current=field(GF3Draw.class,"current",GF3Draw.Frame.class);
+        Object frame=current.get(null);
+        int size=field(GF3Draw.Frame.class,"size",int.class).getInt(frame);
+        field(GF3Draw.Frame.class,"worldEnd",int.class).setInt(frame,size);
+    }
+    static void nativeFrame(int worldX,int worldY) throws ReflectiveOperationException {
         int[] tile=new int[TW*TH];
         for(int y=worldY-5;y<worldY-5+TH;y++)
             for(int x=worldX-6;x<worldX-6+TW;x++)
@@ -32,11 +46,18 @@ public final class TerrainPresentationProbe {
         GF3Draw.rememberCamera(MAP,worldX,worldY);
         if(!GF3Draw.hasGround()) throw new AssertionError("Native quadrants could not be reassembled");
         g.setClip(0,0,W,H);
+        // Include a world command without changing the expected visible pixels.
+        GF3Draw.fillRect(g,-100,-100,1,1);
+        markWorld();
         GF3Draw.drawImage(g,mark,2,3,Graphics.TOP|Graphics.LEFT);
         GF3Draw.stop();
         GF3Draw.match();
     }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws ReflectiveOperationException {
+        // The synthetic renderer does not start a MIDlet, so initialize just
+        // the screen stack read by the farm-only interpolation guard.
+        field(a.class,"a",int[].class).set(null,new int[]{17});
+        field(a.class,"a",int.class).setInt(null,0);
         Mobile.setPlatform(new MobilePlatform(W,H),()->Mobile.updateSettings());
         texture=Image.createImage(TW,TH);
         screen=Image.createImage(W,H);

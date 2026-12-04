@@ -27,18 +27,18 @@ final class HoneyProbe {
         System.out.println("HONEY tap="+x+","+y);
         MobilePlatform.pointerPressed(x,y);Thread.sleep(105);MobilePlatform.pointerReleased(x,y);Thread.sleep(370);
     }
-    private static void acknowledge()throws Exception{
+    private static void control(int... ids)throws Exception{
         int[][] hits=(int[][])field(game,null,"i",int[][].class);
-        for(int id:new int[]{262148,262155})for(int[] hit:hits)
+        for(int id:ids)for(int[] hit:hits)
             if(hit[5]==id && hit[2]>0 && hit[3]>0){
                 tap(479-hit[1]-hit[3]/2,hit[0]+hit[2]/2);
                 return;
             }
-        throw new AssertionError("No acknowledgement button on dialogue");
+        throw new AssertionError("No requested control on screen "+screen());
     }
     private static void dialog(int state)throws Exception {
-        waitFor(state,19);Thread.sleep(700);acknowledge();
-        if(screen()==19 && stage()==state) acknowledge();
+        waitFor(state,19);Thread.sleep(700);control(262148,262155);
+        if(screen()==19 && stage()==state) control(262148,262155);
     }
     private static void actorTap(Object target)throws Exception {
         tap(480-n(target,"v")+32,n(target,"u"));
@@ -96,7 +96,7 @@ final class HoneyProbe {
             int[] ids=(int[])field(game,null,"bD",int[].class);
             int[] states=(int[])field(game,null,"cb",int[].class);
             for(int i=0;i<ids.length;i++)if(ids[i]==9304)states[i]=3;
-        } else if(action.equals("guard") || action.equals("resume-raids")) {
+        } else if(action.equals("guard") || action.equals("resume-raids") || action.equals("protection-ended")) {
             ClassLoader loader=game.getClassLoader();
             Class<?> home=Class.forName("GF3HomePredator",true,loader);
             Class<?> clock=Class.forName("GF3ThiefClock",true,loader);
@@ -124,13 +124,19 @@ final class HoneyProbe {
                         && System.currentTimeMillis()<end)Thread.sleep(50);
                 if(stage()!=0 || (Boolean)method(home,"protectsProduction",boolean.class).invoke(null))
                     throw new AssertionError("A completed lesson still protects the farm");
+                if(action.equals("protection-ended")){
+                    System.out.println("HONEY_PROTECTION_ENDED_OK");
+                    return;
+                }
                 MarketProbe.variable(clock,"elapsed",int.class).setInt(null,300000);
                 end=System.currentTimeMillis()+3000;
                 while((Integer)field(clock,null,"row",int.class)==0 && System.currentTimeMillis()<end)
                     Thread.sleep(50);
-                if((Integer)field(clock,null,"row",int.class)==0 ||
-                    (Integer)field(clock,null,"count",int.class)!=1)
-                    throw new AssertionError("The next timed raid did not resume normally");
+                int row=(Integer)field(clock,null,"row",int.class);
+                int count=(Integer)field(clock,null,"count",int.class);
+                if(row==0 || count!=1)
+                    throw new AssertionError("Next raid did not resume: screen="+screen()+
+                                             " row="+row+" count="+count);
                 System.out.println("HONEY_RAIDS_RESUME_OK");
             }
         } else if(action.equals("intro")) {
