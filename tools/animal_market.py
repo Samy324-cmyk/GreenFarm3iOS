@@ -4,12 +4,13 @@ import subprocess
 import tempfile
 from .timing.classfile import ClassFile, code_parts, convert_helper, instruction_offsets, pack_code, u2
 from .catalog_ext import reserve_constants
+from .media import AUDIO_SLOT_COUNT
 
 
 def patch_market(data, sound_class):
     cf = ClassFile(data)
-    constants=reserve_constants(cf,(150,163))
-    count = bytes((0x12,constants[163]))
+    constants=reserve_constants(cf,(150,AUDIO_SLOT_COUNT))
+    count = bytes((0x12,constants[AUDIO_SLOT_COUNT]))
     # The original factory leaves the actor and its selected feed index on
     # the stack before writing f.a:S. Keep the same consumption and CLDC PCs.
     feed = cf.ref('GF3AnimalMarket','feed','(Lf;I)V')
@@ -64,7 +65,7 @@ def patch_market(data, sound_class):
                         str(stub),str(source)],check=True)
         helper = convert_helper((folder/'GF3AnimalMarket.class').read_bytes())
     sound = ClassFile(sound_class)
-    count = bytes((0x12,reserve_constants(sound,(163,))[163]))
+    count = bytes((0x12,reserve_constants(sound,(AUDIO_SLOT_COUNT,))[AUDIO_SLOT_COUNT]))
     changed = 0
     for _,n,d,attrs in sound.methods:
         for index,(tag,body) in enumerate(attrs):

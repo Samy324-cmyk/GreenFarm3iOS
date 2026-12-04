@@ -54,8 +54,16 @@ música de aparición usa la fuente 62. La grabación de la bandada que cruza el
 En Android 4.2.1, `cf.kW` dispara ese sonido una vez por cruce, cuando el
 centro de la bandada (tipo 34, fila 2, sprite 157) entra en pantalla.
 `tests/manic/wildlife.py` observa un cruce natural y comprueba su señal Web Audio.
-El ambiente continuo de campo conserva
-la grabación 24; las llamadas no se repiten con un reloj inventado.
+La grabación 24 solo aporta el ambiente continuo de campo. La grabación
+de Android que se compartió muestra otro patrón de voz, con el contorno grave
+de la fuente 71 alrededor de 1.45 s, 15.40 s y 30.22 s, sin aviso de ataque.
+Ese patrón no está en la grabación 24. El JAR reproduce el aullido lejano
+en el canal 13 de la granja a un ritmo de 14.4 segundos, aproximado de esa
+captura, con un 5% de la amplitud de la fuente y sin crear un depredador ni
+activar el sonido de ataque. Sale de ese ambiente al dejar la granja o
+desactivar los efectos; la llamada de primer plano conserva el original
+a volumen normal. `tests/manic/ambient_howl.py` guarda la mezcla real y
+verifica dos vueltas y la ausencia de llamadas de depredador cercano.
 
 Para reproducir la pérdida al pescar, añade `--pond` a `check_wildlife.py`.
 La prueba abre el estanque desde una partida temporal, toca las cinco ondas,

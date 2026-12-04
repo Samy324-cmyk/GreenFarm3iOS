@@ -1,10 +1,12 @@
 /** Play the 4.4.4 farm music and ambience alongside the native MIDP effects. */
 final class GF3FarmAudio {
-    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12;
+    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12,DISTANT_WOLF=13;
+    private static final long HOWL_INTERVAL=14400L, HOWL_FIRST=2000L;
     private static final int[] tracks=new int[9];
     private static long musicStarted,ambientRequested;
     private static int next,previous=-1,effectChannel=FIRST_EFFECT;
-    private static boolean ambient;
+    private static boolean ambient,howlLive;
+    private static long nextHowl;
     // Slot 22 is the actual five-duck flock (world actor 34, row 2).
     // Slot 30 belongs to a jumping fish, and 26..29 to fireworks.
     private static final int[] farmCues={22,30,121,123,137,46,38};
@@ -12,7 +14,7 @@ final class GF3FarmAudio {
     private static int warmCursor;
     private static long warmAt;
     private static final long[] lastCue=new long[163];
-    private static final long[] reservedUntil=new long[FLYOVER+1];
+    private static final long[] reservedUntil=new long[DISTANT_WOLF+1];
 
     private static void loadSlot(int cue) {
         if(!k.loaded(cue)) {
@@ -74,9 +76,36 @@ final class GF3FarmAudio {
     // emerges, independently of the arrival music (62). Reserve it so
     // neither the flock nor the livestock can suppress it.
     static void predatorArrival(int species) {
-        if(species==2073 || species==2074)
+        if(species==2073 || species==2074) {
+            stopDistantHowl();
+            nextHowl=System.currentTimeMillis()+HOWL_INTERVAL;
             farmEffect(THREATS,GF3AudioIds.slots[species==2074?71:69]);
+        }
     }
+    private static void stopDistantHowl() {
+        if(howlLive) {
+            k.a(DISTANT_WOLF,true);
+            howlLive=false;
+        }
+    }
+
+    private static void updateDistantHowl(long now) {
+        if(!a.S || a.W || a.a()!=17 || a.F!=0 || a.f()<3) {
+            stopDistantHowl();
+            nextHowl=0L;
+            return;
+        }
+        if(nextHowl==0L)nextHowl=now+HOWL_FIRST;
+        if(now<nextHowl || k.playing(THREATS))return;
+        int cue=GF3AudioIds.distantWolf;
+        loadSlot(cue);
+        nextHowl=now+(k.loaded(cue)?HOWL_INTERVAL:1000L);
+        if(k.loaded(cue)) {
+            k.a(DISTANT_WOLF,cue,1,a.at,2);
+            howlLive=true;
+        }
+    }
+
     // Pond reward ripple (APK 45) and the final treasure reveal (APK 37).
     // Only these verified event sites use this voice, not shared cue IDs.
     static void treasure(int cue) {
@@ -149,18 +178,21 @@ final class GF3FarmAudio {
         if(a.R) {
             a.gf3StopSound();
             if(k.loaded(0) || k.loaded(13) || k.loaded(FARM_LOOP)) {
-                for(int channel=MUSIC;channel<=FLYOVER;channel++) k.a(channel,true);
+                for(int channel=MUSIC;channel<=DISTANT_WOLF;channel++) k.a(channel,true);
             }
         }
         for(int i=0;i<reservedUntil.length;i++)reservedUntil[i]=0;
         for(int i=0;i<lastCue.length;i++)lastCue[i]=0;
         ambient=false;
+        howlLive=false;nextHowl=0L;
         warmCursor=0;warmAt=0;
         musicStarted=0;
     }
 
     static void update() {
         if(!a.R) return;
+        long now=System.currentTimeMillis();
+        updateDistantHowl(now);
         // No backlog is drained after the action has finished.
         if(!a.intro && a.C!=-1) {
             music(13,false);
@@ -172,7 +204,6 @@ final class GF3FarmAudio {
             music(0,false);
             return;
         }
-        long now=System.currentTimeMillis();
         if(a.S && now-ambientRequested>=2000L && (!ambient || !k.playing(AMBIENCE))) {
             queue(AMBIENCE,FARM_LOOP,true);
             ambient=k.loaded(FARM_LOOP);
