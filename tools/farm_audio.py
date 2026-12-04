@@ -69,6 +69,16 @@ def patch_farm_audio(game_data,sound_data):
     # directly, bypassing the public sound-effect entry point.
     credit=bytes.fromhex('03102203b8')+u2(game.ref('a','c','(IIZ)V'))
     patch_code(game,'y','(I)Z',[(31,credit,b'\x10\x22\xb8'+u2(game.ref('a','c','(I)V')))])
+    # APK 4.2.1 cg.CG (kind 0) and 4.4.4 cGame.ic use cue 57 for
+    # titleless dialogs, not the ordinary panel-opening recording (59).
+    # Both old MIDP sound branches for kind 0 join at PC 184.
+    dialogue = b'\xb8'+u2(game.ref('GF3FarmAudio','plainDialogue','()V'))
+    effect = b'\xb8'+u2(game.ref('a','c','(I)V'))
+    patch_code(game,'E','(I)Z',[(163,b'\x10\x3c'+effect,dialogue),
+                               (171,b'\x10\x3a'+effect,dialogue)])
+    # Both Android outro handlers (cg.oJ / cGame.fn) finish the quest
+    # claim with source 56, not the ordinary confirmation cue 60.
+    patch_code(game,'ax','()V',[(401,b'\x10\x3d'+effect,b'\x10\x39'+effect)])
     # Android's music toggle confirms by playing original track 11.
     for _,n,desc,atts in game.methods:
         if game.string(n)=='dT' and game.string(desc)=='()V':

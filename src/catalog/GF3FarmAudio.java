@@ -42,6 +42,8 @@ final class GF3FarmAudio {
         } else effect(cue);
     }
 
+    static void plainDialogue() {original(57);}
+
     private static void farmEffect(int channel,int cue) {
         if(!a.R || !a.S || a.W)return;
         long now=System.currentTimeMillis();

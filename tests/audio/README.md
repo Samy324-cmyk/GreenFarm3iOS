@@ -9,6 +9,9 @@ En la granja, el canal MIDP 1 reproduce la música y el canal 2 repite el ambien
 | Sonidos de los animales de corral | 14–20 |
 | Tema al aparecer un depredador y tema de la visita guiada a Harold | 62, 63 |
 | Ladridos, encuentros con depredadores y pelea | 64, 65, 68–71 |
+| Subir de nivel en la granja | 33 |
+| Abrir un diálogo simple / con retrato | 57 / 59 |
+| Cobrar una misión del diario | 56 |
 | Subir de nivel al perro | 11 |
 | Comer, jugar y descansar | 64, 67, 72, 75, 78 |
 | Tecla del collar | 73 |
@@ -21,3 +24,17 @@ Los 20 MP4 HE-AAC guardan la ventana de reproducción en `iTunSMPB` con un reloj
 `check_audio.py --pets` ejecuta el MIDlet en FreeJ2ME-Plus y captura la salida de Java Sound en memoria. Reconoce por sus muestras las grabaciones que arrancan al jugar el comienzo de la campaña. Luego llama al reproductor del juego para probar la mezcla simultánea, los efectos del perro, el collar, la pelea, el extractor y las repeticiones. La presencia de los 82 audios en el banco se comprueba por separado de que cada escena los dispare durante una partida completa.
 
 `tests/manic/audio.py` inicia una partida en el núcleo J2meJS de Manic EMU 2.0.2. Toca la carta y los cultivos, identifica las grabaciones por SHA-256 y mide la señal que llega a la salida Web Audio. También comprueba dos cosechas separadas por menos de un segundo y una segunda vuelta del ambiente. Si el proveedor mantiene un WAV corto en estado `STARTED` después de terminar, el MIDlet lo detiene según la duración del PCM y vuelve a iniciar el ambiente al finalizar cada vuelta. La prueba usa un navegador con Web Audio y no requiere salida por los altavoces.
+
+
+Para verificar los eventos del diario y los diálogos en el JAR, ejecuta
+`python tests/audio/check_story.py juego.jar freej2me_plus-lr.jar salida`.
+La prueba captura el PCM que realmente inicia al tocar la carta de apertura
+y al cobrar la misión 9297, y pasa por la misma función de subida de nivel
+que usa el juego al superar el umbral de XP. Compara las muestras, no solo
+que el archivo de sonido exista.
+
+Los 82 audios empaquetados son idénticos byte por byte en los APK 4.2.1 y
+4.4.4. En 4.2.1, `cg.CG` reproduce 57 para el diálogo simple y 59 para los
+tipos de diálogo con retrato; `cg.io` usa 33 al abrir la subida de nivel;
+`cg.oJ` usa 56 al cobrar una misión. `cGame.ic`, `cGame.OJ` y `cGame.fn` conservan
+las mismas decisiones de diálogo, nivel y recompensa en 4.4.4.
