@@ -257,8 +257,16 @@ final class HomeProbe {
             }
             if(dog==null) {
                 dog=call(game,"a",actor,int.class,int.class).invoke(null,0,70);
+                // This scenario starts after the dog has been named.
+                // The separate adoption test drives the actual keyboard.
+                Class<?> petNames=Class.forName("GF3PetNames",true,game.getClassLoader());
+                int breed=(Integer)call(petNames,"breed",int.class,int.class).invoke(null,get(actor,dog,"y",int.class));
+                String[] names=(String[])get(petNames,null,"names",String[].class);
+                names[breed]="Sol";
                 call(game,"a",void.class,actor,boolean.class).invoke(null,dog,false);
                 call(game,"fI",void.class).invoke(null);
+                names[breed]="Sol";
+                MarketProbe.variable(petNames,"pending",actor).set(null,null);
                 call(dogs,"finishToy",void.class,actor,int.class,int.class).invoke(null,dog,11,0);
             }
             call(game,"b",int.class,int.class,int.class,int.class).invoke(null,2070,1,17);
@@ -352,7 +360,10 @@ final class HomeProbe {
             waitFor(5,19);
             System.out.println("HOME_PUPPY_GROWN id="+get(actor,dog,"J",int.class));
         } else if(action.equals("restore")) {
-            waitFor(9,19);
+            long until=System.currentTimeMillis()+21000;
+            while(((stage()!=9 && stage()!=10) || menu()!=19) && System.currentTimeMillis()<until)Thread.sleep(50);
+            if((stage()!=9 && stage()!=10) || menu()!=19)
+                throw new AssertionError("Expected one of the post-fight dialogs after reloading: "+stage()+"/"+menu());
             dog=call(home,"ownedDog",actor).invoke(null);
             if(dog==null || (Integer)call(dogs,"xp",int.class,actor).invoke(null,dog)!=15
                     || (Integer)call(dogs,"happiness",int.class,actor).invoke(null,dog)!=0)
@@ -383,7 +394,9 @@ final class HomeProbe {
             int xp=(Integer)call(dogs,"xp",int.class,actor).invoke(null,dog);
             int mood=(Integer)call(dogs,"happiness",int.class,actor).invoke(null,dog);
             if(xp<15 || mood>3) throw new AssertionError("dog xp/mood "+xp+"/"+mood);
-            Thread.sleep(1100); tap(145,450);
+            if(stage()==9){
+                Thread.sleep(1100); tap(145,450);
+            }
             waitFor(10,19);
             Thread.sleep(1100); tap(145,450);
             long end=System.currentTimeMillis()+6000;
@@ -405,9 +418,25 @@ final class HomeProbe {
                     Arrays.toString((int[])get(game,null,"cb",int[].class)));
                 tap(55,479);Thread.sleep(900);
             }
-            until=System.currentTimeMillis()+6500;
-            while((active[0]==9297 || (Integer)call(game,"d",int.class).invoke(null)==before)
-                    && System.currentTimeMillis()<until) Thread.sleep(70);
+            until=System.currentTimeMillis()+13000;
+            int lastMenu=-1;
+            while((active[0]==9297 || (Integer)call(game,"d",int.class).invoke(null)==before
+                    || (Integer)call(game,"x",int.class).invoke(null)==previousXp)
+                    && System.currentTimeMillis()<until){
+                int current=menu();
+                if(current!=lastMenu){
+                    System.out.println("HOME reward trace menu="+current+" journal="+Arrays.toString(active)+
+                        " coins="+call(game,"d",int.class).invoke(null)+" xp="+call(game,"x",int.class).invoke(null));
+                    lastMenu=current;
+                }
+                // Allow the actual farm tick to collect the native actors
+                // after closing any queued acknowledgement. Never write balances.
+                if(current==19 && active[0]!=9297){
+                    Thread.sleep(650);
+                    try {control(262148,262155);} catch(AssertionError ex) {System.out.println(ex.getMessage());}
+                    Thread.sleep(750);
+                }else Thread.sleep(70);
+            }
             int coins=(Integer)call(game,"d",int.class).invoke(null)-before;
             int xp=(Integer)call(game,"x",int.class).invoke(null)-previousXp;
             if(coins!=100 || xp!=4 || ledger[297]!=9297 || active[0]==9297)

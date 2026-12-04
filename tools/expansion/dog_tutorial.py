@@ -12,6 +12,8 @@ from tools.world import labels
 def patch_dog_tutorial(classes,apk):
     game=ClassFile(classes['a.class'])
     toys=ClassFile(classes['GF3DogToys.class'])
+    actor=ClassFile(classes['f.class'])
+    expose(actor,actor.fields,{('X','I'),('aa','I')})
     expose(game,game.methods,{('a','(IZZ)V'),('a','(IIZ)V'),('J','(I)V')})
     expose(game,game.fields,{('c','C')})
     expose(game,game.fields,{(letter,'[I') for letter in 'LMNOPQRSTUVW'}|{('f','[Z')})
@@ -39,7 +41,7 @@ def patch_dog_tutorial(classes,apk):
             static void a(String s,int gui,int row,int x,int y){}static void visible(int gui,int row,boolean show){}
             static void d(int tab,int group,boolean push){}static void r(int tab,int index){}static void card(int pos,boolean show,boolean cat){}
             static void gf(){}static void H(int group){}static void J(int slide){}
-        } class f {int r,s,q,E,u,v;k a;void a(int x,int y,int time){}boolean a(int flag){return false;}boolean h(){return false;}}
+        } class f {static f[] heads;f next;int r,s,q,E,u,v,rewardValue,rewardIcon;k a;void a(int x,int y,int time){}boolean a(int flag){return false;}boolean h(){return false;}}
         class g {static int ab,ac,ad;}class k{int flags;int clip(){return 0;}int frame(){return 0;}}
         class e {void a(int[] box,int clip,int frame,int x,int y,int flags){}}
         class GF3Doghouse {static f placed(f excluding){return null;}static f resident(f pet){return null;}}
@@ -52,8 +54,9 @@ def patch_dog_tutorial(classes,apk):
                         str(stub),str(path),str(data)],check=True)
         helper=ClassFile((folder/'GF3DogTutorial.class').read_bytes())
         for alias,real in [('count','c'),('transition','af'),('card','a'),('locked','f'),('visible','a'),
-                           ('art','b'),('clip','a'),('frame','b'),('flags','a')]:
+                           ('art','b'),('clip','a'),('frame','b'),('flags','a'),('heads','a'),('next','a'),
+                           ('rewardIcon','X'),('rewardValue','aa')]:
             helper.pool[helper.utf(alias)]=helper.pool[helper.utf(real)]
-        return {'a.class': game.bytes(),'GF3DogToys.class':toys.bytes(),
+        return {'a.class':game.bytes(),'f.class':actor.bytes(),'GF3DogToys.class':toys.bytes(),
                 'GF3DogTutorial.class':convert_helper(helper.bytes()),
                 'GF3DogLines.class':convert_helper((folder/'GF3DogLines.class').read_bytes())}

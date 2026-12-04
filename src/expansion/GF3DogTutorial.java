@@ -34,6 +34,16 @@ final class GF3DogTutorial {
         }
     }
 
+    private static boolean payoutOnFarm() {
+        // The journal creates floating coin/XP actors before the next quest
+        // is queued. Let the farm tick collect them before the shop pauses it.
+        if(f.heads!=null && f.heads.length>2)
+            for(f reward=f.heads[2];reward!=null;reward=reward.next)
+                if(reward.q==47 && reward.rewardValue>0 &&
+                        (reward.rewardIcon==36 || reward.rewardIcon==37))return true;
+        return false;
+    }
+
     static boolean farm(int event) {
         // Android's av(1038) explicitly dispatches the pointed dog. The MIDP
         // farm can choose the crop or farmer behind it in a crowded tile.
@@ -55,7 +65,7 @@ final class GF3DogTutorial {
         if(event!=2 || a.F!=0 || a.a()!=17 || a.transition!=-1 || a.c==null)return handled;
         if(!active()){if(phase!=0)go(0);return handled;}
         if(phase==0)go(GF3Doghouse.placed(null)==null?1026:1031);
-        if(phase==1026){a.d(3,0,true);return handled;}
+        if(phase==1026){if(!payoutOnFarm())a.d(3,0,true);return handled;}
         if(phase==1039){
             // The animation has finished. Dispatch the journal event only on
             // the farm tick, never while the actor list is being updated.
