@@ -131,7 +131,7 @@ def build_home_helpers(apk):
             static byte[] read(String n)throws java.io.IOException{return null;}}
           class GF3Dogs {static boolean dog(f x){return false;} static int happiness(f d){return 0;} static int level(f d){return 0;}
             static void finishToy(f d,int xp,int mood){}static void bubble(f x,int frame){}static void clearMood(f x){}}
-          class GF3Neighbor {static f animal(int row){return null;} static void hold(f f,int pose,int rep){}
+          class GF3Neighbor {static void guideFarm(){}static f animal(int row){return null;} static void hold(f f,int pose,int rep){}
             static void approach(f pet,f target){} static boolean advance(f pet,f target){return false;}static boolean advanceFight(f pet,k effect){return false;}static void finishFight(f pet){}static boolean combatActor(f x){return false;}static k startFight(f dog,f fox){return null;}}''',
             encoding='ascii')
         strings=folder/'GF3HomeData.java'

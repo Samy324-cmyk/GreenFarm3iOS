@@ -526,6 +526,10 @@ final class GF3HomePredator {
         automatic();
         deferRaid(false);
         if(a.a()!=17 || a.af!=-1)return handled;
+        if(a.C==-1){
+            GF3Neighbor.guideFarm();
+            if(a.a()!=17 || a.af!=-1)return handled;
+        }
         boolean chapter=slot()>=0;
         if(!chapter && !GF3ThiefClock.ready()) {
             if(step!=0 || resume!=0) {reset();resume=0;appeared=0;}

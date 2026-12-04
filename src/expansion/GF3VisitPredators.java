@@ -3,9 +3,10 @@ import java.io.IOException;
 /** Optional local-neighbor predator requests from the Android mailbox. */
 final class GF3VisitPredators {
     private static final long[] last = new long[10];
-    private static final int[] breeds = {68,70,72,75,69,71};
     private static final int[] rect=new int[4];
-    private static int requested=-1, pressed, breed, sheet, frame, which, step;
+    private static int requested=-1, pressed, breed, sheet=-1, frame, which, step;
+    private static int petRow=-1, petID;
+    private static f petMarker;
     private static f enemy,dog;
     private static k fight;
 
@@ -15,27 +16,66 @@ final class GF3VisitPredators {
 
     private static boolean offered(int row) {
         if (row<0 || row>=10 || row==2) return false;
-        boolean guided=a.i(299);
-        if (guided && row!=0) return true;
+        if(GF3Neighbor.pending())return false;
         return a.h(9301) && now()-last[row]>=86400;
     }
 
     private static void capturePet(int row) {
-        f pet=null;
-        for (int i=0;i<breeds.length && pet==null;i++) {
-            f candidate=GF3Neighbor.animal(breeds[i]);
-            if (candidate!=null && candidate.a(512)) pet=candidate;
+        if(a.F!=0)return;
+        f pet=GF3Doghouse.resident(null);
+        if(pet==null || pet.a(32)){
+            petRow=-1;sheet=-1;which=0;
+            return;
         }
-        which=pet!=null && GF3Dogs.level(pet)>=3 ? row%2 : 0;
-        breed=pet==null ? 68 : pet.J-2000;
-        sheet=pet==null ? -1 : pet.E;
-        frame=pet==null ? -1 : pet.F;
+        petRow=pet.y;petID=pet.J;
+        which=GF3Dogs.level(pet)>=3 ? row%2 : 0;
+        breed=pet.J-2000;sheet=pet.E;frame=pet.F;
     }
 
-    private static void displayOffer() {
+    static void parkCompanion(f pet){
+        if(pet!=null)pet.l(8|512);
+    }
+
+    static f companion(){
+        if(petMarker==null || petRow<0 || sheet<0 || sheet>=a.b.length)return null;
+        if(a.b[sheet]==null){
+            if(sheet<175 || sheet>182)return null;
+            g.openArt("/5");
+            try{
+                e art=new e();art.a(g.readArt(sheet),0);a.b[sheet]=art;
+            }finally{g.closeArt();}
+        }
+        f pet=petMarker;
+        pet.y=petRow;pet.J=petID;pet.E=sheet;pet.F=frame;
+        pet.a=new k(a.b[sheet],pet.u,pet.v);
+        pet.l(4|16|32|256|4096);
+        pet.k(8|512);
+        pet.i(0);
+        return pet;
+    }
+
+    private static void marker(int panel,int index,int x,int y){
+        if(a.controls[panel]==null || a.controls[panel].length<=index || a.assets[3]==null)return;
+        short[] item=a.controls[panel][index];
+        short old=item[10];item[10]=1;
+        a.a(panel,item,x,y,index);
+        item[10]=old;
+    }
+
+    static boolean mailbox(int phase){
+        if(phase==0 && GF3Neighbor.pending() && a.F==0)a.c();
+        boolean result=a.gf3VisitMailbox(phase);
+        if(phase==3 && GF3Neighbor.pending() && a.F==0 && a.eM==0){
+            marker(9,148,0,0);
+        }
+        return result;
+    }
+
+    private static void displayOffer(boolean guided) {
         short[][] rows=a.controls[17];
-        rows[52][6]=(short)(76+which);
+        rows[52][6]=(short)(76+(guided?0:which));
         for(int i=51;i<=57;i++) {
+            if(guided && (i==54 || i==56))continue;
             short[] item=rows[i];
             if(item[0]==205) {
                 item[10]=1;
@@ -65,9 +105,11 @@ final class GF3VisitPredators {
     static boolean detail(int phase) {
         int row=a.eS;
         if (phase==0) { pressed=0; requested=-1; capturePet(row); }
-        boolean offer=offered(row);
+        boolean guided=row==0 && GF3Neighbor.pending();
+        boolean offer=guided || offered(row);
         if (offer && phase==2) {
             int hit=button(g.ac,g.ad);
+            if(guided && hit==2)hit=0;
             if (g.ab==1) pressed=hit;
             if (g.ab==2 && pressed!=0) {
                 int previous=pressed;
@@ -76,6 +118,7 @@ final class GF3VisitPredators {
                     a.c(61);
                     if (hit==1) {
                         requested=row;
+                        if(guided)a.c();
                         a.cQ();
                     } else {
                         last[row]=now();
@@ -95,7 +138,10 @@ final class GF3VisitPredators {
                 if(item[0]==205) {item[10]=0;item[18]=0;} else item[15]=0;
             }
         }
-        if (offer && phase==3) displayOffer();
+        if (offer && phase==3) {
+            displayOffer(guided);
+            if(guided)marker(17,58,0,0);
+        }
         return handled;
     }
 
@@ -115,22 +161,19 @@ final class GF3VisitPredators {
     private static void enter() {
         reset();
         int row=a.F-1;
-        // Harold's quest has its own original guided reveal and rewards.
-        if (row==0 && a.i(299) && requested!=0) return;
         f fox=GF3Neighbor.animal(73),wolf=GF3Neighbor.animal(74);
-        if (requested!=row) {
-            hidden(fox); hidden(wolf); return;
-        }
+        // These actors are map markers. Ordinary visits never show them.
+        // Keep world coordinates for the scripted encounter to reveal later.
+        if(fox!=null)fox.l(8|512);
+        if(wolf!=null)wolf.l(8|512);
+        petMarker=GF3Neighbor.animal(68);
+        parkCompanion(petMarker);
+        if(row==0 && GF3Neighbor.pending()){requested=-1;return;}
+        if(requested!=row || petRow<0)return;
         requested=-1;
         enemy=which==0 ? fox : wolf;
-        hidden(which==0 ? wolf : fox);
-        dog=GF3Neighbor.animal(68);
-        if (enemy==null || dog==null || a.c==null) {reset();return;}
-        if (sheet>=0 && a.b[sheet]!=null) {
-            dog.E=sheet;dog.F=frame;
-            dog.a=new k(a.b[sheet],dog.u,dog.v);
-            dog.i(0);
-        }
+        dog=companion();
+        if(enemy==null || dog==null || a.c==null) {parkCompanion(dog);reset();return;}
         enemy.A=enemy.r;enemy.B=enemy.s;
         enemy.k(8|512);
         GF3FarmAudio.original(62);
@@ -166,7 +209,8 @@ final class GF3VisitPredators {
             step=3;
         } else if (step==3 && fight.a()) {
             fight=null;
-            dog.i(0);
+            GF3Neighbor.finishFight(dog);
+            parkCompanion(dog);
             int row=a.F-1;
             last[row]=now();
             a.b(99990+row,1,24);
@@ -198,7 +242,7 @@ final class GF3VisitPredators {
     static byte[] read(String name) throws IOException {
         byte[] data=GF3DogToys.read(name);
         for(int i=0;i<10;i++) last[i]=0;
-        requested=-1;reset();
+        requested=-1;petRow=-1;sheet=-1;petMarker=null;reset();
         if (data==null || data.length<84) return data;
         int tail=data.length-4;
         if(data[tail]!='P' || data[tail+1]!='V' || data[tail+2]!='T' || data[tail+3]!=1) return data;

@@ -1,11 +1,6 @@
 neighbor seed
-wait 850
-touch 305 431
-wait 900
-touch 244 169
-wait 900
-touch 216 107
-wait 5000
+neighbor mail
+neighbor harold
 neighbor status
 shot visita
 neighbor onset

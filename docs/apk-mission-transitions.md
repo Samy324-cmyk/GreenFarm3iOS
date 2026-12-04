@@ -17,3 +17,9 @@ MIDP adaptation: preserve the one displaced slot in the existing four-slot journ
 - In `s1.v0()` (0x0196–0x01ab) the predator tap marks the dog as attacking before `n2` sends it to the predator's world position. `cGame.po()` does the same for the guided encounter.
 - `s1.j0(II)` (0x0128–0x0154) starts a long attack near the end of the route, at path node index 2. The short-route attack branch (0x0155–0x0192) moves the dog 90% closer when either axis is over 40 units away.
 - `cGame.Aq(II)` (0x0422–0x0426) gives pet actors speed 150. The J2ME port uses that speed for the approach only, retains the native dog animation and fight, and uses world coordinates so a camera drag cannot move the dog or its target.
+
+## Harold's guided visit (quest 9301)
+
+- APK journal row 299 (ID 9301) requires row 298. Its final condition is actor ID 2073 and event 45; LATAM string 2397 explicitly says zorro. The wolf is a different encounter.
+- `cGame.ea` 0x013e–0x0150 starts phase 1052. `Yq` phases 1052–1053 point to the mailbox (building subtype 15) and the mailbox list. `g8` 0x02e1–0x0319 restricts the guided cue to row 0, Harold, and points to his help/visit control. `Yq` phase 1056 spawns the fox (row 73), and 1057 waits for completion with no visit-energy condition.
+- `cGame.tJ` refreshes the saved player dog by breed; `cGame.iK` applies that dog to the visit actor. In MIDP this is a temporary appearance/identity snapshot; the farm's normal visit template is hidden until an encounter.

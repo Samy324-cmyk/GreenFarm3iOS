@@ -68,7 +68,7 @@ def main():
     else:
         commands=ready+'\n'+args.commands.read_text()
         markers=['NEIGHBOR_OK']
-        if args.commands==HERE/'encounter.txt': markers.append('NEIGHBOR_REWARD_OK')
+        if args.commands==HERE/'encounter.txt': markers+=['NEIGHBOR_REWARD_OK','HAROLD_MAIL_OK','HAROLD_VISIT_OK','HAROLD_OWN_DOG_OK']
     with (out/'run.log').open('wb') as stream:
         completed=subprocess.run([args.java,'-Djava.security.manager=allow','-Djava.awt.headless=true',
             '-Dfile.encoding=ISO_8859_1',f'-Duser.home={out}',f'-Djava.io.tmpdir={out}',

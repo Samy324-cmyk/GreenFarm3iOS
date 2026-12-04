@@ -5,6 +5,7 @@ final class GF3Neighbor {
     private static f fox, dog;
     private static k fight;
     private static int step;
+    private static boolean mailboxPrompted,mailboxFocused;
 
     private GF3Neighbor() {}
 
@@ -30,10 +31,27 @@ final class GF3Neighbor {
         actor.a.b(animation, repeats);
     }
 
-    private static boolean pending() {
+    static boolean pending() {
+        if(a.bD==null || a.cb==null || a.j==null)return false;
         for (int i = 0; i < a.bD.length; i++)
             if (a.bD[i] == 9301 && a.cb[i] == 2 && !a.j[i]) return true;
         return false;
+    }
+
+    static void guideFarm(){
+        if(!pending()){mailboxPrompted=mailboxFocused=false;return;}
+        f mailbox=null;
+        for(int layer=0;layer<2 && mailbox==null;layer++)
+            if(f.a(layer,50,15,found,1)==1)mailbox=found[0];
+        if(mailbox==null || a.c==null)return;
+        if(!mailboxPrompted){
+            mailboxPrompted=true;
+            a.a(GF3NeighborText.mail(),7,0);
+        }else if(!mailboxFocused){
+            mailboxFocused=true;
+            a.c.a(mailbox.r,mailbox.s,0);
+            a.a(mailbox,0,-80);
+        }
     }
 
     static boolean combatActor(f actor){
@@ -119,6 +137,8 @@ final class GF3Neighbor {
         if (actor != fox || a.F != 1 || a.a() != 36 || step == 0)
             return actor.gf3PetTouch();
         if (step == READY) {
+            dog=GF3VisitPredators.companion();
+            if(dog==null){a.a(GF3NeighborText.needDog(),7,0);return true;}
             a.c();
             a.aI(-1);
             // Android s1.j0 moves distant attacking pets to the last two
@@ -140,9 +160,9 @@ final class GF3Neighbor {
         if (step == 0) {
             if (!pending()) return handled;
             fox = animal(73);
-            dog = animal(68);
-            if (fox == null || dog == null || a.c == null) return handled;
+            if (fox == null || a.c == null) return handled;
             GF3FarmAudio.original(63);
+            fox.k(8|512);
             fox.A = fox.r;
             fox.B = fox.s;
             hold(fox, 0, -1);
@@ -156,6 +176,7 @@ final class GF3Neighbor {
         } else if(step==FIGHTING && advanceFight(dog,fight)) {
             fight=null;
             finishFight(dog);
+            GF3VisitPredators.parkCompanion(dog);
             a.b(99990, 1, 24);
             a.b(2999, 1, 43);
             step = RETREAT;

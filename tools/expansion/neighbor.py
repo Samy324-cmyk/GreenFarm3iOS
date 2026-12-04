@@ -41,7 +41,7 @@ def patch_neighbor(game_data, actor_data, apk):
     actor.methods.append((16, actor.utf('gf3Path'), actor.utf('()Ln;'), [(actor.utf('Code'),
         pack_code(u2(1)+u2(1), b'\x2a\xb4'+u2(path)+b'\xb0',u2(0),[]))]))
     source = Path(__file__).resolve().parents[2]/'src/expansion/GF3Neighbor.java'
-    localized = labels(apk.read('assets/800x480/LATAM'))[978]
+    localized = labels(apk.read('assets/800x480/LATAM'))
     with tempfile.TemporaryDirectory() as scratch:
         folder = Path(scratch)
         stubs = folder/'a.java'
@@ -53,13 +53,15 @@ def patch_neighbor(game_data, actor_data, apk):
         class f {int J,D,r,s,A,B,u,v,au,av,h,i,ao; k a,b; n gf3Path(){return null;} void i(int x,int y){}
           void L(){} void d(int x,int y){} boolean gf3PetTouch(){return false;} void i(int s){}
           static int a(int l,int t,int r,f[] out,int max){return 0;}
-          void a(int x,int y,int duration){} void l(int flag){}}
+          void a(int x,int y,int duration){} void l(int flag){} void k(int flag){}}
         class GF3FarmAudio {static void original(int cue){}}
+        class GF3VisitPredators {static f companion(){return null;}static void parkCompanion(f dog){}}
         class n {int a(){return 0;} int a(int i){return 0;} int b(int i){return 0;}}
         class g {static int N;} class e {} class k {k(e sheet,int u,int v){} void b(int animation,int repeats){} void a(int x,int y){}void d(int zoom){}void c(int ms){}boolean a(){return false;}}""", encoding='ascii')
         strings=folder/'GF3NeighborText.java'
-        strings.write_text('final class GF3NeighborText {static String win(){return '+
-                           json.dumps(localized, ensure_ascii=True)+';}}',encoding='ascii')
+        strings.write_text('final class GF3NeighborText {'+''.join(
+            'static String '+name+'(){return '+json.dumps(localized[index],ensure_ascii=True)+';}'
+            for name,index in [('win',978),('mail',1222),('needDog',964)])+'}',encoding='ascii')
         subprocess.run(['javac','--release','8','-g:none','-d',str(folder),str(stubs),
                         str(strings),str(source)], check=True)
         result = {n+'.class':convert_helper((folder/(n+'.class')).read_bytes())
