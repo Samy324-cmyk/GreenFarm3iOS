@@ -70,8 +70,6 @@ def watermill_menu(apk):
     art={'gf3-watermill-ui-'+k+'.png':_frame(banks[s],f,m,n)
          for k,(s,f,m,n) in selections.items()}
     world=[b for v in shards(apk,'assets/800x480/9').values() for b in v]
-    # Retail Escalera, SKU 7039. A worksite prop, not a fabricated scaffold.
-    for size in (0,1):art['gf3-watermill-work-'+str(size)+'.png']=_frame(world[43],0,0,1+size)
     for index,frame in enumerate((4,6,8,10)):
         art['gf3-watermill-dust-'+str(index)+'.png']=_frame(world[13],frame,0,4)
     return art

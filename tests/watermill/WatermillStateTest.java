@@ -26,6 +26,19 @@ public class WatermillStateTest {
         old[off+3]=3;a.read(old);
         check(a.stage==3 && a.crates()==3 && a.build(1200L) && a.completeBuild(1300L,true),"beta one repair and paid path");
         old[off+3]=6;a.read(old);check(a.stage==6,"beta one completed isn't reset");
+        for(int seed=0;seed<8;seed++){
+            GF3WatermillState search=new GF3WatermillState();
+            check(search.accept(seed) && !search.lessonSeen,"new search");
+            search.lessonSeen=true;
+            for(int pair=0;pair<3;pair++){
+                int real=pair+(3*((seed>>pair)&1)),fake=pair+((real>=3)?0:3);
+                check(search.openCrate(fake)<-1 && search.crates()==pair && search.has(fake),"junk is not a part");
+                search.write(old);search.read(old);
+                check(search.has(fake) && !search.has(real) && search.variation==seed && search.lessonSeen,"no reroll or duplicate junk on reload");
+                check(search.openCrate(real)==pair && search.crates()==pair+1,"exactly one part in each pair");
+            }
+            check(search.stage==3,"three parts finish any layout");
+        }
         System.out.println("WATERMILL_STATE_OK crates, paid/free repair, reopen, batch, migration");
     }
 }

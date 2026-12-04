@@ -2,10 +2,11 @@
 final class GF3WatermillState {
     static final int WAIT=0, BRANCHES=1, STONES=2, REPAIR=3, FIRST=4, BREAD=5, DONE=6;
     static final int WHEAT=9, FLOUR=28, PAN=76, INPUT=4, OUTPUT=3;
-    static final int OFFSET=51136, BYTES=24, CRATES=3, KIT=7, SKIP=5;
+    static final int OFFSET=51136, BYTES=24, PARTS=3, CRATES=6, KIT=7, SKIP=5;
     static final long BATCH_MS=12L*60L*1000L, BUILD_MS=30L*60L*1000L;
-    int stage,breadBefore,materials;
+    int stage,breadBefore,materials,decoys,variation;
     long ready,building;
+    boolean lessonSeen;
 
     private static long time(byte[] b,int p) {
         long end=0L;
@@ -16,7 +17,7 @@ final class GF3WatermillState {
         for(int i=0;i<8;i++)b[p+i]=(byte)(v>>>(8*i));
     }
     void read(byte[] b) {
-        stage=WAIT;breadBefore=0;materials=0;ready=0L;building=0L;
+        stage=WAIT;breadBefore=0;materials=0;decoys=0;variation=0;ready=0L;building=0L;lessonSeen=false;
         int p=OFFSET;
         if(b==null || b.length<OFFSET+BYTES || b[p]!='W' || b[p+1]!='M')return;
         int version=b[p+2]&255,s=b[p+3]&255;
@@ -28,6 +29,12 @@ final class GF3WatermillState {
                 build<0L || (s!=REPAIR && build!=0L) || mask>KIT ||
                 (s==WAIT && mask!=0) || (s>=REPAIR && mask!=KIT))return;
         stage=s==STONES?BRANCHES:s;breadBefore=last;ready=end;building=build;materials=mask;
+        // The last reserved byte was unused in older saves. Their three
+        // existing locations remain the real parts, with three new decoys.
+        int search=b[p+23]&255;
+        if(version==2 && stage!=WAIT && (search&64)!=0){
+            decoys=search&7;variation=(search>>3)&7;lessonSeen=(search&128)!=0;
+        }
     }
     void write(byte[] b) {
         if(b==null || b.length<OFFSET+BYTES)return;
@@ -35,21 +42,36 @@ final class GF3WatermillState {
         b[p]='W';b[p+1]='M';b[p+2]=2;b[p+3]=(byte)stage;
         b[p+4]=(byte)breadBefore;b[p+5]=(byte)(breadBefore>>>8);
         time(b,p+6,ready);b[p+14]=(byte)materials;time(b,p+15,building);
+        b[p+23]=(byte)(64|(lessonSeen?128:0)|(variation<<3)|decoys);
     }
-    boolean accept() {
+    boolean accept() {return accept(0);}
+    boolean accept(int seed) {
         if(stage!=WAIT)return false;
-        stage=BRANCHES;return true;
+        stage=BRANCHES;variation=seed&7;return true;
     }
     int crates() {
         return (materials&1)+((materials>>1)&1)+((materials>>2)&1);
     }
-    boolean has(int i) {return (materials&(1<<i))!=0;}
-    boolean collectCrate(int i) {
-        if(stage!=BRANCHES || i<0 || i>=CRATES || has(i))return false;
-        materials|=1<<i;
-        if(materials==KIT)stage=REPAIR;
-        return true;
+    boolean isPart(int site) {
+        int pair=site%PARTS;
+        return ((variation>>pair)&1)==site/PARTS;
     }
+    boolean has(int site) {
+        if(site<0 || site>=CRATES)return true;
+        return ((isPart(site)?materials:decoys)&(1<<(site%PARTS)))!=0;
+    }
+    int openCrate(int site) {
+        if(stage!=BRANCHES || has(site))return -1;
+        int pair=site%PARTS;
+        if(!isPart(site)){
+            decoys|=1<<pair;
+            return -2-pair;
+        }
+        materials|=1<<pair;
+        if(materials==KIT)stage=REPAIR;
+        return pair;
+    }
+    boolean collectCrate(int site) {return openCrate(site)>=0;}
     boolean build(long now) {
         if(stage!=REPAIR || building!=0L || now<=0L || now>Long.MAX_VALUE-BUILD_MS)return false;
         building=now+BUILD_MS;return true;

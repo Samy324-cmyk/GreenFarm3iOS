@@ -69,9 +69,10 @@ final class WatermillGameplay {
         check(want.equals(vf(game,"o",String.class).get(null)),"Wrong title: "+vf(game,"o",String.class).get(null));
         Thread.sleep(1050);
     }
-    static void arrow()throws Exception{
+    static void arrow()throws Exception{arrow(11);}
+    static void arrow(int index)throws Exception{
         short[][][] controls=(short[][][])vf(game,"a",short[][][].class).get(null);
-        short[] row=controls[4][11];
+        short[] row=controls[4][index];
         if(stage()>0)check(controls[4][30][10]==0,"Unrelated market shortcut appeared");
         Class<?> sprite=Class.forName("e",true,game.getClassLoader());
         Object art=Array.get(vf(game,"a",Array.newInstance(sprite,0).getClass()).get(null),row[5]);
@@ -82,7 +83,7 @@ final class WatermillGameplay {
     }
     static void step(Object o,String t,int n)throws Exception{
         open(o,t);
-        if(n==1)check(i(game,null,"eG")==44,"Letter must use native Harold, not Cindy");
+        if(n==1){check(i(game,null,"eG")==7,"Cindy must read the letter in her original portrait");marker("CINDY");Thread.sleep(480);}
         arrow();waitScreen(17);check(stage()==n,"Expected stage "+n+" got "+stage());
         System.out.println("WATERMILL_STAGE "+n+" "+t);
     }
@@ -114,18 +115,29 @@ final class WatermillGameplay {
     }
     static final int[] anchors={15,9,27};
     static void marker(String s) {System.out.println("VIDEO_"+s+" "+frame);}
-    static void crate(int n)throws Exception{
-        Object anchor=find(anchors[n]);check(anchor!=null,"Crate anchor "+n);
+    static void crate(int pair)throws Exception{crate(pair,true);}
+    static void crate(int pair,boolean real)throws Exception{
+        Object anchor=find(anchors[pair]);check(anchor!=null,"Crate landmark "+pair);
         focus(anchor);
         Thread.sleep(350);
+        int direction=(i(engine,state,"variation")>>pair)&1;
+        if(!real)direction=1-direction;
+        int n=pair+3*direction;
         int[] xs=(int[])vf(helper,"crateX",int[].class).get(null),ys=(int[])vf(helper,"crateY",int[].class).get(null);
         int x=xs[n],y=ys[n]-9;
-        System.out.println("CRATE_PIXEL "+n+" "+x+","+y);
+        System.out.println("CRATE_PIXEL "+n+" "+x+","+y+" real="+real);
         check(x>40 && x<760 && y>55 && y<420,"Crate touch offscreen");
-        marker("CRATE"+n);
-        tap(479-y,x);
-        check((Integer)method(helper,"cratesFound",int.class).invoke(null)==n+1,"Crate not collected "+n);
-        Thread.sleep(550);
+        int count=(Integer)method(helper,"cratesFound",int.class).invoke(null);
+        marker((real?"CRATE":"JUNK")+pair);
+        tap(479-y,x);waitScreen(19);
+        String text=(String)vf(game,"p",String.class).get(null);
+        check(text.startsWith("Has encontrado:"),"Expected native search result: "+text);
+        check((Integer)method(helper,"cratesFound",int.class).invoke(null)==count+(real?1:0),"Wrong search progress for "+n);
+        check((Boolean)method(engine,"has",boolean.class,int.class).invoke(state,n),"Opened box must disappear");
+        System.out.println("WATERMILL_FIND real="+real+" "+text);
+        marker((real?"FOUND":"JUNK_FOUND")+pair);
+        Thread.sleep(1100);
+        arrow(4);waitScreen(17);
     }
     static void millTouch()throws Exception{
         focus(mill);
@@ -186,19 +198,28 @@ final class WatermillGameplay {
             step(box,"La carta del tío Hal",1);
             Thread.sleep(330);
             int beforeCrates=bills(),coins=(Integer)method(game,"d",int.class).invoke(null);
-            crate(0);crate(1);crate(2);
+            for(int pair=0;pair<3;pair++){crate(pair,false);crate(pair,true);}
             check(bills()==beforeCrates && (Integer)method(game,"d",int.class).invoke(null)==coins && coins>=0,"Crates altered saved currency");
             check(stage()==3,"Materials did not unlock construction");
             marker("BUILD");
+            focus(mill);marker("RUIN");Thread.sleep(700);
             millTap();hud(1);Thread.sleep(1000);
             primary();hud(2);marker("TIMER");Thread.sleep(1150);
             long build=vf(engine,"building",long.class).getLong(state);
             check(build>System.currentTimeMillis()+1700000,"Real 30 minute timer");
             close();hud(0);marker("SCAFFOLD");Thread.sleep(1350);
+            Class<?> imageType=Class.forName("javax.microedition.lcdui.Image");
+            Object[] work=(Object[])vf(helper,"work",Array.newInstance(imageType,0).getClass()).get(null);
+            check(work[0]!=null || work[1]!=null,"Worksite sprite was not drawn at the native world position");
+            System.out.println("WATERMILL_WORKSITE_OK");
             millTap();hud(2);primary();hud(3);marker("SKIP");Thread.sleep(950);
             int cash=bills();close();hud(2);
             check(bills()==cash,"Cancelling spent bills");
-            primary();hud(3);primary();waitScreen(27);
+            primary();hud(3);primary();waitScreen(19);
+            check("La primera molienda".equals(vf(game,"o",String.class).get(null)) &&
+                  i(game,null,"eG")==26,"Hal must explain the tutorial in dialogue");
+            marker("HAL_LESSON");Thread.sleep(1450);
+            arrow();waitScreen(27);
             check(stage()==4 && bills()==cash-5,"Skip didn't spend 5 bills exactly once");
             recipeClose();marker("RESTORED");Thread.sleep(1550);
             Class<?> im=Class.forName("javax.microedition.lcdui.Image");

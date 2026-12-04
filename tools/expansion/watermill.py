@@ -17,6 +17,9 @@ def patch_watermill_world(classes, jar, apk):
     path=Path(__file__).resolve().parents[2]/'assets/watermill'
     art={p.name:p.read_bytes() for p in path.glob('gf3-watermill-[01]-[0-3].png')}
     if len(art)!=8:raise ValueError('Missing watermill art')
+    for size in range(2):
+        name=f'gf3-watermill-work-{size}.png'
+        art[name]=(path/name).read_bytes()
     art['gf3-watermill-interior.png']=(path/'gf3-watermill-interior.png').read_bytes()
     art['gf3-watermill-crate.aspr']=search_crate_sheet(jar, apk)
     return {'f.class':actor.bytes(),**art}

@@ -39,7 +39,7 @@ def compile_helper(watermill_ids, api):
                         'static void gd() {} static void C() {} static void a(int m) {} '
                         'static boolean gf3QueueScreen(int p){return false;} static boolean gf3HomeMill(int p){return false;} static void gf3DrawControl(int gui,short[] s,int x,int y,int row){}  '
                         'static f guideTarget; static int guideControl; static void a(f actor,int x,int y){} static void clearGuide(){} '
-                        'static boolean h(int quest){return false;} static int f(){return 0;} static int C,F,B; static boolean redrawWatermill; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} static void a(String title,String text,int portrait,int button,boolean b){} '
+                        'static boolean h(int quest){return false;} static int f(){return 0;} static int C,F,B; static boolean redrawWatermill; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} static void a(String title,String text,int portrait,int button,boolean b){} static void a(String body,int portrait,int mode){} '
                         'static int g(int t,int i){return 0;} static int b(int i){return 0;} static int c(){return 0;} static void c(int s) {} static int e(){return 0;} static boolean f(int bills){return false;} static void wmRefund(int bills){} '
                         'static void d(int t,int s) {} static boolean changeStock(int t,int p,int n){return false;} '
                         'static int objective(int r,int n,int t,boolean h){return 0;} '
