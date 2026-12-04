@@ -53,17 +53,17 @@ def patch_journal(data):
 # The stage logic is in GF3Watermill; the six rows are projected into the
 # regular diary without occupying new positions in the native save ledger.
 MILL_QUESTS = (
-    ("La carta del tío Hal", "Harold encontró los planos del molino de agua.",
+    ("La carta del tío Hal", "Cindy: ¡Llegó una carta de Harold! Encontró los planos del molino.",
      "Abre la carta de Harold en el buzón.", 1),
-    ("Materiales para el molino", "Harold dejó cajas con herramientas y repuestos en tu granja.",
+    ("Materiales para el molino", "Cindy: Harold dejó unas cajas con repuestos cerca de la mansión, el buzón y el molino.",
      "Encuentra las tres cajas de materiales.", 3),
-    ("Manos a la obra", "Ya juntaste todos los materiales de la reparación.",
+    ("Manos a la obra", "Walt: Ya tenemos las piezas. Ve al molino y empezaré a repararlo.",
      "Toca las ruinas para empezar la construcción.", 1),
-    ("Que vuelva a correr el agua", "La rueda y la compuerta están en reparación.",
+    ("Que vuelva a correr el agua", "Hal: La compuerta era caprichosa. Cuando termine la obra, el agua moverá la rueda.",
      "Toca la obra para ver cuánto le falta.", 1),
-    ("La primera molienda", "¡El molino está de vuelta! Aprende a moler tu propio trigo.",
+    ("La primera molienda", "Hal: ¡Mi vieja rueda vuelve a girar! Te enseño a moler tus primeros trigos.",
      "Abre el molino y recoge tu primera harina.", 1),
-    ("Pan para el vecino", "La harina del molino ya puede usarse en la cocina de la mansión.",
+    ("Pan para el vecino", "Humphrey: Usa la harina en la cocina. Harold se merece un buen pan recién horneado.",
      "Hornea un pan y entrégaselo a Harold en el buzón.", 1),
 )
 
@@ -88,7 +88,8 @@ def watermill_quest_data(catalog, localized):
         t,b,o=add(title),add(body),add(objective)
         # This objective's deliberately unused event/actor pair never fires.
         # Counters and card transitions are supplied by GF3WatermillJournal.
-        rows.append((304+i,9310+i,0,t,1,b,b,1,0,0,0,0,0,b,18,-1,-1,-1,
+        speaker=(1,1,2,4,4,3)[i]
+        rows.append((304+i,9310+i,0,t,speaker,b,b,1,0,0,0,0,18,b,18,-1,-1,-1,
                      o,32000,quantity,126,0,0,0,0,0,0,0,0,0,0,0))
     header=bytearray(catalog[:9+len(rows[0])])
     struct.pack_into('<i',header,1,len(rows))
@@ -114,7 +115,7 @@ def patch_watermill_diary_save(data):
 
 
 def watermill_journal_icons(jar, updated):
-    """Append five 66 px frames to native atlas 10 using its existing palette."""
+    """Append six 66 px frames to native atlas 10 using its existing palette."""
     import struct
     from pathlib import Path
     import zlib
@@ -135,10 +136,10 @@ def watermill_journal_icons(jar, updated):
         count,plen,colors,images=pixels
         if len(frames)!=18 or flags!=0x1018591 or count!=1 or plen>256 or colors[:3]!=b'\xff\0\xff':
             raise ValueError('Unexpected native journal atlas')
-        pal=[tuple(colors[i:i+3]) for i in range(0,len(colors),3)]
+        pal=[tuple(colors[i:i+3][::-1]) for i in range(0,len(colors),3)]
         cache={}
         root=Path(__file__).resolve().parents[2]/'assets/watermill'
-        for icon in ('letter','crate','wheel','flour','bread'):
+        for icon in ('letter','crate','tools','wheel','flour','bread'):
             pix=zlib.decompress((root/('journal-'+icon+'.rgba.z')).read_bytes())
             sz=66
             if len(pix)!=sz*sz*4:raise ValueError('Incorrect watermill journal badge dimensions')

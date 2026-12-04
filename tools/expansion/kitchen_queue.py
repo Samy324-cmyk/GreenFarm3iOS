@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from tools.timing.classfile import ClassFile, code_parts, convert_helper, pack_code, u2
+from .neighbor import expose as expose_members
 
 
 # Java source names for the duplicate-name/different-type CLDC field layout.
@@ -36,8 +37,9 @@ def compile_helper(watermill_ids, api):
         declarations = [f'static {types[desc]} {k};' for k,(_,desc) in FIELDS.items()]
         stub.write_text('import javax.microedition.lcdui.Graphics; class a {' + '\n'.join(declarations) +
                         'static void gd() {} static void C() {} static void a(int m) {} '
-                        'static boolean gf3QueueScreen(int p){return false;} '
-                        'static boolean h(int quest){return false;} static int f(){return 0;} static int C,F,B; static boolean redrawWatermill; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} static void a(String title,String text,int portrait,int button){} '
+                        'static boolean gf3QueueScreen(int p){return false;} static boolean gf3HomeMill(int p){return false;} static void gf3DrawControl(int gui,short[] s,int x,int y,int row){}  '
+                        'static f guideTarget; static int guideControl; static void a(f actor,int x,int y){} static void clearGuide(){} '
+                        'static boolean h(int quest){return false;} static int f(){return 0;} static int C,F,B; static boolean redrawWatermill; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} static void a(String title,String text,int portrait,int button,boolean b){} '
                         'static int g(int t,int i){return 0;} static int b(int i){return 0;} static int c(){return 0;} static void c(int s) {} static int e(){return 0;} static boolean f(int bills){return false;} static void wmRefund(int bills){} '
                         'static void d(int t,int s) {} static boolean changeStock(int t,int p,int n){return false;} '
                         'static int objective(int r,int n,int t,boolean h){return 0;} '
@@ -46,21 +48,24 @@ def compile_helper(watermill_ids, api):
                         'static void p(int m) {}} '
                         'class GF3ExtractorUI {static boolean screen(int phase,boolean honey,boolean drawer){return false;}static void reset(){}} '
                         'class GF3HoneyTutorial {static void extracted(){}} '
-                        'class h {static h[] tables; int[][] rows;} class e {void a(int frame,int flags,int[] bounds,int offset){}} '
-                        'class GF3Presentation {static void saveNow(){}} class f {int q,y,u,v,E;boolean a(int v){return false;}static int a(int g,int t,int r,f[] out,int n){return 0;}} '
-                        'class k {static void f(){}} class g {static void a(String n,byte[] b) {} '
-                        'static int K,L,ac,ad,ab; static Graphics graphics; '
+                        'class h {static h[] tables; int[][] rows;} class e {void a(int frame,int flags,int[] bounds,int offset){}void a(byte[] sheet,int offset){}} '
+                        'class GF3Presentation {static void saveNow(){}} class f {int q,y,u,v,E,r,s;boolean a(int v){return false;}static int a(int g,int t,int r,f[] out,int n){return 0;}} '
+                        'class k {k(e sheet,int x,int y){} static void f(){}void b(int id,int loops){}void a(int x,int y){}void c(){}void c(int elapsed){}void d(int zoom){}} class g {static void a(String n,byte[] b) {} '
+                        'static int K,L,ac,ad,ab; static Graphics graphics;static int i(){return 0;} '
                         'static void d(Graphics g,int x,int y,int w,int h,boolean rotate) {} '
                         'static byte[] a(String n){return null;} '
                         'static String c(int i){return null;}} '
                         f'class GF3WatermillText {{static final int TITLE={watermill_ids[0]}, MESSAGE={watermill_ids[1]};}}', encoding='ascii')
         subprocess.run(['javac','--release','8','-g:none','-d',str(directory), '-cp',str(api),str(stub),str(rms),str(err),str(missing),
                         str(root/'src/expansion/GF3Watermill.java'),str(root/'src/expansion/GF3WatermillState.java'),
+                        str(root/'src/expansion/GF3WatermillCrate.java'),str(root/'src/expansion/GF3WatermillGuide.java'),
                         str(root/'src/expansion/GF3HoneyKitchen.java'),
                         str(root/'src/expansion/GF3KitchenQueue.java')], check=True)
         cf = ClassFile((directory/'GF3KitchenQueue.class').read_bytes())
         water = ClassFile((directory/'GF3Watermill.class').read_bytes())
         wm_state = (directory/'GF3WatermillState.class').read_bytes()
+        wm_crate = (directory/'GF3WatermillCrate.class').read_bytes()
+        guide = ClassFile((directory/'GF3WatermillGuide.class').read_bytes())
     remap = {('a', alias): actual for alias,(actual,_) in FIELDS.items()}
     remap.update({('h','tables'):'a', ('h','rows'):'a',
                   ('a','changeStock'):'a', ('a','objective'):'a', ('a','order'):'a', ('a','controls'):'a', ('a','uiArt'):'a'})
@@ -85,13 +90,19 @@ def compile_helper(watermill_ids, api):
             replacement=water.intern(b'\x0c'+u2(water.utf(wm_names.pop(key)))+desc[3:])
             water.pool[i]=entry[:3]+u2(replacement)
     if wm_names: raise ValueError(f'Unbound watermill references: {wm_names}')
+    for alias,actual in (('guideTarget','b'),('guideControl','aP'),('controls','a'),('clearGuide','c')):
+        guide.pool[guide.utf(alias)]=guide.pool[guide.utf(actual)]
     return {'GF3KitchenQueue.class':convert_helper(cf.bytes()),
+            'GF3WatermillGuide.class':convert_helper(guide.bytes()),
             'GF3Watermill.class':convert_helper(water.bytes()),
-            'GF3WatermillState.class':convert_helper(wm_state)}
+            'GF3WatermillState.class':convert_helper(wm_state),
+            'GF3WatermillCrate.class':convert_helper(wm_crate)}
 
 
 def patch_kitchen_queue(engine, catalog_save, watermill_ids, api):
     cf = ClassFile(engine)
+    expose_members(cf,cf.fields,{('b','Lf;'),('aP','I')})
+    expose_members(cf,cf.methods,{('a','(Lf;II)V'),('c','()V')})
     helper = 'GF3KitchenQueue'
     def call(owner, name, desc):
         return b'\xb8' + u2(cf.ref(owner, name, desc))

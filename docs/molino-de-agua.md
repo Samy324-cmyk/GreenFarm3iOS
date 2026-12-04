@@ -1,4 +1,4 @@
-# El molino del tío Hal: segunda beta
+# El molino del tío Hal: tercera beta
 
 Esta ampliación nueva no proviene de una misión del APK. El molino ocupa
 la posición de la ruina original (actor 1017), que conserva su aviso antes
@@ -6,22 +6,34 @@ de que se desbloquee la aventura.
 
 ## Restauración
 
-- Desde el nivel 18, después de la primera carta (9001) y la misión de los
-  panales (9304), el buzón de la propia granja ofrece **La carta del tío Hal**.
+- Desde el nivel 18, después del inicio (9001), conocer a Hal en «Susto de muerte»
+  (9049) y completar la misión de los panales (9304), el buzón de la propia granja ofrece **La carta del tío Hal**.
 - Harold señala tres cajas. Busca los repuestos junto al buzón, la mansión
   y el molino. Las cajas de misión no ocupan espacio del granero; cada una
   desaparece al recogerla. El diario lleva la cuenta y cambia de objetivo.
-- Toca el molino para empezar **La obra del molino**. La ruina da paso a
-  los andamios. Toca la obra para ver el tiempo y, si lo deseas, adelantarla
+- Toca el molino para empezar **La obra del molino**. La obra conserva las ruinas originales, con la escalera del juego al costado. Toca las ruinas para ver el tiempo y, si lo deseas, adelantarla
   por **5 billetes del juego** con una segunda confirmación. Esperar los
   **30 minutos** es gratis y el tiempo transcurre con el juego cerrado.
-- Al terminar desaparecen los andamios: queda el molino restaurado con la
+- Al terminar desaparecen las ruinas y la escalera: queda el molino restaurado con la
   rueda en movimiento y un indicador para tocarlo por primera vez.
-- La ventana del molino enseña a moler con tres pasos: poner **4 trigos**,
+- El molino abre su propia pantalla de recetas con el fondo y las tarjetas de la tolva original. La primera ficha guía la molienda: poner **4 trigos**,
   esperar **12 minutos** y recoger **3 harinas**. Los tiempos no se reducen
   en la beta distribuida. Si el granero está lleno, la harina permanece.
 - **Pan para el vecino:** hornea pan en la cocina y entrega uno en el buzón
   de Harold. Después podrás seguir usando el molino libremente.
+
+## Recursos originales
+
+- Las cajas son las de búsqueda nativas (actor tipo 22), atlas de mapa 144,
+  animación 0. El compilador verifica imágenes iguales en Android y J2ME.
+- La guía es el control original de flecha azul animada de la granja. Solo
+  actúa cuando no hay otra guía del juego usando ese mismo control.
+- Se reutilizan el marco de diálogo, los botones, la X, el reloj, los billetes
+  y los sprites de trigo y harina del APK. El temporizador se abre sobre las ruinas. La receta y su tanda usan la pantalla de la tolva, sin tocar su cola de pienso. La tipografía es
+  la del motor original. La escalera de obra es la decoración original 7039.
+- El APK no tiene molino restaurado ni misiones para activarlo. Se conserva
+  el molino nuevo de la actualización como ampliación. Las seis misiones y
+  sus iconos son nuevos; los iconos reutilizan motivos ilustrados del juego.
 
 ## Partidas
 

@@ -502,6 +502,7 @@ final class GF3HomePredator {
     }
 
     static boolean mill(int event) {
+        if(GF3Watermill.recipeOpen())return GF3Watermill.recipeScreen(event);
         boolean handled=a.gf3HomeMill(event);
         if(event==1 && step==OPEN_MILL && a.F==0) {
             a.t(true);

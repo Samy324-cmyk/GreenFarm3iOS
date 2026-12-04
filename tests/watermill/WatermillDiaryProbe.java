@@ -16,7 +16,7 @@ final class WatermillDiaryProbe {
     private static Object state;
     private static final int ORDINARY_ROW=13;
     private static final int[] CARDS={9310,9311,9312,9313,9314,9315};
-    private static final int[] FRAMES={18,19,20,20,21,22};
+    private static final int[] FRAMES={18,19,20,21,22,23};
     private static final String[] TITLES={
         "La carta del t\u00edo Hal","Materiales para el molino","Manos a la obra",
         "Que vuelva a correr el agua","La primera molienda","Pan para el vecino"
@@ -104,7 +104,7 @@ final class WatermillDiaryProbe {
     }
     private static void flag(int level)throws Exception{
         int[] ledger=ints("cc");
-        ledger[1]=9001;
+        ledger[1]=9001;ledger[49]=9049;
         int[] chapters={9297,9299,9301,9302,9303,9304,9305};
         for(int i=0;i<chapters.length;i++)ledger[297+i]=chapters[i];
         method(game,"X",void.class,int.class).invoke(null,level);

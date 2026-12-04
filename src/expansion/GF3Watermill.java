@@ -1,17 +1,21 @@
-import javax.microedition.lcdui.Font;
 import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
-import javax.microedition.lcdui.game.Sprite;
 import java.io.IOException;
 
 /** Offline fan expansion; scenery, construction and milling have distinct lifecycles. */
 final class GF3Watermill {
     private static final GF3WatermillState state=new GF3WatermillState();
     private static final int NOOP=1, LETTER=2, DELIVER=3;
-    private static final int BUILD=1, TIMER=2, CONFIRM=3, MILL=4;
+    private static final int BUILD=1, TIMER=2, CONFIRM=3;
     private static int action, pressed=-1, px,py;
     private static volatile int overlay,left,top;
     private static volatile int panelCommand;
+    private static volatile boolean recipeOpen;
+    private static boolean selected;
+    private static final int RECIPE_X=64,RECIPE_Y=175,RECIPE_W=165,RECIPE_H=165;
+    private static final int WORK_X=493,WORK_Y=322;
+    private static final short[] nativeControl=new short[23];
+    private static final int[] LEFT_WAVE={-1,-2,-1,0,1,2,3,2}, RIGHT_WAVE={1,2,1,0,-1,-2,-3,-2};
     private static int panelPress=-1,panelX,panelY;
     private static boolean panelCaptured;
     private static String currentTitle;
@@ -19,27 +23,25 @@ final class GF3Watermill {
     private static short shopVisible,shopEnabled;
     private static final int[] button=new int[4];
     private static final Image[][] sprites={new Image[4],new Image[4]};
-    private static final Image[] sites=new Image[2],boxes=new Image[2];
     private static final int[] landmarks={15,9,27}, dx={73,-60,155},dy={53,68,53};
     private static final int[] crateX=new int[3],crateY=new int[3];
     private static final f[] result=new f[1];
     private static final String BASE="El molino del tío Hal";
-    private static final int W=410,H=176,BILL=GF3WatermillState.SKIP;
-    private static Image hud,badge;
-    private static int cachedMode=-1,cachedWheat=-1,cachedStage=-1;
-    private static String cachedTime="",error="";
-    private static long feedbackUntil;
-    private static int lastCrate=-1;
+    private static final int W=413,H=182,BILL=GF3WatermillState.SKIP;
+    private static final int BUTTON_X=184,BUTTON_Y=122,BUTTON_W=210,BUTTON_H=47;
+    private static final String[] UI={"plate","button","disabled","close","clock","bills","wheat","flour","recipe-side","recipe-info"};
+    private static final Image[] ui=new Image[10],work=new Image[2];
+    private static String error="";
 
     static void load(byte[] data) {
-        state.read(data);action=0;currentTitle=null;overlay=0;panelCommand=0;pressed=-1;lastCrate=-1;feedbackUntil=0;error="";
+        state.read(data);action=0;currentTitle=null;overlay=0;panelCommand=0;pressed=-1;error="";recipeOpen=false;
     }
     static void save(byte[] data) {state.write(data);}
     static int stage() {return state.stage;}
     static int cratesFound() {return state.crates();}
     static long constructionTime() {return state.construction(System.currentTimeMillis());}
     static boolean restored() {return stage()>=GF3WatermillState.FIRST;}
-    static boolean eligible() {return a.f()>=18 && a.h(9001) && a.h(9304);}
+    static boolean eligible() {return a.f()>=18 && a.h(9001) && a.h(9049) && a.h(9304);}
     static boolean mailboxReady() {return a.F==0 && ((stage()==0 && eligible()) ||
         stage()==GF3WatermillState.BREAD && state.canDeliver(a.g(0,GF3WatermillState.PAN)));}
     private static int zoom() {return a.B;}
@@ -49,18 +51,24 @@ final class GF3Watermill {
         if(!replaced(actor))return false;
         return inside(x,y,actor.u-scale(123),actor.v-scale(122),scale(228),scale(195));
     }
-    private static boolean replaced(f actor) {return a.F==0 && millActor(actor) && (restored() || state.building!=0L);}
+    private static boolean replaced(f actor) {return a.F==0 && millActor(actor) && restored();}
 
     private static boolean show(String title,String body,int act) {
-        action=act;currentTitle=title;overlay=0;
-        a.a(title,body,7,0);
+        return show(title,body,act,7);
+    }
+
+    private static boolean show(String title,String body,int act,int portrait) {
+        action=act;currentTitle=title;overlay=0;GF3WatermillGuide.clear();
+        // The original four-argument overload hardcodes Cindy (sheet 7).
+        // The other native dialogue overload honors the supplied character.
+        a.a(title,body,portrait,0,false);
         return true;
     }
     static boolean mailbox() {
         if(!mailboxReady())return false;
         if(stage()==0)return show("La carta del tío Hal",
-            "¡Encontré los planos de la rueda de tu tío! Busca tres cajas de repuestos por tu granja: cerca del buzón, la mansión y el molino.\n\nHarold",LETTER);
-        return show("Pan para el vecino","¿Este pan salió de tu primera molienda? ¡Deja uno en el buzón para Harold!",DELIVER);
+            "¡Encontré los planos de la rueda de tu tío! Busca tres cajas de repuestos por tu granja: cerca del buzón, la mansión y el molino.\n\nHarold",LETTER,44);
+        return show("Pan para el vecino","Mandaste la primera tanda de harina a la cocina. ¿Me guardas uno de esos panes? Déjalo en el buzón. Gracias, Harold.",DELIVER,44);
     }
 
     static boolean mill() {
@@ -69,15 +77,18 @@ final class GF3Watermill {
         if(stage()==GF3WatermillState.BRANCHES)
             return show("Repuestos para el molino","Faltan cajas de materiales: "+cratesFound()+"/3. Búscalas en la granja y consulta el diario.",NOOP);
         finish(false);
-        overlay=restored()?MILL:state.building==0L?BUILD:TIMER;
-        error="";pressed=-1;
+        if(restored())return openRecipe();
+        overlay=state.building==0L?BUILD:TIMER;
+        error="";pressed=-1;GF3WatermillGuide.clear();
         return true;
     }
 
     private static boolean finish(boolean expedited) {
         if(!state.completeBuild(System.currentTimeMillis(),expedited))return false;
-        if(overlay!=0)overlay=MILL;
-        refreshScenery();error="";a.c(53);GF3Presentation.saveNow();return true;
+        boolean wasOpen=overlay!=0;overlay=0;
+        refreshScenery();error="";a.c(53);GF3Presentation.saveNow();
+        if(expedited && wasOpen)openRecipe();
+        return true;
     }
 
     private static void refreshScenery() {
@@ -89,24 +100,52 @@ final class GF3Watermill {
     private static void interact() {
         long now=System.currentTimeMillis();
         if(overlay==BUILD) {
-            if(state.build(now)) {refreshScenery();overlay=TIMER;a.c(53);GF3Presentation.saveNow();}
+            if(state.build(now)) {overlay=TIMER;a.c(53);GF3Presentation.saveNow();}
         } else if(overlay==TIMER) {
             if(!finish(false)) {overlay=CONFIRM;error="";}
         } else if(overlay==CONFIRM) {
             if(finish(false))return;
             if(a.e()<BILL || !a.f(BILL)) {error="No tienes suficientes billetes.";a.c(56);return;}
             if(!finish(true))a.wmRefund(BILL);
-        } else if(overlay==MILL) {
-            if(state.ripe(now)) {
+        }
+    }
+
+    private static void millAction() {
+        long now=System.currentTimeMillis();
+        if(!selected)return;
+        if(state.ripe(now)) {
                 if(a.b(5)+GF3WatermillState.OUTPUT<=a.c() && a.changeStock(0,GF3WatermillState.FLOUR,GF3WatermillState.OUTPUT)) {
                     state.collected(now,a.g(0,GF3WatermillState.PAN));
                     error="";a.c(38);GF3Presentation.saveNow();
-                }else {error="Granero lleno. Tu harina sigue aquí.";a.c(56);}
-            } else if(state.idle() && a.changeStock(0,GF3WatermillState.WHEAT,-GF3WatermillState.INPUT)) {
+                }else {error="Granero lleno. Harina pendiente.";a.c(56);}
+        } else if(state.idle() && a.changeStock(0,GF3WatermillState.WHEAT,-GF3WatermillState.INPUT)) {
                 if(!state.start(now))a.changeStock(0,GF3WatermillState.WHEAT,GF3WatermillState.INPUT);
                 else {error="";a.c(53);GF3Presentation.saveNow();}
-            }
         }
+    }
+
+    private static boolean openRecipe() {
+        overlay=0;error="";panelCommand=0;GF3WatermillGuide.clear();
+        selected=state.ready!=0L || stage()!=GF3WatermillState.FIRST;
+        recipeOpen=true;a.a(27);return true;
+    }
+
+    static boolean recipeOpen(){return recipeOpen;}
+
+    static boolean recipeScreen(int phase) {
+        if(phase==0 || phase==1)return a.gf3HomeMill(phase);
+        if(phase==5){recipeOpen=false;panelCommand=0;return a.gf3HomeMill(phase);}
+        if(phase==2){
+            int cmd=panelCommand;panelCommand=0;
+            if(cmd==4 || g.i()==19){a.c(61);a.q(17);return true;}
+            if(cmd==7){selected=true;error="";a.c(61);}
+            if(cmd==5)millAction();
+        }
+        if(phase==3 && g.graphics!=null){
+            try {drawRecipe(g.graphics,System.currentTimeMillis());}
+            catch(IOException missing){a.q(17);}
+        }
+        return true;
     }
 
     static void hideMarket() {
@@ -135,7 +174,7 @@ final class GF3Watermill {
         if(cmd==LETTER && state.accept()) GF3Presentation.saveNow();
         else if(cmd==DELIVER && state.canDeliver(a.g(0,GF3WatermillState.PAN)) && a.changeStock(0,GF3WatermillState.PAN,-1)) {
             state.deliver();GF3Presentation.saveNow();
-            show("El molino vuelve a la vida","¡Gracias por el pan! Tu tío Hal estaría orgulloso. Ya puedes moler trigo siempre que quieras.",NOOP);
+            show("El molino vuelve a la vida","Parece que Harold ya recibió el pan. ¡Me alegra ver mi vieja rueda girar otra vez! Vuelve cuando quieras moler más trigo. Tu tío Hal.",NOOP,26);
         }
         if(action==0)GF3KitchenQueue.leaveWatermillDialogue();
         return true;
@@ -162,9 +201,16 @@ final class GF3Watermill {
         return x>=x0 && y>=y0 && x<x0+w && y<y0+h;
     }
     static boolean hasPanel() {return overlay!=0;}
+    private static boolean pointerMenu(){return recipeOpen && a.a()==27;}
     private static int panelHit(int x,int y) {
+        if(pointerMenu()){
+            if(inside(x,y,710,6,85,86))return 4;
+            if(inside(x,y,RECIPE_X,RECIPE_Y,RECIPE_W,RECIPE_H))return 7;
+            if(inside(x,y,WORK_X,WORK_Y,BUTTON_W,BUTTON_H))return 5;
+            return -1;
+        }
         if(inside(x,y,left+W-48,top,48,45))return 4;
-        if(inside(x,y,left+196,top+119,198,47))return 5;
+        if(inside(x,y,left+BUTTON_X,top+BUTTON_Y,BUTTON_W,BUTTON_H))return 5;
         return inside(x,y,left,top,W,H)?-1:6;
     }
     // The platform pointer hook owns the mill HUD, just like the dog wheel.
@@ -172,14 +218,14 @@ final class GF3Watermill {
     static boolean pointer(int rawX,int rawY,int phase) {
         int x=rawY,y=479-rawX;
         if(phase==0){
-            panelCaptured=overlay!=0;
+            panelCaptured=overlay!=0 || pointerMenu();
             panelPress=panelCaptured?panelHit(x,y):-1;panelX=x;panelY=y;
         }
         if(!panelCaptured)return false;
         if(Math.abs(x-panelX)>14 || Math.abs(y-panelY)>14)panelPress=-1;
         if(phase==1){
             panelCaptured=false;
-            if(overlay!=0 && panelPress>=0 && panelPress==panelHit(x,y))panelCommand=panelPress;
+            if((overlay!=0 || pointerMenu()) && panelPress>=0 && panelPress==panelHit(x,y))panelCommand=panelPress;
         }
         return true;
     }
@@ -189,7 +235,7 @@ final class GF3Watermill {
         int x=g.ac,y=g.ad,hit=-1;
         if(stage()==GF3WatermillState.BRANCHES && !overHud) {
             locateCrates();
-            for(int i=0;i<3;i++) if(!state.has(i) && inside(x,y,crateX[i]-28,crateY[i]-40,56,59)){hit=i;break;}
+            for(int i=0;i<3;i++) if(!state.has(i) && GF3WatermillCrate.contains(x,y,crateX[i],crateY[i],zoom())){hit=i;break;}
         }
         if(g.ab==1){pressed=hit;px=x;py=y;return hit>=0;}
         boolean consumed=pressed>=0;
@@ -197,7 +243,6 @@ final class GF3Watermill {
         if(g.ab==2) {
             int key=pressed;pressed=-1;
             if(key>=0 && key==hit && state.collectCrate(key)){
-                lastCrate=key;feedbackUntil=System.currentTimeMillis()+1650L;
                 a.c(38);GF3Presentation.saveNow();
             }
         }
@@ -213,99 +258,139 @@ final class GF3Watermill {
         if(!visible || !replaced(actor))return visible;
         int size=zoom()<75?1:0;
         try {
-            Image im;
-            if(restored()) {
-                int step=(int)((System.currentTimeMillis()/230L)%4);
-                im=sprites[size][step];
-                if(im==null)im=sprites[size][step]=art(size+"-"+step);
-            }else{
-                im=sites[size];if(im==null)im=sites[size]=art("site-"+size);
-            }
+            int step=(int)((System.currentTimeMillis()/230L)%4);
+            Image im=sprites[size][step];
+            if(im==null)im=sprites[size][step]=art(size+"-"+step);
             g.graphics.drawImage(im,g.L-actor.v+scale(130)-im.getWidth(),actor.u-scale(126),Graphics.TOP|Graphics.LEFT);
             return false;
         }catch(IOException missing){return true;}
     }
 
-    private static void plaque(Graphics gr,int x,int y,int w,int h,int color) {
-        gr.setColor(color);gr.fillRoundRect(x,y,w,h,14,14);
-    }
-    private static void text(Graphics gr,String s,int x,int y,int color,int size) {
-        gr.setFont(Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,size));
-        gr.setColor(color);gr.drawString(s,x,y,Graphics.TOP|Graphics.LEFT);
-    }
-    private static int shade(int value){return value==0?0x244c6e:0x8b361f;}
     private static String clock(long left) {
         int sec=(int)((left+999)/1000),part=sec%60;
         return (sec/60)+":"+(part<10?"0":"")+part;
     }
 
-    private static void makeHud(long now,int wheat) throws IOException {
-        if(hud==null)hud=Image.createImage(W,H);
-        Graphics gr=hud.getGraphics();
-        gr.setColor(0x71451e);gr.fillRect(0,0,W,H);
-        gr.setColor(0xffd382);gr.fillRect(3,3,W-6,H-6);
-        gr.setColor(0xfff4d7);gr.fillRect(7,8,W-14,H-16);
-        gr.setColor(0x145685);gr.fillRect(7,7,W-14,34);
-        gr.setColor(0x327cb0);gr.fillRect(7,7,W-14,20);
-        String title=overlay==MILL?"Molino de agua":overlay==CONFIRM?"¿Adelantar la obra?":"Restauración del molino";
-        text(gr,title,18,10,0xffffff,Font.SIZE_MEDIUM);
-        plaque(gr,W-42,9,30,27,0x165078);
-        text(gr,"X",W-33,11,0xffffff,Font.SIZE_MEDIUM);
-        if(badge==null)badge=art("badge");
-        gr.drawRegion(badge,0,0,badge.getWidth(),badge.getHeight(),Sprite.TRANS_ROT270,9,49,Graphics.TOP|Graphics.LEFT);
-        int tx=84;String one,two,note,btn;boolean enabled=true;
-        if(overlay==BUILD){
-            one="Repuestos reunidos: 3/3";two="La construcción tarda 30 min.";
-            note="La obra sigue al salir.";btn="Empezar obra";
-        }else if(overlay==TIMER){
-            one="Tiempo restante: "+clock(state.construction(now));two="La obra sigue al cerrar el juego.";
-            note="O espera gratis.";btn="Adelantar · "+BILL+" billetes";
-        }else if(overlay==CONFIRM){
-            one="Construcción al instante";two="Se descontarán "+BILL+" billetes de tu granja.";
-            note="X para volver.";btn="Confirmar · "+BILL+" billetes";
-        }else{
-            one="Trigo "+wheat+"/4     >     Harina ×3";
-            if(state.ripe(now)){
-                two="Tu tanda ya está lista.";btn="Recoger harina";
-                note=stage()==4?"PASO 3/3: Recoge":"Saco listo";
-            }else if(state.ready!=0L){
-                two="Moliendo... "+clock(state.timeLeft(now));btn="En proceso";
-                note=stage()==4?"PASO 2/3: Espera":"Sigue al salir";enabled=false;
-            }else{
-                two=stage()==5?"Lleva un pan al buzón de Harold.":"Una tanda tarda 12 minutos.";
-                note=stage()==4?"PASO 1/3: Pon trigo":stage()==5?"Hornea en la cocina":"Una tanda por vez";
-                btn="Moler 4 trigos";enabled=wheat>=4;
-            }
-        }
-        text(gr,one,tx,54,0x235272,Font.SIZE_MEDIUM);
-        text(gr,two,tx,83,0x664224,Font.SIZE_SMALL);
-        gr.setColor(0xf1d6a5);gr.fillRect(14,113,W-28,2);
-        text(gr,error.length()==0?note:error,17,error.length()==0?134:107,shade(error.length()),Font.SIZE_SMALL);
-        plaque(gr,196,121,198,42,enabled?0x406a23:0x8c8678);
-        plaque(gr,198,122,194,35,enabled?0x6ca930:0xa5a294);
-        text(gr,btn,207,131,0xffffff,Font.SIZE_SMALL);
-        if(overlay==MILL && stage()==4 && (enabled || state.ready>0)){
-            gr.setColor(0xffd04a);gr.drawRoundRect(194,119,201,46,14,14);
-        }
+    private static void skin(Graphics gr,int idx,int x,int y)throws IOException {
+        Image im=ui[idx];
+        if(im==null)im=ui[idx]=Image.createImage("/gf3-watermill-ui-"+UI[idx]+".png");
+        gr.drawImage(im,g.L-y-im.getWidth(),x,Graphics.TOP|Graphics.LEFT);
     }
 
-    private static Image lastTag;
-    private static String lastLabel="";
-    private static void drawTag(Graphics gr,String label,int x,int y) {
-        if(lastTag==null || !lastLabel.equals(label)) {
-            lastLabel=label;lastTag=Image.createImage(202,26);
-            Graphics t=lastTag.getGraphics();t.setColor(0x245d85);t.fillRect(0,0,202,26);
-            text(t,label,8,4,0xffffff,Font.SIZE_SMALL);
+    private static void label(String text,int x,int y,int width,int font,int palette,boolean center) {
+        a.a(text,x,y,width,0,0,center?1:0,font,palette,false,false);
+    }
+
+    private static void drawHud(Graphics gr,long now,int wheat)throws IOException {
+        f target=landmark(27);
+        left=target==null?195:Math.max(13,Math.min(377,target.u-182));
+        top=target==null?76:Math.max(82,Math.min(283,target.v-scale(118)-H));
+        skin(gr,0,left,top);
+        skin(gr,3,left+W-45,top+6);
+        String title=overlay==CONFIRM?"¿Adelantar la obra?":"Restaurar molino";
+        label(title,left+21,top+13,342,2,0,false);
+        String one,two,note,btn;boolean enabled=true,currency=false;
+        if(overlay==BUILD){
+            skin(gr,4,left+24,top+58);
+            one="Repuestos: 3/3";two="Duración: 30 min.";
+            note="Sigue al salir";btn="Empezar obra";
+        }else if(overlay==TIMER){
+            skin(gr,4,left+24,top+58);
+            one="Tiempo restante: "+clock(state.construction(now));two="La obra sigue al salir.";
+            note="Espera gratis";btn="Adelantar "+BILL;currency=true;
+        }else if(overlay==CONFIRM){
+            skin(gr,5,left+26,top+59);
+            one="Terminar al instante";two="Costo: "+BILL+" billetes.";
+            note="X para volver";btn="Confirmar "+BILL;currency=true;
+        }else{
+            return;
         }
-        gr.drawRegion(lastTag,0,0,202,26,Sprite.TRANS_ROT90,g.L-y-26,x,Graphics.TOP|Graphics.LEFT);
+        if(one.length()>0)label(one,left+81,top+58,305,1,0,false);
+        label(two,left+81,top+91,376,1,0,false);
+        if(error.length()==0)label(note,left+19,top+138,160,1,0,false);
+        else label(error,left+19,top+114,W-38,1,0,false);
+        skin(gr,enabled?1:2,left+BUTTON_X,top+BUTTON_Y);
+        if(currency) {
+            skin(gr,5,left+BUTTON_X+14,top+BUTTON_Y+5);
+            label(btn,left+BUTTON_X+52,top+BUTTON_Y+13,BUTTON_W-60,1,1,true);
+        } else label(btn,left+BUTTON_X,top+BUTTON_Y+13,BUTTON_W,1,1,true);
+    }
+
+    private static void originalControl(int row,int x,int y) {originalControl(row,x,y,-1);}
+
+    private static void originalControl(int row,int x,int y,int frame) {
+        short[] source=a.controls[22][row];
+        if(source==null || source.length<23)return;
+        System.arraycopy(source,0,nativeControl,0,23);
+        nativeControl[2]=(short)x;nativeControl[3]=(short)y;
+        nativeControl[10]=1;nativeControl[18]=0;nativeControl[19]=-1;
+        if(frame>=0){nativeControl[6]=(short)frame;nativeControl[17]=-1;}
+        a.gf3DrawControl(22,nativeControl,0,0,0);
+    }
+
+    private static void drawRecipe(Graphics gr,long now)throws IOException {
+        int wheat=a.g(0,GF3WatermillState.WHEAT);
+        boolean ready=state.ripe(now), busy=state.ready!=0L && !ready;
+        originalControl(0,0,0);              // exact Tolva screen background
+        originalControl(87,716,10);           // original large red close
+        skin(gr,8,40,155);                   // native portrait-card frame
+        skin(gr,9,311,152);                  // native confirm/details frame
+        originalControl(96,RECIPE_X,RECIPE_Y);
+        label("Molino de agua",46,31,470,2,0,false);
+        label("Recetas",67,122,190,2,0,false);
+        label("Harina",RECIPE_X,191,RECIPE_W,2,0,true);
+        skin(gr,7,RECIPE_X+53,232);
+        label("12 min",RECIPE_X,299,RECIPE_W,1,0,true);
+
+        label("Molienda",332,123,350,2,0,false);
+        if(!selected) {
+            label("Toca la receta de harina.",332,202,405,1,0,false);
+            label("Paso 1/3",332,246,320,1,0,false);
+            originalControl(90,236+LEFT_WAVE[(int)(now/70L&7)],250,0);
+            return;
+        }
+        skin(gr,6,350,184);skin(gr,7,534,177);
+        label("Trigo "+wheat+"/4",381,193,135,1,0,false);
+        label("Harina x3",596,193,145,1,0,false);
+        if(busy)label("Moliendo: "+clock(state.timeLeft(now)),332,263,405,1,0,false);
+        else if(ready)label("Harina lista para recoger",332,263,405,1,0,false);
+        else label("Duración de la tanda: 12 min",332,263,405,1,0,false);
+        if(error.length()>0)label(error,318,297,425,1,0,false);
+        boolean can=ready || !busy && wheat>=GF3WatermillState.INPUT;
+        skin(gr,can?1:2,WORK_X,WORK_Y);
+        label(ready?"Recoger":busy?"En proceso":"Moler",WORK_X,WORK_Y+13,BUTTON_W,1,1,true);
+        if(stage()==GF3WatermillState.FIRST){
+            if(error.length()==0)label(ready?"Paso 3/3":busy?"Paso 2/3":"Paso 1/3",332,293,147,1,0,false);
+            if(can)originalControl(90,486+RIGHT_WAVE[(int)(now/70L&7)],WORK_Y+24,2);
+        }
+        else if(stage()==GF3WatermillState.BREAD)
+            label("Hornea pan",337,WORK_Y+13,147,1,0,false);
+    }
+
+    private static void guide(long now) {
+        int step=stage();
+        if(overlay!=0 || a.F!=0 || a.a()!=17){GF3WatermillGuide.clear();return;}
+        if(step==GF3WatermillState.BRANCHES){
+            locateCrates();
+            for(int i=0;i<3;i++)if(!state.has(i) && inside(crateX[i],crateY[i],45,82,710,320)){
+                GF3WatermillGuide.pointAt(landmark(landmarks[i]),dx[i],dy[i],65);
+                return;
+            }
+        }else if(step==GF3WatermillState.REPAIR && state.building==0L ||
+                step==GF3WatermillState.FIRST && (state.idle() || state.ripe(now))){
+            GF3WatermillGuide.point(landmark(27),0,-108);return;
+        }
+        GF3WatermillGuide.clear();
     }
 
     static void farmTick() {
-        if(a.F!=0 || a.a()!=17){overlay=0;panelCommand=0;return;}
+        if(a.F!=0 || a.a()!=17){overlay=0;panelCommand=0;GF3WatermillGuide.clear();return;}
         int cmd=panelCommand;panelCommand=0;
-        if(finish(false) || overlay==0)return;
-        if(cmd==4 || cmd==6){overlay=overlay==CONFIRM?TIMER:0;error="";}
-        else if(cmd==5)interact();
+        if(!finish(false) && overlay!=0) {
+            if(cmd==4 || cmd==6){overlay=overlay==CONFIRM?TIMER:0;error="";}
+            else if(cmd==5)interact();
+        }
+        guide(System.currentTimeMillis());
     }
     static void drawFarm() {
         if(a.F!=0 || a.a()!=17 || g.graphics==null)return;
@@ -314,43 +399,24 @@ final class GF3Watermill {
         try {
             gr.setClip(0,0,480,800);
             long now=System.currentTimeMillis();
-            if(stage()==GF3WatermillState.BRANCHES || feedbackUntil>now) {
+            if(stage()==GF3WatermillState.BRANCHES) {
                 locateCrates();
-                int size=zoom()<75?1:0;
-                if(boxes[size]==null)boxes[size]=art("crate-"+size);
-                Image box=boxes[size];
-                for(int i=0;i<3;i++) {
-                    if(!state.has(i) && inside(crateX[i],crateY[i],-40,36,880,399))
-                        gr.drawImage(box,g.L-crateY[i],crateX[i]-box.getHeight()/2,Graphics.TOP|Graphics.LEFT);
+                for(int i=0;i<3;i++)if(!state.has(i) && inside(crateX[i],crateY[i],-45,36,890,412))
+                    GF3WatermillCrate.draw(crateX[i],crateY[i],zoom(),now);
+            }
+            if(state.building!=0L) {
+                f mill=landmark(27);
+                if(mill!=null) {
+                    int size=zoom()<75?1:0;
+                    Image im=work[size];
+                    if(im==null)im=work[size]=art("work-"+size);
+                    int x=mill.u+scale(113)-im.getHeight()/2;
+                    int y=mill.v-scale(44);
+                    gr.drawImage(im,g.L-y,x,Graphics.TOP|Graphics.LEFT);
                 }
-                if(feedbackUntil>now && lastCrate>=0)
-                    drawTag(gr,cratesFound()==3?"¡Repuestos completos!":cratesFound()+"/3 cajas recolectadas",
-                            Math.max(5,Math.min(592,crateX[lastCrate]-94)),Math.max(66,Math.min(385,crateY[lastCrate]-66)));
             }
-            if(overlay==0) {
-                if(stage()==GF3WatermillState.FIRST && (state.idle() || state.ripe(now))){
-                    f guide=landmark(27);
-                    if(guide!=null) {
-                        int hx=guide.u-12,hy=guide.v-scale(114)-18+(int)((now/120L)%8);
-                        if(inside(hx,hy,25,61,740,350)){
-                            gr.setColor(0x8d5227);gr.fillTriangle(g.L-hy,hx-17,g.L-hy,hx+17,g.L-hy-23,hx);
-                            gr.setColor(0xffdd59);gr.fillTriangle(g.L-hy-3,hx-12,g.L-hy-3,hx+12,g.L-hy-18,hx);
-                        }
-                    }
-                }
-                return;
-            }
-            f target=landmark(27);
-            left=target==null?195:Math.max(12,Math.min(377,target.u-182));
-            top=target==null?76:Math.max(67,Math.min(285,target.v-scale(125)-H));
-            int wheat=a.g(0,GF3WatermillState.WHEAT);
-            String key=(overlay==TIMER?clock(state.construction(now)):overlay==MILL?clock(state.timeLeft(now)):"")+"/"+error;
-            if(hud==null || cachedMode!=overlay || cachedWheat!=wheat || cachedStage!=stage() || !cachedTime.equals(key)){
-                makeHud(now,wheat);cachedMode=overlay;cachedWheat=wheat;cachedStage=stage();cachedTime=key;
-            }
-            gr.drawRegion(hud,0,0,W,H,Sprite.TRANS_ROT90,g.L-top-H,left,Graphics.TOP|Graphics.LEFT);
+            if(overlay!=0)drawHud(gr,now,a.g(0,GF3WatermillState.WHEAT));
         }catch(IOException missing){
-            // Keep the farm usable if a graphics resource is unavailable.
             overlay=0;
         }finally {gr.setClip(cx,cy,cw,ch);}
     }

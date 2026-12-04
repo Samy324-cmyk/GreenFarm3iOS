@@ -3,7 +3,9 @@ from pathlib import Path
 from tools.timing.classfile import ClassFile, u2
 from tools.expansion.hives import patch_code
 
-def patch_watermill_world(classes):
+from tools.art.watermill_crates import search_crate_sheet
+
+def patch_watermill_world(classes, jar, apk):
     actor=ClassFile(classes['f.class'])
     original=b'\x2d\x10\x08\xb6'+u2(actor.ref('f','a','(I)Z'))
     call=b'\x2d\x10\x08\xb8'+u2(actor.ref('GF3Watermill','renderOriginal','(Lf;I)Z'))
@@ -13,6 +15,7 @@ def patch_watermill_world(classes):
     underlay=b'\xb8'+u2(actor.ref('GF3Watermill','originalUnderlay','(Lf;I)Z'))
     patch_code(actor,'b','()V',[(32,original_check,underlay),(596,original_check,underlay),(671,original,call)])
     path=Path(__file__).resolve().parents[2]/'assets/watermill'
-    art={p.name:p.read_bytes() for p in path.glob('gf3-watermill-*.png')}
-    if len(art)!=13:raise ValueError('Missing watermill art')
+    art={p.name:p.read_bytes() for p in path.glob('gf3-watermill-[01]-[0-3].png')}
+    if len(art)!=8:raise ValueError('Missing watermill art')
+    art['gf3-watermill-crate.aspr']=search_crate_sheet(jar, apk)
     return {'f.class':actor.bytes(),**art}

@@ -4,7 +4,7 @@ final class GF3WatermillJournal {
     private static final int BASE=304, FIRST=9310, COUNT=6;
     private static int[] displaced;
     private static int[] generation;
-    private static final int[] ICONS={18,19,20,20,21,22};
+    private static final int[] ICONS={18,19,20,21,22,23};
 
     static void reset(){displaced=null;generation=null;}
     static boolean owns(int id){return id>=FIRST && id<FIRST+COUNT;}

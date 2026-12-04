@@ -81,7 +81,9 @@ final class WatermillGameplay {
         tap(479-y,x);
     }
     static void step(Object o,String t,int n)throws Exception{
-        open(o,t);arrow();waitScreen(17);check(stage()==n,"Expected stage "+n+" got "+stage());
+        open(o,t);
+        if(n==1)check(i(game,null,"eG")==44,"Letter must use native Harold, not Cindy");
+        arrow();waitScreen(17);check(stage()==n,"Expected stage "+n+" got "+stage());
         System.out.println("WATERMILL_STAGE "+n+" "+t);
     }
     static void init()throws Exception{
@@ -124,11 +126,21 @@ final class WatermillGameplay {
         check((Integer)method(helper,"cratesFound",int.class).invoke(null)==n+1,"Crate not collected "+n);
         Thread.sleep(550);
     }
-    static void millTap()throws Exception{
+    static void millTouch()throws Exception{
         focus(mill);
         int x=479-i(actor,mill,"v"),y=i(actor,mill,"u");
         tap(x+33,y-42);
+    }
+    static void millTap()throws Exception{
+        millTouch();
         check(screen()==17 && i(helper,null,"overlay")>0,"No mill panel");
+    }
+    static void openRecipe()throws Exception{millTouch();waitScreen(27);}
+    static void recipeAction()throws Exception{tap(479-355,598);}
+    static void recipeClose()throws Exception{tap(479-45,745);waitScreen(17);}
+    static void selectRecipe()throws Exception{
+        tap(479-250,145);
+        check(vf(helper,"selected",boolean.class).getBoolean(null),"The flour recipe did not open");
     }
     static void hud(int want)throws Exception{
         check(i(helper,null,"overlay")==want,"Expected mill HUD "+want+" got "+i(helper,null,"overlay"));
@@ -153,10 +165,14 @@ final class WatermillGameplay {
         open(mill,"Esperando al molino de agua");arrow();waitScreen(17);check(stage()==0,"Level gate");
         synchronized(lock){
             int[] ledger=(int[])vf(game,"cc",int[].class).get(null);
+            ledger[49]=-1;
             int[] chapters={9297,9299,9301,9302,9303,9304,9305};
             for(int q=0;q<chapters.length;q++)ledger[297+q]=chapters[q];
             method(game,"X",void.class,int.class).invoke(null,18);
             vf(game,"C",int.class).setInt(null,-1);
+            check(!(Boolean)method(helper,"eligible",boolean.class).invoke(null),"Ghost reveal must precede the new campaign");
+            ledger[49]=9049;
+            check((Boolean)method(helper,"eligible",boolean.class).invoke(null),"Original ghost and honey gates open the campaign");
             check(change(9,8),"Provide wheat");
         }
         Thread.sleep(400);
@@ -178,30 +194,31 @@ final class WatermillGameplay {
             millTap();hud(2);primary();hud(3);marker("SKIP");Thread.sleep(950);
             int cash=bills();close();hud(2);
             check(bills()==cash,"Cancelling spent bills");
-            primary();hud(3);primary();hud(4);
+            primary();hud(3);primary();waitScreen(27);
             check(stage()==4 && bills()==cash-5,"Skip didn't spend 5 bills exactly once");
-            close();hud(0);marker("RESTORED");Thread.sleep(1550);
+            recipeClose();marker("RESTORED");Thread.sleep(1550);
             Class<?> im=Class.forName("javax.microedition.lcdui.Image");
             Object[][] frames=(Object[][])vf(helper,"sprites",Array.newInstance(im,0,0).getClass()).get(null);
             int animated=0;for(Object[] variant:frames)for(Object picture:variant)if(picture!=null)animated++;
             check(animated>=3,"Restored wheel did not render multiple frames: "+animated);
             int wheat=stock(9),flour=stock(28),bread=stock(76);
-            millTap();hud(4);marker("HUD");Thread.sleep(1250);
-            primary();marker("MILLING");Thread.sleep(1200);
+            openRecipe();marker("RECIPE_LIST");Thread.sleep(850);
+            selectRecipe();marker("HUD");Thread.sleep(1250);
+            recipeAction();marker("MILLING");Thread.sleep(1200);
             check(stock(9)==wheat-4 && stock(28)==flour,"Consumes a single batch");
             long ready=vf(engine,"ready",long.class).getLong(state);
             check(ready>System.currentTimeMillis()+600000,"Real 12-minute timer");
-            primary();check(stock(9)==wheat-4,"Duplicate milling");
+            recipeAction();check(stock(9)==wheat-4,"Duplicate milling");
             marker("FAST_FORWARD");
             synchronized(lock){vf(engine,"ready",long.class).setLong(state,System.currentTimeMillis()-10L);}
             Thread.sleep(1150);marker("HARVEST");
-            primary();check(stage()==5 && stock(28)==flour+3,"Batch pays exactly three");
-            Thread.sleep(1050);close();hud(0);
+            recipeAction();check(stage()==5 && stock(28)==flour+3,"Batch pays exactly three");
+            Thread.sleep(1050);recipeClose();
             marker("SEED_BREAD");
             synchronized(lock){check(change(76,1),"Provide one baked bread for turn-in test");}
             open(box,"Pan para el vecino");arrow();Thread.sleep(650);
             check(stage()==6 && stock(76)==bread,"Exactly one bread delivery");
-            if(screen()==19){arrow();waitScreen(17);}
+            if(screen()==19){check(i(game,null,"eG")==26,"Epilogue must use ghost Hal");arrow();waitScreen(17);}
             focus(mill);marker("OUTRO");Thread.sleep(1650);
             method(lock,"saveNow",void.class).invoke(null);
             System.out.println("WATERMILL_TOUCH_OK crates=3 buildCost=5 stages=6 wheatSpent=4 flourReceived=3 breadDelivered=1");
@@ -210,7 +227,7 @@ final class WatermillGameplay {
     static void cold()throws Exception{
         init();
         check(stage()==6,"Campaign completion was not saved");
-        millTap();hud(4);primary();
+        openRecipe();recipeAction();
         check(vf(engine,"ready",long.class).getLong(state)>System.currentTimeMillis(),"Can mill after completing");
         System.out.println("WATERMILL_COLD_OK");
     }

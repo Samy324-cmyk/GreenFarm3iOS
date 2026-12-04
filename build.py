@@ -30,6 +30,7 @@ from tools.expansion.mill import append_recipe, patch_mill, watermill_text
 from tools.expansion.cooking import build_recipes, patch_cooking
 from tools.expansion.kitchen_queue import patch_kitchen_queue
 from tools.expansion.watermill import patch_watermill_world
+from tools.expansion.watermill_menu import watermill_menu
 from tools.expansion.journal import patch_journal, patch_watermill_diary_save, watermill_quest_data, watermill_journal_icons
 from tools.expansion.hives import patch_hives
 from tools.expansion.dogs import patch_dogs
@@ -221,7 +222,8 @@ def build(args):
             classes.update(patch_farm_edits(classes,apk))
             classes.update(patch_enclosures(classes))
             classes.update(patch_wheel(classes,apk,api))
-            classes.update(patch_watermill_world(classes))
+            classes.update(patch_watermill_world(classes, jar, apk))
+            classes.update(watermill_menu(apk))
             changes = world | media | sprites | renderer | classes
             # The source APK's default launcher icon is the original 512 px artwork.
             changes['icon.png'] = apk.read('res/NR.png')
