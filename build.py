@@ -26,7 +26,7 @@ from tools.sprites import build_sprites
 from tools.sprite_runtime import patch_renderer
 from tools.offline import disconnect, verify_offline
 from tools.expansion.rules import build_rules
-from tools.expansion.mill import append_recipe, patch_mill
+from tools.expansion.mill import append_recipe, patch_mill, watermill_text
 from tools.expansion.cooking import build_recipes, patch_cooking
 from tools.expansion.kitchen_queue import patch_kitchen_queue
 from tools.expansion.journal import patch_journal
@@ -159,6 +159,7 @@ def build(args):
                 for i,(ref,dst,src) in enumerate(zip(reference,mobile,android))]
             world['9'] = pack(mobile)
             world['10'], world_report['layout'] = build_layout(world['10'], apk, mobile)
+            media['EN'], watermill_ids = watermill_text(media['EN'], apk)
             media['EN'], media_report['mexicanVocabularyLines'] = regionalize(media['EN'])
             locale_packs, locale_report = prepare_locales(jar,apk,media['EN'])
             media_report['localePreviewCoverage'] = locale_report
@@ -182,7 +183,7 @@ def build(args):
             classes.update(patch_market(classes['a.class'], jar.read('k.class')))
             classes.update(patch_farm_audio(classes['a.class'],classes['k.class']))
             classes['GloftGF2M.class']=patch_audio_boot(jar.read('GloftGF2M.class'))
-            classes.update(patch_kitchen_queue(classes['a.class'], classes['GF3CatalogSave.class']))
+            classes.update(patch_kitchen_queue(classes['a.class'], classes['GF3CatalogSave.class'], watermill_ids))
             classes['a.class'] = patch_unlocks(patch_journal(classes['a.class']))
             classes.update(patch_hives(classes['a.class'], jar.read('f.class')))
             classes['f.class'] = patch_decor_factory(classes['f.class'])

@@ -84,6 +84,13 @@ final class GF3KitchenQueue {
             a.a(8);
             return true;
         }
+        if (row == 27) {
+            // APK cg.iB / cGame.tJ opens the old watermill notice only
+            // after quest 9001 has been completed. Use the native dialog.
+            if (!a.h(9001)) return false;
+            a.e(GF3WatermillText.TITLE, GF3WatermillText.MESSAGE, 7, 0);
+            return true;
+        }
         if (row != 28) return false;
         select(true);
         a.a(11);

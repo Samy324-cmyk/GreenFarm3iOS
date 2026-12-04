@@ -8,6 +8,20 @@ sys.path.insert(0, str(ROOT))
 from tools.timing.classfile import ClassFile, code_parts, pack_code, u2
 
 
+def watermill_text(localized, apk):
+    """Append the original LATAM popup without moving existing text IDs."""
+    from tools.media import read_groups, write_groups
+
+    groups = read_groups(localized)
+    strings = groups[0]
+    source = read_groups(apk.read("assets/800x480/LATAM"))[0]
+    first = len(strings)
+    if first + 2 > 1024:
+        raise ValueError("Watermill text exceeds group zero")
+    strings.extend(source[906:908])
+    return write_groups(groups), (first, first + 1)
+
+
 def append_recipe(mobile_feed, android_feed, converted_products):
     """Return table 22. The inventory port supplies table 1 and its localized IDs."""
     from tools.world import table

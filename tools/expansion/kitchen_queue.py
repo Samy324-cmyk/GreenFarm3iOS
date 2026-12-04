@@ -22,7 +22,7 @@ def field(cf, name, desc):
     return cf.intern(b'\x09' + u2(cf.cls('a')) + u2(typ))
 
 
-def compile_helper():
+def compile_helper(watermill_ids):
     root = Path(__file__).resolve().parents[2]
     types = {'I':'int', '[I':'int[]', '[J':'long[]', '[Z':'boolean[]',
              '[B':'byte[]', '[S':'short[]', '[Ljava/lang/String;':'String[]', 'Z':'boolean', '[Le;':'e[]'}
@@ -40,6 +40,7 @@ def compile_helper():
         stub.write_text('import javax.microedition.lcdui.Graphics; class a {' + '\n'.join(declarations) +
                         'static void gd() {} static void C() {} static void a(int m) {} '
                         'static boolean gf3QueueScreen(int p){return false;} '
+                        'static boolean h(int quest){return false;} static void e(int title,int text,int portrait,int button){} '
                         'static int g(int t,int i){return 0;} static void c(int s) {} '
                         'static void d(int t,int s) {} static boolean changeStock(int t,int p,int n){return false;} '
                         'static int objective(int r,int n,int t,boolean h){return 0;} '
@@ -54,7 +55,8 @@ def compile_helper():
                         'static int K,L,ac,ad,ab; static Graphics graphics; '
                         'static void d(Graphics g,int x,int y,int w,int h,boolean rotate) {} '
                         'static byte[] a(String n){return null;} '
-                        'static String c(int i){return null;}}', encoding='ascii')
+                        'static String c(int i){return null;}} '
+                        f'class GF3WatermillText {{static final int TITLE={watermill_ids[0]}, MESSAGE={watermill_ids[1]};}}', encoding='ascii')
         subprocess.run(['javac','--release','8','-g:none','-d',str(directory),str(stub),str(graphics),str(rms),str(err),str(missing),
                         str(root/'src/expansion/GF3HoneyKitchen.java'),
                         str(root/'src/expansion/GF3KitchenQueue.java')], check=True)
@@ -76,7 +78,7 @@ def compile_helper():
     return convert_helper(cf.bytes())
 
 
-def patch_kitchen_queue(engine, catalog_save):
+def patch_kitchen_queue(engine, catalog_save, watermill_ids):
     cf = ClassFile(engine)
     helper = 'GF3KitchenQueue'
     def call(owner, name, desc):
@@ -115,7 +117,7 @@ def patch_kitchen_queue(engine, catalog_save):
         raise ValueError(f'Missing native queue fields: {expose}')
     for i,(flags,n,d,attrs) in enumerate(cf.methods):
         key = cf.string(n) + cf.string(d)
-        if key in ('gd()V','C()V','p(I)V','g(II)I','d(II)V','c(I)V'):
+        if key in ('gd()V','C()V','p(I)V','g(II)I','d(II)V','c(I)V','e(IIII)V'):
             cf.methods[i] = flags & ~2,n,d,attrs
         if key == 'q(I)Z':
             cf.methods[i] = flags & ~2,cf.utf('gf3QueueScreen'),d,attrs
@@ -143,4 +145,4 @@ def patch_kitchen_queue(engine, catalog_save):
         new = save.ref(helper,name,desc)
         save.pool[old] = save.pool[new]
     return {'a.class':cf.bytes(), 'GF3CatalogSave.class':save.bytes(),
-            'GF3KitchenQueue.class':compile_helper()}
+            'GF3KitchenQueue.class':compile_helper(watermill_ids)}
