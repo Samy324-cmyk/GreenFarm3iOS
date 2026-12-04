@@ -225,7 +225,7 @@ final class CampaignProbe {
         int[][] quests=(int[][])MarketProbe.field(record,tables[6],"a",int[][].class);
         int[][] cards=(int[][])MarketProbe.field(record,tables[10],"a",int[][].class);
         int[] economy=(int[])get("d",int[].class);
-        if (quests.length!=310 || cards.length!=297 || economy[27]!=99000000 || economy[28]!=100000)
+        if (quests.length!=313 || cards.length!=297 || economy[27]!=99000000 || economy[28]!=100000)
             throw new AssertionError("Campaign dimensions or economy limits");
         Method load=MarketProbe.method(game,"f",void.class,int.class,int.class,boolean.class);
         Method decode=MarketProbe.method(game,"p",int.class,int.class);
@@ -245,7 +245,7 @@ final class CampaignProbe {
                 if(value!=q[20+5*obj]) throw new AssertionError("Quest "+q[1]+" objective "+obj);
             }
         }
-        System.out.println("CAMPAIGN journal=304 objectiveSlots=912 watermillCards=6");
+        System.out.println("CAMPAIGN journal=304 objectiveSlots=912 watermillCards=9");
         int[][] nativeQuests=java.util.Arrays.copyOf(quests,304);
         verifyActions(nativeQuests,tables);
         Method visit=MarketProbe.method(game,"y",boolean.class,int.class);

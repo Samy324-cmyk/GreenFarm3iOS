@@ -1,4 +1,4 @@
-"""Recompose original Android sprites into six unique MIDP diary illustrations.
+"""Recompose original Android sprites into nine unique MIDP diary illustrations.
 
 The figures use the native 66 px journal scale, the game's own contours and
 shadows, and no invented badge background. Only the diary icons are new.
@@ -20,7 +20,7 @@ from tools.sprites import shards
 
 SIZE=66
 SCALE=3
-NAMES=('letter','crate','tools','wheel','flour','bread')
+NAMES=('letter','crate','tools','wheel','flour','bread','honey-letter','notebook','basket')
 
 
 class Illustrations:
@@ -104,6 +104,16 @@ class Illustrations:
             # Bread from the original inventory, laid beside the delivery letter.
             put(art,sprite(11,1,12),(31,0,33,35),angle=-9)
             put(art,sprite(11,87,0),(1,4,62,62))
+        elif name=='honey-letter':
+            put(art,sprite(11,1,12),(1,0,55,54),angle=9)
+            put(art,sprite(11,2,7),(27,23,38,44))
+        elif name=='notebook':
+            put(art,sprite(11,1,14),(1,1,61,64),angle=-7)
+            put(art,sprite(11,9,4),(33,30,30,34),angle=26)
+        elif name=='basket':
+            put(art,sprite(9,35,0),(0,18,66,46))
+            put(art,sprite(11,53,0),(4,-1,39,41))
+            put(art,sprite(11,53,0),(29,6,38,44),mirror=True)
         else:raise ValueError(name)
         return art.resize((SIZE,SIZE),Image.Resampling.LANCZOS)
 
@@ -112,7 +122,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--apk',type=Path,default=ROOT/'assets/provenance/original.apk')
     p.add_argument('--out',type=Path,default=ROOT/'assets/watermill')
-    p.add_argument('--preview',type=Path,help='optional PNG raster strip of six icons')
+    p.add_argument('--preview',type=Path,help='optional PNG raster strip of the icons')
     args=p.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
     with ZipFile(args.apk) as apk:

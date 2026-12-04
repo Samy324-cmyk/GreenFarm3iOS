@@ -5,7 +5,11 @@ import java.io.IOException;
 /** Offline fan expansion; scenery, construction and milling have distinct lifecycles. */
 final class GF3Watermill {
     private static final GF3WatermillState state=new GF3WatermillState();
-    private static final int NOOP=1, LETTER=2, DELIVER=3, FIRST_MILL=4;
+    private static final int NOOP=1, LETTER=2, DELIVER=3, FIRST_MILL=4,
+            STORY_HONEY=5, STORY_HAL=6, STORY_FLOUR=7;
+    // Original Android ledger: honey candy, restaurant proposal and preparations.
+    private static final int HONEY_CANDY=9305, RESTAURANT_IDEA=9121, RESTAURANT_PREP=9148;
+    private static final int STORY_FLOUR_COST=2;
     private static final int BUILD=1, TIMER=2, CONFIRM=3;
     private static int action, pressed=-1, px,py;
     private static volatile int overlay,left,top;
@@ -22,7 +26,8 @@ final class GF3Watermill {
     private static boolean chromeSaved;
     private static short shopVisible,shopEnabled;
     private static final int[] button=new int[4];
-    private static final Image[][] sprites={new Image[4],new Image[4]};
+    private static final int RIVER_PHASES=12;
+    private static final Image[][] sprites={new Image[RIVER_PHASES],new Image[RIVER_PHASES]};
     private static final int[] landmarks={15,9,27,15,9,27};
     private static final int[] dx={73,-60,155,-45,-170,267},dy={53,68,53,87,125,87};
     private static final int[] JUNK={8412,8413,8414,8417,8423};
@@ -46,14 +51,31 @@ final class GF3Watermill {
     static long constructionTime() {return state.construction(System.currentTimeMillis());}
     static boolean restored() {return stage()>=GF3WatermillState.FIRST;}
     static boolean eligible() {return a.f()>=18 && a.h(9001) && a.h(9049) && a.h(9304);}
-    static boolean mailboxReady() {return a.F==0 && ((stage()==0 && eligible()) ||
-        stage()==GF3WatermillState.BREAD && state.canDeliver(a.g(0,GF3WatermillState.PAN)));}
+    static int storyCard() {
+        if(stage()!=GF3WatermillState.DONE)return -1;
+        switch(state.story){
+            case 0:return a.h(HONEY_CANDY)?6:-1;
+            case 1:return a.h(RESTAURANT_IDEA)?7:-1;
+            case 2:return 7;
+            case 3:return a.h(RESTAURANT_PREP)?8:-1;
+            default:return -1;
+        }
+    }
+    static boolean mailboxReady() {
+        if(a.F!=0)return false;
+        int scene=storyCard();
+        return stage()==0 && eligible() ||
+            stage()==GF3WatermillState.BREAD && state.canDeliver(a.g(0,GF3WatermillState.PAN)) ||
+            scene==6 && a.g(0,GF3WatermillState.HONEY)>=1 ||
+            scene==8 && a.g(0,GF3WatermillState.FLOUR)>=STORY_FLOUR_COST;
+    }
     private static int zoom() {return a.B;}
     private static int scale(int n) {return n*zoom()/100;}
     private static boolean millActor(f actor) {return actor.E==184 && actor.q==50 && actor.y==27;}
     static boolean hitNewMill(f actor,int x,int y) {
         if(!replaced(actor))return false;
-        return inside(x,y,actor.u-scale(123),actor.v-scale(122),scale(228),scale(195));
+        int along=restored()?14:0,down=restored()?16:0;
+        return inside(x,y,actor.u-scale(123+along),actor.v-scale(122)+scale(down),scale(228),scale(195));
     }
     private static boolean replaced(f actor) {return a.F==0 && millActor(actor) && (state.building!=0L || restored());}
 
@@ -72,6 +94,10 @@ final class GF3Watermill {
         if(!mailboxReady())return false;
         if(stage()==0)return show("La carta del tío Hal",
             "¡Llegó una carta de Harold! Encontró los planos de la rueda del tío Hal. Dice que dejó tres cajas de repuestos cerca del buzón, la mansión y el molino. ¡No todas las cajas traen piezas!",LETTER);
+        if(storyCard()==6)return show("Un frasco para Harold",
+            "Cindy: Harold mandó otra carta. Dice: «Tu pan me recordó las meriendas de Hal. Yo llevaba la miel y él ponía el pan. ¿Me guardas un frasco para la próxima?»",STORY_HONEY);
+        if(storyCard()==8)return show("Harina para la mansión",
+            "Cindy: Humphrey necesita harina para el restaurante. Harold se ofreció a llevarle dos sacos. Si los dejas en el buzón, él los recoge.",STORY_FLOUR);
         return show("Pan para el vecino","Harold pregunta si le guardaste un pan de la primera molienda. Si ya lo horneaste, déjale uno aquí en el buzón.",DELIVER);
     }
 
@@ -120,6 +146,8 @@ final class GF3Watermill {
         if(state.ripe(now)) {
                 if(a.b(5)+GF3WatermillState.OUTPUT<=a.c() && a.changeStock(0,GF3WatermillState.FLOUR,GF3WatermillState.OUTPUT)) {
                     state.collected(now,a.g(0,GF3WatermillState.PAN));
+                    // A completed batch, not existing stock or a menu visit.
+                    state.advanceStory(2);
                     error="";dustFlash=now;GF3FarmAudio.watermillCollect();GF3Presentation.saveNow();
                 }else {error="Granero lleno. Harina pendiente.";a.c(56);}
         } else if(state.idle() && a.changeStock(0,GF3WatermillState.WHEAT,-GF3WatermillState.INPUT)) {
@@ -129,6 +157,10 @@ final class GF3Watermill {
     }
 
     private static boolean openRecipe() {
+        if(storyCard()==7 && state.story==1){
+            return show("El cuaderno de Hal",
+                "En ese cuaderno apuntaba quién venía por harina. Humphrey cuenta contigo para el restaurante. Podemos volver a llenar la mesa. Muele otra tanda y recoge los sacos.",STORY_HAL,26);
+        }
         if(stage()==GF3WatermillState.FIRST && state.idle() && !state.lessonSeen){
             return show("La primera molienda",
                 "Escoge la receta de harina y pon cuatro trigos a moler. Cuando la tanda esté lista, vuelve y toca Recoger harina. ¡Salen tres sacos!",FIRST_MILL,26);
@@ -187,6 +219,19 @@ final class GF3Watermill {
         if(g.ac<x || g.ac>=x+button[2] || g.ad<y || g.ad>=y+button[3])return false;
         int cmd=action;action=0;currentTitle=null;
         if(cmd==LETTER && state.accept((int)(System.currentTimeMillis()>>>1))) GF3Presentation.saveNow();
+        else if(cmd==STORY_HONEY && storyCard()==6 &&
+                a.changeStock(0,GF3WatermillState.HONEY,-1) && state.advanceStory(0)) {
+            GF3Presentation.saveNow();
+            show("La carta de Harold","Cindy: «Gracias por la miel. Dile a Hal que todavía me acuerdo de su cuaderno del molino. Ahí anotaba los encargos de todo el pueblo. Harold.»",NOOP);
+        }
+        else if(cmd==STORY_HAL && storyCard()==7 && state.advanceStory(1)){
+            openAfterLesson=true;GF3Presentation.saveNow();
+        }
+        else if(cmd==STORY_FLOUR && storyCard()==8 &&
+                a.changeStock(0,GF3WatermillState.FLOUR,-STORY_FLOUR_COST) && state.advanceStory(3)) {
+            GF3Presentation.saveNow();
+            show("De la rueda a la mesa","Cindy: Humphrey recibió los sacos. Harold dejó una nota: «Antes esperaba a Hal junto al cauce. Ahora esperaré el pan en la mansión. Guárdenme un lugar».",NOOP);
+        }
         else if(cmd==FIRST_MILL){
             state.lessonSeen=true;openAfterLesson=true;
             GF3Presentation.saveNow();
@@ -285,17 +330,27 @@ final class GF3Watermill {
         int size=zoom()<75?1:0;
         try {
             Image im;
-            if(restored()){
-                int step=(int)((System.currentTimeMillis()/230L)%4);
+            boolean running=restored();
+            if(running){
+                int step=(int)((System.currentTimeMillis()/92L)%RIVER_PHASES);
                 im=sprites[size][step];
-                if(im==null)im=sprites[size][step]=art(size+"-"+step);
+                if(im==null)im=sprites[size][step]=art("river-"+size+"-"+(step<10?"0":"")+step);
             } else {
                 // One complete, depth-sorted worksite in the same footprint
                 // as the restored mill, not decorations over the old ruin.
                 im=work[size];
                 if(im==null)im=work[size]=art("work-"+size);
             }
-            g.graphics.drawImage(im,g.L-actor.v+scale(130)-im.getWidth(),actor.u-scale(126),Graphics.TOP|Graphics.LEFT);
+            // Step the restored axle and wheel toward the river. The last
+            // row of visible paddles is behind the animated water surface.
+            int rawX=g.L-actor.v+scale(130)-im.getWidth();
+            int rawY=actor.u-scale(126);
+            if(running){
+                // Offset in the rotated backbuffer coordinates.
+                rawX-=scale(16);
+                rawY-=scale(14)+(size==0?7:3);
+            }
+            g.graphics.drawImage(im,rawX,rawY,Graphics.TOP|Graphics.LEFT);
             return false;
         }catch(IOException missing){return true;}
     }

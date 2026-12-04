@@ -25,7 +25,15 @@ public class WatermillStateTest {
         check(a.stage==1 && a.crates()==1,"beta one with branches doesn't lose progress");
         old[off+3]=3;a.read(old);
         check(a.stage==3 && a.crates()==3 && a.build(1200L) && a.completeBuild(1300L,true),"beta one repair and paid path");
-        old[off+3]=6;a.read(old);check(a.stage==6,"beta one completed isn't reset");
+        old[off+3]=6;a.read(old);
+        check(a.stage==6 && a.story==0,"beta one completed isn't reset");
+        check(!a.advanceStory(1),"cannot skip sequel");
+        for(int chapter=0;chapter<4;chapter++){
+            check(a.advanceStory(chapter),"advance sequel once");
+            a.write(old);a.read(old);
+            check(a.stage==6 && a.story==chapter+1 && !a.advanceStory(chapter),"sequel roundtrip");
+        }
+        check(!a.advanceStory(4) && a.breadBefore==0,"ending preserves ordinary milling");
         for(int seed=0;seed<8;seed++){
             GF3WatermillState search=new GF3WatermillState();
             check(search.accept(seed) && !search.lessonSeen,"new search");

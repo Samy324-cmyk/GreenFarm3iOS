@@ -15,11 +15,12 @@ final class WatermillDiaryProbe {
     private static Class<?> game,handler,mill,stateClass;
     private static Object state;
     private static final int ORDINARY_ROW=13;
-    private static final int[] CARDS={9310,9311,9312,9313,9314,9315};
-    private static final int[] FRAMES={18,19,20,21,22,23};
+    private static final int[] CARDS={9310,9311,9312,9313,9314,9315,9316,9317,9318};
+    private static final int[] FRAMES={18,19,20,21,22,23,24,25,26};
     private static final String[] TITLES={
         "La carta del t\u00edo Hal","Materiales para el molino","Manos a la obra",
-        "Que vuelva a correr el agua","La primera molienda","Pan para el vecino"
+        "Que vuelva a correr el agua","La primera molienda","Pan para el vecino",
+        "Un frasco para Harold","El cuaderno de Hal","Harina para la mansión"
     };
 
     private static Method method(Class<?> c,String name,Class<?> rt,Class<?>... p){
@@ -37,7 +38,7 @@ final class WatermillDiaryProbe {
     }
     private static void yes(boolean ok,String error){if(!ok)throw new AssertionError(error);}
 
-    private static void init()throws Exception{
+    static void init()throws Exception{
         ClassLoader cl=Mobile.getPlatform().loader;
         game=Class.forName("a",true,cl);
         handler=Class.forName("GF3Presentation",true,cl);
@@ -97,6 +98,7 @@ final class WatermillDiaryProbe {
         waitScreen(26);
         yes(field(game,"fE",int.class).getInt(null)==index,"Wrong native detail selected "+id);
         Thread.sleep(1250);
+        yes(ctl[5][56][5]==new int[]{7,7,15,26,26,25,7,26,7}[n],"Wrong portrait for "+id);
         snap("diary-card-"+id);
         hit(327737);
         waitScreen(17);
@@ -137,7 +139,7 @@ final class WatermillDiaryProbe {
         verifyOriginal();economy(17);
         synchronized(handler){flag(18);}
         int[] stages={0,1,3,3,4,5};
-        for(int n=0;n<CARDS.length;n++){
+        for(int n=0;n<stages.length;n++){
             setStage(stages[n],n==3);
             show(n);
         }
@@ -158,7 +160,7 @@ final class WatermillDiaryProbe {
     }
     static void reload()throws Exception{
         init();economy(18);show(5);
-        setStage(6,false);
+        synchronized(handler){ints("cc")[303]=-1;setStage(6,false);}
         Thread.sleep(650);
         verifyOriginal();
         yes(slot(9315)<0,"Completed campaign left an orphaned journal card");

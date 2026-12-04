@@ -65,6 +65,12 @@ MILL_QUESTS = (
      "Abre el molino y recoge tu primera harina.", 1),
     ("Pan para el vecino", "Humphrey: Usa la harina en la cocina. Harold se merece un buen pan recién horneado.",
      "Hornea un pan y entrégaselo a Harold en el buzón.", 1),
+    ("Un frasco para Harold", "Cindy: Harold extraña el pan con miel que compartía con Hal después de moler.",
+     "Lleva un frasco de miel al buzón.", 1),
+    ("El cuaderno de Hal", "Hal: Humphrey cuenta contigo para el restaurante. ¡Volvamos a llenar la mesa!",
+     "Habla con Hal en el molino y recoge otra tanda de harina.", 1),
+    ("Harina para la mansión", "Cindy: Humphrey necesita harina para el restaurante. Harold se ofreció a llevársela.",
+     "Deja dos sacos de harina en el buzón.", 2),
 )
 
 
@@ -88,7 +94,7 @@ def watermill_quest_data(catalog, localized):
         t,b,o=add(title),add(body),add(objective)
         # This objective's deliberately unused event/actor pair never fires.
         # Counters and card transitions are supplied by GF3WatermillJournal.
-        speaker=(1,1,2,4,4,3)[i]
+        speaker=(1,1,2,4,4,3,1,4,1)[i]
         rows.append((304+i,9310+i,0,t,speaker,b,b,1,0,0,0,0,18,b,18,-1,-1,-1,
                      o,32000,quantity,126,0,0,0,0,0,0,0,0,0,0,0))
     header=bytearray(catalog[:9+len(rows[0])])
@@ -115,7 +121,7 @@ def patch_watermill_diary_save(data):
 
 
 def watermill_journal_icons(jar, updated):
-    """Append six 66 px frames to native atlas 10 using its existing palette."""
+    """Append nine 66 px frames to native atlas 10 using its existing palette."""
     import struct
     from pathlib import Path
     import zlib
@@ -139,7 +145,7 @@ def watermill_journal_icons(jar, updated):
         pal=[tuple(colors[i:i+3][::-1]) for i in range(0,len(colors),3)]
         cache={}
         root=Path(__file__).resolve().parents[2]/'assets/watermill'
-        for icon in ('letter','crate','tools','wheel','flour','bread'):
+        for icon in ('letter','crate','tools','wheel','flour','bread','honey-letter','notebook','basket'):
             pix=zlib.decompress((root/('journal-'+icon+'.rgba.z')).read_bytes())
             sz=66
             if len(pix)!=sz*sz*4:raise ValueError('Incorrect watermill journal badge dimensions')

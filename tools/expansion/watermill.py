@@ -15,8 +15,8 @@ def patch_watermill_world(classes, jar, apk):
     underlay=b'\xb8'+u2(actor.ref('GF3Watermill','originalUnderlay','(Lf;I)Z'))
     patch_code(actor,'b','()V',[(32,original_check,underlay),(596,original_check,underlay),(671,original,call)])
     path=Path(__file__).resolve().parents[2]/'assets/watermill'
-    art={p.name:p.read_bytes() for p in path.glob('gf3-watermill-[01]-[0-3].png')}
-    if len(art)!=8:raise ValueError('Missing watermill art')
+    art={p.name:p.read_bytes() for p in path.glob('gf3-watermill-river-[01]-[01][0-9].png')}
+    if len(art)!=24:raise ValueError('Missing watermill river animation')
     for size in range(2):
         name=f'gf3-watermill-work-{size}.png'
         art[name]=(path/name).read_bytes()
