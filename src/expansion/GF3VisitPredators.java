@@ -78,6 +78,7 @@ final class GF3VisitPredators {
         boolean result=a.gf3VisitMailbox(phase);
         hideGuide(9,148);
         if(phase==3 && guided && a.eM==0)marker(9,148);
+        if(phase==1 && GF3Watermill.mailbox())return true;
         return result;
     }
 

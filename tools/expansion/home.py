@@ -129,6 +129,7 @@ def build_home_helpers(apk):
           class GF3PetNames {static String name(f pet){return null;}static boolean naming(f pet){return false;}}
           class GF3KitchenQueue {static boolean watermillAvailable(){return false;} static boolean resumeWatermill(){return false;} static boolean openBuilding(int row){return false;}}
           class GF3PetLevel {static boolean open(){return false;}}
+          class GF3Watermill {static boolean mailbox(){return false;}static boolean mailboxReady(){return false;}}
         class GF3FarmAudio {static void original(int cue){}static void predatorArrival(int species){}}
           class GF3HoneyTutorial {static int phase(){return 0;}}
           class GF3Hive {static boolean isHive(f x){return false;}static void stopTimer(f x){}}

@@ -54,8 +54,14 @@ final class GF3PetLevel {
     }
 
     static boolean dialogue(int event) {
+        if(active==null && GF3Watermill.handleDialogue(event))return true;
         if(active==null && GF3KitchenQueue.dismissWatermill(event))return true;
-        if(active==null)return a.gf3PriorPetLevelDialog(event);
+        if(active==null) {
+            if(event==3)GF3Watermill.hideMarket();
+            boolean nativeResult=a.gf3PriorPetLevelDialog(event);
+            if(event==1)GF3Watermill.hideMarket();
+            return nativeResult;
+        }
         if(event==1) {
             boolean result=a.gf3PriorPetLevelDialog(event);
             layout(true);

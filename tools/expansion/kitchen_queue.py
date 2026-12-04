@@ -30,8 +30,10 @@ def compile_helper(watermill_ids):
         directory = Path(tmp)
         stub = directory/'a.java'
         graphics = directory/'Graphics.java'
-        graphics.write_text('package javax.microedition.lcdui; public class Graphics {'
-                            'public void setColor(int c) {}}', encoding='ascii')
+        graphics.write_text('package javax.microedition.lcdui; public class Graphics {public static final int TOP=16, LEFT=4; '
+                            'public void setColor(int c) {} public void drawImage(Image im,int x,int y,int a){}}', encoding='ascii')
+        image=directory/'Image.java'
+        image.write_text('package javax.microedition.lcdui; public class Image {public static Image createImage(String s)throws java.io.IOException{return null;}public int getWidth(){return 0;}}',encoding='ascii')
         rms=directory/'RecordStore.java'
         rms.write_text('package javax.microedition.rms; public class RecordStore {public static RecordStore openRecordStore(String n,boolean c)throws RecordStoreException{return null;} public int getNumRecords()throws RecordStoreException{return 0;} public byte[] getRecord(int i)throws RecordStoreException{return null;} public int addRecord(byte[] b,int o,int n)throws RecordStoreException{return 0;} public void setRecord(int i,byte[] b,int o,int n)throws RecordStoreException{} public void closeRecordStore()throws RecordStoreException{}}',encoding='ascii')
         err=directory/'RecordStoreException.java';err.write_text('package javax.microedition.rms; public class RecordStoreException extends Exception {}',encoding='ascii')
@@ -40,8 +42,8 @@ def compile_helper(watermill_ids):
         stub.write_text('import javax.microedition.lcdui.Graphics; class a {' + '\n'.join(declarations) +
                         'static void gd() {} static void C() {} static void a(int m) {} '
                         'static boolean gf3QueueScreen(int p){return false;} '
-                        'static boolean h(int quest){return false;} static int f(){return 0;} static int C; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} '
-                        'static int g(int t,int i){return 0;} static void c(int s) {} '
+                        'static boolean h(int quest){return false;} static int f(){return 0;} static int C,F,B; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} static void a(String title,String text,int portrait,int button){} '
+                        'static int g(int t,int i){return 0;} static int b(int i){return 0;} static int c(){return 0;} static void c(int s) {} '
                         'static void d(int t,int s) {} static boolean changeStock(int t,int p,int n){return false;} '
                         'static int objective(int r,int n,int t,boolean h){return 0;} '
                         'static int order(int r,int n,int t){return 0;} '
@@ -50,17 +52,20 @@ def compile_helper(watermill_ids):
                         'class GF3ExtractorUI {static boolean screen(int phase,boolean honey,boolean drawer){return false;}static void reset(){}} '
                         'class GF3HoneyTutorial {static void extracted(){}} '
                         'class h {static h[] tables; int[][] rows;} class e {void a(int frame,int flags,int[] bounds,int offset){}} '
-                        'class f {static int a(int g,int t,int r,f[] out,int n){return 0;}} '
+                        'class GF3Presentation {static void saveNow(){}} class f {int q,y,u,v,E;boolean a(int v){return false;}static int a(int g,int t,int r,f[] out,int n){return 0;}} '
                         'class g {static void a(String n,byte[] b) {} '
                         'static int K,L,ac,ad,ab; static Graphics graphics; '
                         'static void d(Graphics g,int x,int y,int w,int h,boolean rotate) {} '
                         'static byte[] a(String n){return null;} '
                         'static String c(int i){return null;}} '
                         f'class GF3WatermillText {{static final int TITLE={watermill_ids[0]}, MESSAGE={watermill_ids[1]};}}', encoding='ascii')
-        subprocess.run(['javac','--release','8','-g:none','-d',str(directory),str(stub),str(graphics),str(rms),str(err),str(missing),
+        subprocess.run(['javac','--release','8','-g:none','-d',str(directory),str(stub),str(graphics),str(rms),str(err),str(missing),str(image),
+                        str(root/'src/expansion/GF3Watermill.java'),str(root/'src/expansion/GF3WatermillState.java'),
                         str(root/'src/expansion/GF3HoneyKitchen.java'),
                         str(root/'src/expansion/GF3KitchenQueue.java')], check=True)
         cf = ClassFile((directory/'GF3KitchenQueue.class').read_bytes())
+        water = ClassFile((directory/'GF3Watermill.class').read_bytes())
+        wm_state = (directory/'GF3WatermillState.class').read_bytes()
     remap = {('a', alias): actual for alias,(actual,_) in FIELDS.items()}
     remap.update({('h','tables'):'a', ('h','rows'):'a',
                   ('a','changeStock'):'a', ('a','objective'):'a', ('a','order'):'a', ('a','controls'):'a', ('a','uiArt'):'a'})
@@ -75,7 +80,19 @@ def compile_helper(watermill_ids):
             cf.pool[i] = entry[:3] + u2(new)
     if remap:
         raise ValueError(f'Unbound cooking fields: {remap}')
-    return convert_helper(cf.bytes())
+    wm_names={('a','changeStock'):'a',('a','controls'):'a',('a','uiArt'):'a',('g','graphics'):'a'}
+    for i,entry in enumerate(list(water.pool)):
+        if not entry or entry[0] not in (9,10): continue
+        owner=water.string(int.from_bytes(water.pool[int.from_bytes(entry[1:3],'big')][1:],'big'))
+        desc=water.pool[int.from_bytes(entry[3:5],'big')]
+        key=(owner,water.string(int.from_bytes(desc[1:3],'big')))
+        if key in wm_names:
+            replacement=water.intern(b'\x0c'+u2(water.utf(wm_names.pop(key)))+desc[3:])
+            water.pool[i]=entry[:3]+u2(replacement)
+    if wm_names: raise ValueError(f'Unbound watermill references: {wm_names}')
+    return {'GF3KitchenQueue.class':convert_helper(cf.bytes()),
+            'GF3Watermill.class':convert_helper(water.bytes()),
+            'GF3WatermillState.class':convert_helper(wm_state)}
 
 
 def patch_kitchen_queue(engine, catalog_save, watermill_ids):
@@ -117,7 +134,7 @@ def patch_kitchen_queue(engine, catalog_save, watermill_ids):
         raise ValueError(f'Missing native queue fields: {expose}')
     for i,(flags,n,d,attrs) in enumerate(cf.methods):
         key = cf.string(n) + cf.string(d)
-        if key in ('gd()V','C()V','p(I)V','g(II)I','d(II)V','c(I)V','e(IIII)V','q(I)V'):
+        if key in ('gd()V','C()V','p(I)V','g(II)I','b(I)I','c()I','d(II)V','c(I)V','e(IIII)V','q(I)V'):
             cf.methods[i] = flags & ~2,n,d,attrs
         if key == 'q(I)Z':
             cf.methods[i] = flags & ~2,cf.utf('gf3QueueScreen'),d,attrs
@@ -145,4 +162,4 @@ def patch_kitchen_queue(engine, catalog_save, watermill_ids):
         new = save.ref(helper,name,desc)
         save.pool[old] = save.pool[new]
     return {'a.class':cf.bytes(), 'GF3CatalogSave.class':save.bytes(),
-            'GF3KitchenQueue.class':compile_helper(watermill_ids)}
+            **compile_helper(watermill_ids)}

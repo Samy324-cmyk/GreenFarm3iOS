@@ -538,7 +538,7 @@ final class GF3HomePredator {
     }
 
     private static boolean overWatermill(f mill,int x,int y) {
-        if(mill.q!=50 || mill.y!=27 || mill.E!=184 || mill.F<0 ||
+        if(mill.q!=50 || !(mill.y==27 && mill.E==184 || mill.y==15 && GF3Watermill.mailboxReady()) || mill.F<0 || mill.E<0 ||
                 a.art==null || mill.E>=a.art.length || a.art[mill.E]==null)return false;
         a.art[mill.E].a(mill.F,0,millBounds,0);
         int dx=x-mill.u,dy=y-mill.v,zoom=a.B;
@@ -565,7 +565,7 @@ final class GF3HomePredator {
             if(g.ab==2) {
                 f m=millPressed;millPressed=null;
                 if(m!=null && !overHud(x,y) && overWatermill(m,x,y))
-                    return GF3KitchenQueue.openBuilding(27);
+                    return m.y==15?GF3Watermill.mailbox():GF3KitchenQueue.openBuilding(27);
             }
         }
         return false;

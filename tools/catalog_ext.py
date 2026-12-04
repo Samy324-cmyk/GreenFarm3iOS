@@ -254,7 +254,7 @@ def catalog_save_helper(javac='javac'):
         stub = folder/'g.java'
         stub.write_text('class g {static byte[] a(String n){return null;} '
                         'static void a(String n,byte[] d){}} '
-                        'class h {static h[] a; int b;} class GF3Wheel {static void saveDaily(byte[] b){}static void loadDaily(byte[] b){}}',encoding='ascii')
+                        'class h {static h[] a; int b;} class GF3Wheel {static void saveDaily(byte[] b){}static void loadDaily(byte[] b){}} class GF3Watermill {static void save(byte[] b){}static void load(byte[] b){}}',encoding='ascii')
         subprocess.run([javac,'--release','8','-g:none','-d',str(folder),
                         str(stub),str(source)],check=True)
         return convert_helper((folder/'GF3CatalogSave.class').read_bytes())

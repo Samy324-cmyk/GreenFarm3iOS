@@ -89,6 +89,7 @@ def patch_visit_predators(classes,apk):
           class k {k(e sheet,int x,int y){}void b(int a,int r){}boolean a(){return false;}}
           class e {void a(int frame,int part,int[] rect,int offset){}void a(byte[] b,int offset){}}
           class GF3Doghouse {static f resident(f pet){return null;}}
+          class GF3Watermill {static boolean mailbox(){return false;}}
           class GF3Neighbor {static boolean pending(){return false;}static void finishFight(f pet){}static f animal(int row){return null;}static void hold(f pet,int a,int r){}
                              static void approach(f pet,f target){}static boolean advance(f pet,f target){return false;}
                              static k startFight(f pet,f target){return null;}}

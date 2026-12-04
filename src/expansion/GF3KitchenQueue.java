@@ -106,10 +106,14 @@ final class GF3KitchenQueue {
         int x=arrow[2]+watermillButton[0],y=arrow[3]+watermillButton[1];
         if(g.ac<x || g.ac>=x+watermillButton[2] || g.ad<y || g.ad>=y+watermillButton[3])
             return false;
+        leaveWatermillDialogue();
+        return true;
+    }
+
+    static void leaveWatermillDialogue() {
         a.c(61);
         resumeWatermill=true;
         a.q(17);
-        return true;
     }
 
     static boolean openBuilding(int row) {
@@ -118,6 +122,7 @@ final class GF3KitchenQueue {
             return true;
         }
         if (row == 27) {
+            if(GF3Watermill.mill())return true;
             // APK cg.iB / cGame.tJ gates this notice on quest 9001.
             // Older J2ME saves can retain advanced levels but lack that
             // completed-quest entry. Keep the opening gate for new farms;
