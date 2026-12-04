@@ -52,8 +52,8 @@ final class GF3Doghouse {
     static f placed(f exclude) {
         for(int layer=0;layer<2;layer++)
             for(f actor=f.heads[layer];actor!=null;actor=actor.next)
-                if(actor!=exclude && actor.q==50 && actor.y>=24 && actor.y<=26 &&
-                        !actor.a(4096) && actor.a(512))return actor;
+                if(actor!=exclude && actor!=a.placedPet && actor.q==50 &&
+                        actor.y>=24 && actor.y<=26 && !actor.a(4096) && actor.a(512))return actor;
         return null;
     }
 

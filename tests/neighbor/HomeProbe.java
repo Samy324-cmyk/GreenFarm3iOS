@@ -34,6 +34,15 @@ final class HomeProbe {
         MobilePlatform.pointerReleased(x,y);
     }
 
+    private static void control(int... ids) throws Exception {
+        int[][] hits=(int[][])get(game,null,"i",int[][].class);
+        for(int id:ids) for(int[] hit:hits) if(hit[5]==id && hit[2]>0 && hit[3]>0) {
+            tap(479-hit[1]-hit[3]/2,hit[0]+hit[2]/2);
+            return;
+        }
+        throw new AssertionError("Missing touch control "+Arrays.toString(ids)+" on screen "+menu()+": "+Arrays.deepToString(hits));
+    }
+
     private static void waitFor(int step,int screen) throws Exception {
         long end=System.currentTimeMillis()+21000;
         while((stage()!=step || menu()!=screen) && System.currentTimeMillis()<end) Thread.sleep(50);
@@ -309,6 +318,14 @@ final class HomeProbe {
                 break;
             }
             if(!found) throw new AssertionError("Missing placement control");
+            waitFor(3,49);
+            Thread.sleep(600);
+            control((29<<16)|8); // Edit the suggested name before confirming adoption.
+            Thread.sleep(220);
+            control((29<<16)|10);
+            waitFor(3,19);
+            Thread.sleep(650);
+            control(262148,262155);
             waitFor(11,19);
             dog=call(home,"ownedDog",actor).invoke(null);
             if(dog==null || (Integer)get(actor,dog,"J",int.class)!=2069

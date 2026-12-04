@@ -108,12 +108,17 @@ final class GF3PetNames {
 
     private static boolean adoption(){
         if(a.bD==null || a.cb==null)return false;
-        for(int i=0;i<a.bD.length;i++)if((a.bD[i]==9297 || a.bD[i]==9299) && a.cb[i]==2)return true;
+        // The recovery prompt belongs to adoption, not the later house/toy lesson.
+        // Normal purchases still prompt through place(), including outside the tutorial.
+        for(int i=0;i<a.bD.length;i++)if(a.bD[i]==9297 && a.cb[i]==2)return true;
         return false;
     }
     static boolean naming(f pet){return pending==pet || editing>=0 || pet!=null && adoption() && names[breed(pet.y)]==null;}
     static void farmTick(f pet) {
-        if(pet==null || a.F!=0 || editing>=0 || a.a()!=17 || a.transition!=-1 || !pet.a(512) || pet.a(4096))return;
+        // A purchased puppy can tick while it is still under the placement cursor.
+        // Confirm placement before the keyboard takes over the farm controls.
+        if(pet==null || pet==a.placedPet || a.F!=0 || editing>=0 || a.a()!=17 ||
+                a.transition!=-1 || !pet.a(512) || pet.a(4096))return;
         if(pending==null && adoption() && names[breed(pet.y)]==null)pending=pet;
         if((pending==null && !swapped) || (pending!=null && pet!=pending))return;
         if(swapped){
