@@ -19,6 +19,7 @@ from tools.hud_art import build_hud_art, farm_hud_panel, FARM_CONTROLS, HUD_SLOT
 from tools.pause_menu import patch_pause
 from tools.ground_art import ground_tiles, patch_horizon
 from tools.loading_screen import restore_loading_screen
+from tools.startup_logo import center_startup_logo
 from tools.farm_hud_text import patch_farm_hud_text
 from tools.zoom_input import build_zoom
 from tools.farm_audio import patch_farm_audio, patch_audio_boot, patch_harvest_audio
@@ -216,6 +217,7 @@ def build(args):
             classes['a.class']=patch_mailbox(classes['a.class'])
             classes['6'] = farm_hud_panel(classes['6'],apk.read('assets/800x480/10'))
             classes.update(restore_loading_screen(classes,apk,api))
+            classes["a.class"] = center_startup_logo(classes["a.class"])
             classes.update(patch_farm_hud_text(classes,apk,api))
             classes.update(patch_pause(classes,apk,api))
             classes.update(build_zoom(classes,apk,api))

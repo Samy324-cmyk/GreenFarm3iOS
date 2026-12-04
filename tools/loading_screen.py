@@ -13,10 +13,14 @@ from .timing.classfile import ClassFile, code_parts, instruction_offsets, conver
 from .world import entries, labels, pack
 
 
-def font_map(raw):
+def font_map(raw, *, standalone=False):
     words=struct.unpack_from('<%dH'%((len(raw)-4)//2),raw,4)
     count=words[0];end=1+2*count
     mapping=dict(zip(words[1:end:2],words[2:end:2]))
+    # The suffix encodes contextual multi-letter frames (e.g. Cz), not
+    # alternate shapes for a single letter. Static captions use base glyphs.
+    if standalone:
+        return mapping
     while end<len(words):
         _,count=words[end:end+2];start=end+2;end=start+2*count
         mapping.update(zip(words[start:end:2],words[start+1:end:2]))
@@ -115,11 +119,11 @@ def restore_loading_screen(classes, apk, api):
     patch_code(game,method,'(II)Z',[(pc,draw,b'\xb8'+u2(game.ref('GF3Loading','draw','(I)V')))])
     words=labels(apk.read('assets/800x480/LATAM'))
     fonts=[b for block in shards(apk,'assets/800x480/2').values() for b in block]
-    mapping=font_map(fonts[-1])
+    mapping=font_map(fonts[-1], standalone=True)
     result={'6':pack(panels),'a.class':game.bytes()}
     for name,idx in [('cargando',46),('copyright',12509)]:
         bitmap,placement=caption(fonts,mapping,words[idx])
-        expected=129 if idx==46 else 216
+        expected=116 if idx==46 else 216
         if placement!=(expected,0,-22):raise ValueError('Unexpected original caption baseline')
         result[name+'.png']=bitmap
     with TemporaryDirectory() as scratch:

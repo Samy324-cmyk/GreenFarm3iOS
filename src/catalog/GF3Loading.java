@@ -28,7 +28,7 @@ final class GF3Loading {
         if(translated)captions[4]=null;
         try {a.F(panel);}
         finally {if(translated)captions[4]=loading;}
-        if(translated)text(progress,a.controls[panel][4],129);
+        if(translated)text(progress,a.controls[panel][4],116);
         text(copyright,a.controls[panel][6],216);
     }
 }
