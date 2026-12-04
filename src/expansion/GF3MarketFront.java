@@ -41,6 +41,12 @@ final class GF3MarketFront {
         if(stats!=null && stats[2]>0)return stats[2];
         return a.marketLegacyValue[local+a.ct];
     }
+    static String expandedText(long value,int format,String suffix) {
+        int[] stats=visibleStats(a.marketSelected);
+        if(shelf==11 && stats!=null && stats[1]==119 && stats[2]>0)
+            return "X"+stats[2];
+        return g.formatValue(value,format,suffix);
+    }
     private static boolean infoOpen(int local) {
         // The native blue i button uses the stock selection and visibility
         // state. In particular, merely scrolling or viewing a locked item
@@ -327,7 +333,7 @@ final class GF3MarketFront {
                 int[] stats=visibleStats(local);
                 if(stats!=null) {
                     if(expandedAnimal(local)) {
-                        drawProduct(control,x,y,stats[1],13,13);
+                        drawProduct(control,x,y,stats[1],stats[1]==119?7:13,13);
                         if(stats[3]>0 && stats[4]>0) {
                             // APK controls 49/55 are separated by 90 px.
                             drawProduct(control,x,y,stats[3],13,103);
@@ -343,7 +349,9 @@ final class GF3MarketFront {
                     // For crops/trees and buildings retain the native coin
                     // statistic and show their catalog resource inside i.
                     a.gf3DrawControl(gui,control,x,y,index);
-                    drawProduct(control,x,y,stats[1],82,13);
+                    // The live 4.2.1 crop and tree i panels only has coin, clock, and XP.
+                    // A catalog harvest resource is not necessarily a shop icon.
+                    if(shelf!=9 && shelf!=10)drawProduct(control,x,y,stats[1],82,13);
                     return;
                 }
             }

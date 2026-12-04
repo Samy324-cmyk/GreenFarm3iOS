@@ -55,7 +55,7 @@ def main():
         markers=('SHOP_TRAINING_OK',)
     elif a.production:
         start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
-        cases=[(10,3012,18),(11,3022,119),(12,1003,1),(12,1018,120),
+        cases=[(10,3012,18),(11,3022,119),(11,3023,119),(12,1003,1),(12,1018,120),
                (0,2001,110),(1,2004,1),(2,2016,2),(3,2028,5),(5,2052,2),
                (9,3000,0),(9,3001,6),(8,7064,0)]
         commands=[start,'shot partida','touch 44 745','wait 850','shot mercado']

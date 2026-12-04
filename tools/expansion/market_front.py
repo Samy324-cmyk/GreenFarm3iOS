@@ -90,7 +90,7 @@ def reserve_ui_sheets(game):
 
 # cGame.Ww chooses the mature animal when column 34 is set. Tw selects
 # these compact originals from UI sheet 5, rather than the large inventory art.
-ANIMAL_PRODUCTS={1:8,2:4,3:5,5:7,110:6}
+COMPACT_PRODUCTS={1:8,2:4,3:5,5:7,110:6,119:20}
 
 
 def production_cards(data,apk,shops,items):
@@ -108,6 +108,8 @@ def production_cards(data,apk,shops,items):
                 if second_quantity<=0 or second<=0:second=second_quantity=0
             elif kind==2:
                 product=row[24]
+                # Android 4.2.1 cg.hd shows X3/X4 in the hive's output row.
+                if row[1] in (3022,3023):quantity=3+(row[1]-3022)
             elif kind==3:
                 # Pens and stables generate an inventory resource directly.
                 # The extractor converts the hive's combs into jars of honey.
@@ -119,8 +121,8 @@ def production_cards(data,apk,shops,items):
     source=[b for group in shards(apk,'assets/800x480/11').values() for b in group]
     art={}
     for product in sorted({p for row in result for p in (row[1],row[3]) if p>0}):
-        if product in ANIMAL_PRODUCTS:
-            parts=rgba_frame(source[5],ANIMAL_PRODUCTS[product])
+        if product in COMPACT_PRODUCTS:
+            parts=rgba_frame(source[5],COMPACT_PRODUCTS[product])
         else:
             sheet,frame=products[product][3:5]
             parts=rgba_frame(source[sheet],frame)
@@ -204,7 +206,11 @@ def patch_marketfront(classes,apk,locale):
         signature=game.intern(b'\x0c'+u2(game.utf(name))+u2(game.utf(desc)))
         return u2(game.intern(b'\x09'+u2(game.cls('a'))+u2(signature)))
     stat=b'\xb2'+field('N','[I')+b'\xb2'+field('cs','I')+b'\xb2'+field('ct','I')+b'\x60\x2e'
-    patch_code(game,'gf3HomeShop','(I)Z',[(1218,stat,b'\xb8'+u2(game.ref('GF3MarketFront','expandedValue','()I')))])
+    format_signature='(JILjava/lang/String;)Ljava/lang/String;'
+    patch_code(game,'gf3HomeShop','(I)Z',[
+        (1218,stat,b'\xb8'+u2(game.ref('GF3MarketFront','expandedValue','()I'))),
+        (1235,b'\xb8'+u2(game.ref('g','a',format_signature)),
+         b'\xb8'+u2(game.ref('GF3MarketFront','expandedText',format_signature)))])
     entry(game,'o','(I)Z','gf3MarketScreen','screen','(I)Z',b'\x1a','GF3MarketFront')
     _wrap(game,'r','(II)V','gf3MarketPopulate','populate',b'\x1a\x1b',2)
     # Draw offer previews without modifying the shared native control array.
@@ -229,7 +235,7 @@ def patch_marketfront(classes,apk,locale):
            static void gf3MarketHit(int i){} static void gf3DrawControl(int gui,short[] c,int x,int y,int i){}}
            class GF3HiveLimits {static int owned(){return 0;}static int capacity(){return 0;}}
            class h {static h[] tables;int[][] rows;int b;}
-           class e {void a(byte[] b,int offset){} int d(int frame){return 0;}int e(int frame){return 0;}int f(int frame){return 0;}int g(int frame){return 0;} int frames(){return 0;} int palette(){return 0;} void setPalette(int n){} void paintScaled(javax.microedition.lcdui.Graphics g,int f,int x,int y,int z){} } class GF3HomePredator {static int markerState(){return 0;}static int markerX(){return 0;}static int markerY(){return 0;}} class GF3Doghouse {static boolean drawFixed(int gui,short[] row){return false;}} class GF3DogToys {static boolean ribbonActive(){return false;} static int visibleToy(int i){return 0;}static int slotX(int i){return 0;}static int slotY(int i){return 0;}static int quantity(int i){return 0;}static int dragToy(){return -1;}static int dragX(){return 0;}static int dragY(){return 0;}} class g {static javax.microedition.lcdui.Graphics graphics;static void openAsset(String n){} static byte[] readChunk(int i){return null;}static byte[] readOffer(String name){return null;}static void writeOffer(String name,byte[] b){}static void l(){}}''',encoding='ascii')
+           class e {void a(byte[] b,int offset){} int d(int frame){return 0;}int e(int frame){return 0;}int f(int frame){return 0;}int g(int frame){return 0;} int frames(){return 0;} int palette(){return 0;} void setPalette(int n){} void paintScaled(javax.microedition.lcdui.Graphics g,int f,int x,int y,int z){} } class GF3HomePredator {static int markerState(){return 0;}static int markerX(){return 0;}static int markerY(){return 0;}} class GF3Doghouse {static boolean drawFixed(int gui,short[] row){return false;}} class GF3DogToys {static boolean ribbonActive(){return false;} static int visibleToy(int i){return 0;}static int slotX(int i){return 0;}static int slotY(int i){return 0;}static int quantity(int i){return 0;}static int dragToy(){return -1;}static int dragX(){return 0;}static int dragY(){return 0;}} class g {static javax.microedition.lcdui.Graphics graphics;static void openAsset(String n){} static byte[] readChunk(int i){return null;}static String formatValue(long n,int flags,String suffix){return null;}static byte[] readOffer(String name){return null;}static void writeOffer(String name,byte[] b){}static void l(){}}''',encoding='ascii')
         graphics=folder/'javax/microedition/lcdui/Graphics.java'
         graphics.parent.mkdir(parents=True)
         graphics.write_text('package javax.microedition.lcdui; public class Graphics {public static final int HCENTER=1, VCENTER=2; public void setColor(int c){} public void fillRect(int x,int y,int w,int h){} public void drawImage(Image i,int x,int y,int anchor){} public int getClipX(){return 0;}public int getClipY(){return 0;}public int getClipWidth(){return 0;}public int getClipHeight(){return 0;}public void setClip(int x,int y,int w,int h){}}',encoding='ascii')
@@ -238,7 +244,7 @@ def patch_marketfront(classes,apk,locale):
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-d',str(folder),str(data),
                         str(stub),str(src),str(graphics),str(image)],check=True)
         helper=ClassFile((folder/'GF3MarketFront.class').read_bytes())
-        for key,actual in {'controls':'a','tables':'a','rows':'a','assets':'a','worldAssets':'b','frames':'b','palette':'f','setPalette':'d','paintScaled':'c','graphics':'a','openAsset':'c','readChunk':'a','readOffer':'a','writeOffer':'a','giveCoins':'g','giveBills':'h','saveFarm':'c','maxBills':'bR','marketSkus':'V','marketCount':'c','marketLegacyValue':'N','marketSelected':'cs'}.items():
+        for key,actual in {'controls':'a','tables':'a','rows':'a','assets':'a','worldAssets':'b','frames':'b','palette':'f','setPalette':'d','paintScaled':'c','graphics':'a','openAsset':'c','readChunk':'a','formatValue':'a','readOffer':'a','writeOffer':'a','giveCoins':'g','giveBills':'h','saveFarm':'c','maxBills':'bR','marketSkus':'V','marketCount':'c','marketLegacyValue':'N','marketSelected':'cs'}.items():
             helper.pool[helper.utf(key)]=helper.pool[helper.utf(actual)]
         return {**limits,**product_art,'a.class':game.bytes(),'6':pack(panels),'EN':write_groups(groups),
                 'GF3MarketFront.class':convert_helper(helper.bytes()),

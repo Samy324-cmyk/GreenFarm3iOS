@@ -200,7 +200,7 @@ final class MarketFrontProbe {
             int secondary=(Integer)MarketProbe.method(front,"secondaryProduct",int.class,int.class).invoke(null,local);
             int expectedSecondary=wantSku==2052?3:0;
             if(secondary!=expectedSecondary)throw new AssertionError("Bad secondary product "+secondary+" on "+wantSku);
-            boolean animal=category<=5;
+            int mainIconOffset=category<=5?13:category==11?7:82;
             for(int round=0;round<2;round++){
                 // The old code painted in these preview/title positions.
                 assertArt(wantSku,wantProduct,479-(card[3]+45),card[2]+18,false);
@@ -209,7 +209,32 @@ final class MarketFrontProbe {
                 hit(rect(41+14*local));
                 if(integer(game,"cs")!=local || stat[10]!=1)
                     throw new AssertionError("i did not open for "+wantSku+" cursor="+integer(game,"cs")+" local="+local);
-                assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+(animal?13:82),true);
+                assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+mainIconOffset,category!=9 && category!=10);
+                if(category==11){
+                    int production=wantSku==3022?3:4;
+                    int value=(Integer)MarketProbe.method(front,"expandedValue",int.class).invoke(null);
+                    String amount=(String)MarketProbe.method(front,"expandedText",String.class,long.class,int.class,String.class)
+                        .invoke(null,(long)value,0," ");
+                    int[] time=(int[])MarketProbe.field(game,null,"O",int[].class);
+                    int[] xp=(int[])MarketProbe.field(game,null,"P",int[].class);
+                    if(value!=production || !amount.equals("X"+production)
+                            || time[index]!=(production==3?450:300) || xp[index]!=18)
+                        throw new AssertionError("Wrong hive detail "+amount);
+                }
+                if(wantSku==3012 || wantSku==3001){
+                    int value=(Integer)MarketProbe.method(front,"expandedValue",int.class).invoke(null);
+                    int[] time=(int[])MarketProbe.field(game,null,"O",int[].class);
+                    int[] xp=(int[])MarketProbe.field(game,null,"P",int[].class);
+                    int expectedValue=wantSku==3012?7:12,expectedTime=wantSku==3012?600:150;
+                    if(value!=expectedValue || time[index]!=expectedTime || xp[index]!=1)
+                        throw new AssertionError("Crop detail values for "+wantSku+": "+value+" / "+time[index]+" / "+xp[index]);
+                    if(round==0){
+                        PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+                        BufferedImage picture=new BufferedImage(480,800,BufferedImage.TYPE_INT_RGB);
+                        synchronized(lcd){picture.setRGB(0,0,480,800,lcd.getDataBuffer(),0,480);}
+                        ImageIO.write(picture,"png",Paths.get(wantSku==3012?"manzano-info.png":"tomates-info.png").toFile());
+                    }
+                }
                 if(secondary>0)assertArt(wantSku,secondary,479-(stat[3]+103),stat[2]+13,true);
                 if(wantSku==2004 || wantSku==2052)assertPricePlate(price,false);
                 Method wallet=MarketProbe.method(game,"d",int.class);
@@ -222,7 +247,7 @@ final class MarketFrontProbe {
                     throw new AssertionError("Closing i charged the wallet or opened placement");
                 if(integer(game,"cs")==local && stat[10]==1)
                     throw new AssertionError("i did not close for "+wantSku);
-                assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+(animal?13:82),false);
+                assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+mainIconOffset,false);
                 if(secondary>0)assertArt(wantSku,secondary,479-(stat[3]+103),stat[2]+13,false);
             }
             System.out.println("SHOP_INFO_TOGGLED sku="+wantSku+" count=2");
