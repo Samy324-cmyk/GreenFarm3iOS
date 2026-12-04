@@ -10,7 +10,7 @@ final class GF3DogToys {
     private static f selected;
     private static volatile int gesture=-1;
     private static volatile boolean pointerCaptured;
-    private static int pressX,pressY;
+    private static int pressX,pressY,pressedToy=-1;
     private static volatile int dragging=-1,dragX,dragY,armed=-1;
     private static final int[] SLOT_X={245,320,400,480,555},SLOT_Y={443,420,405,420,443};
     private static volatile int scrollPixels;
@@ -58,19 +58,28 @@ final class GF3DogToys {
             if(pointerCaptured){
                 startWheel=wheel;pressX=x;pressY=y;dragX=x;dragY=y;scrollPixels=0;
                 int slot=slotAt(x,y);
-                dragging=slot<0?-1:visibleToy(slot);
+                pressedToy=dragging=slot<0?-1:visibleToy(slot);
             }
         }
         if(!pointerCaptured)return false;
         dragX=x;dragY=y;
-        if(phase==2 && pressY>=365 && y>=365 && Math.abs(x-pressX)>20){
-            dragging=-1;
-            int delta=x-pressX, steps=delta/78;
-            wheel=(startWheel-steps%4+4)%4;scrollPixels=delta%78;
+        if(phase==2){
+            if(pressY>=365 && y>=365 && Math.abs(x-pressX)>20){
+                dragging=-1;
+                int delta=x-pressX, steps=delta/78;
+                wheel=(startWheel-steps%4+4)%4;scrollPixels=delta%78;
+            }else{
+                // A diagonal drag can start like a swipe before climbing out
+                // of the ribbon. Recover the originally pressed toy, not
+                // whichever one has scrolled underneath the pointer.
+                wheel=startWheel;scrollPixels=0;dragging=pressedToy;
+            }
         }
         if(phase==1){
             scrollPixels=0;
-            int item=dragging;
+            int item=y<365?pressedToy:dragging;
+            if(y<365)wheel=startWheel;
+            pressedToy=-1;
             dragging=-1;
             if(item>=0 && onDog(x,y))gesture=item;
             else if(item>=0 && Math.abs(x-pressX)<20 && Math.abs(y-pressY)<20)armed=item;

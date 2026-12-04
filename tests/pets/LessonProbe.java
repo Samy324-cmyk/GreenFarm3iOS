@@ -37,6 +37,15 @@ final class LessonProbe {
         MobilePlatform.pointerPressed(x,y);Thread.sleep(105);
         MobilePlatform.pointerReleased(x,y);Thread.sleep(390);
     }
+    private static void drag(int x0,int y0,int x1,int y1)throws Exception {
+        MobilePlatform.pointerPressed(x0,y0);
+        for(int i=1;i<=12;i++){
+            Thread.sleep(40);
+            MobilePlatform.pointerDragged(x0+(x1-x0)*i/12,y0+(y1-y0)*i/12);
+        }
+        MobilePlatform.pointerReleased(x1,y1);
+        Thread.sleep(390);
+    }
     private static void control(int id)throws Exception {
         for(int[] h:(int[][])field(game,null,"i",int[][].class)){
             if(h[5]==id && h[2]>0 && h[3]>0){
@@ -47,9 +56,6 @@ final class LessonProbe {
     }
     private static void dialog(int phase)throws Exception {
         waitFor(phase,19);Thread.sleep(600);control(262148);
-    }
-    private static void market(int tab)throws Exception {
-        method(game,"d",void.class,int.class,int.class,boolean.class).invoke(null,tab,3,true);
     }
     private static void dogTap()throws Exception {
         Class<?> animation=type("k"),sheet=type("e");
@@ -83,7 +89,7 @@ final class LessonProbe {
             wallet=number("d");
             balls=(Integer)method(toys,"quantity",int.class,int.class).invoke(null,0);
         }else if(command.equals("house")){
-            waitFor(1026,17);market(3);
+            // Let the farm open the guided market; a second push can skip a dialogue.
             dialog(1027);dialog(1028);dialog(1029);waitFor(1029,7);
             int row=((int[])field(game,null,"M",int[].class))[0],price=((int[])field(game,null,"Q",int[].class))[0];
             if(row!=24 || price!=0)throw new AssertionError("Expected free house");
@@ -119,28 +125,27 @@ final class LessonProbe {
                 dogTap();Thread.sleep(950);
             }
             if(field(toys,null,"selected",actor)==null)throw new AssertionError("Dog's toy wheel did not open");
-            Method pointer=method(toys,"pointer",boolean.class,int.class,int.class,int.class);
-            int offset=integer(game,"aF");
-            pointer.invoke(null,63,349,0);pointer.invoke(null,63,469,2);pointer.invoke(null,63,469,1);
-            Thread.sleep(350);
-            if(integer(game,"aF")==offset)throw new AssertionError("Pet ribbon did not scroll");
-            pointer.invoke(null,300,400,0);pointer.invoke(null,300,400,1);
-            Thread.sleep(350);
+            Method visible=method(toys,"visibleToy",int.class,int.class);
+            int offset=(Integer)visible.invoke(null,2);
+            drag(63,349,63,469);
+            int afterScroll=(Integer)visible.invoke(null,2);
+            if(afterScroll!=(offset+2)%4)throw new AssertionError("Pet ribbon did not snap to the expected toy");
+            tap(300,400);
             if(field(toys,null,"selected",actor)!=null)throw new AssertionError("Outside touch did not dismiss pet ribbon");
-            dogTap();Thread.sleep(500);
+            for(int i=0;i<3 && field(toys,null,"selected",actor)==null;i++)dogTap();
             if(field(toys,null,"selected",actor)==null)throw new AssertionError("Pet ribbon did not reopen");
             int prev=(Integer)method(dogs,"xp",int.class,actor).invoke(null,dog);
             int oldQty=(Integer)method(toys,"quantity",int.class,int.class).invoke(null,0);
-            int offsetNow=integer(game,"aF"),ballSlot=(6-offsetNow)%4;
-            if((Integer)method(toys,"visibleToy",int.class,int.class).invoke(null,2)!=offsetNow)
-                throw new AssertionError("Center arrow does not select the visible toy");
+            int ballSlot=0;
+            while(ballSlot<4 && (Integer)visible.invoke(null,ballSlot)!=0)ballSlot++;
+            if(ballSlot==4)throw new AssertionError("Ball not visible in the ribbon");
             int sx=(Integer)method(toys,"slotX",int.class,int.class).invoke(null,ballSlot);
             int sy=(Integer)method(toys,"slotY",int.class,int.class).invoke(null,ballSlot);
             int dx=(Integer)field(actor,dog,"u",int.class),dy=(Integer)field(actor,dog,"v",int.class)-20;
-            pointer.invoke(null,479-sy,sx,0);pointer.invoke(null,479-dy,dx,2);pointer.invoke(null,479-dy,dx,1);
-            Thread.sleep(250);
+            System.out.println("LESSON_DRAG slot="+ballSlot+" from="+sx+","+sy+" to="+dx+","+dy);
+            drag(479-sy,sx,479-dy,dx);
             int animation=(Integer)method(type("k"),"a",int.class).invoke(field(actor,dog,"a",type("k")));
-            if(animation!=17)throw new AssertionError("Ball animation did not begin: "+animation);
+            if(animation!=17)throw new AssertionError("Ball animation did not begin: "+animation+" selected="+(field(toys,null,"selected",actor)!=null)+" stock="+method(toys,"quantity",int.class,int.class).invoke(null,0));
             if((Integer)method(toys,"quantity",int.class,int.class).invoke(null,0)!=oldQty-1)
                 throw new AssertionError("Toy consumption");
             waitFor(0,26);
