@@ -397,10 +397,33 @@ final class MarketFrontProbe {
             Method items=MarketProbe.method(toys,"quantity",int.class,int.class);
             Method wallet=MarketProbe.method(game,"d",int.class);
             toyCount=(Integer)items.invoke(null,0);cash=(Integer)wallet.invoke(null);
-            hit(rect(28));Thread.sleep(550);
+            hit(rect(28));
+            int[] track=new int[5];
+            long time=System.currentTimeMillis()+900;
+            while(integer(front,"fallStep")<10 && System.currentTimeMillis()<time)Thread.sleep(20);
+            synchronized(Class.forName("GF3Presentation",false,game.getClassLoader())){
+                short[] preview=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2][30];
+                track[0]=integer(front,"fallStep");
+                track[1]=integer(front,"fallX")-preview[2];track[2]=integer(front,"fallY")-preview[3];
+                track[3]=integer(front,"fallSheet");track[4]=integer(front,"fallFrame");
+                if(track[3]!=preview[5] || track[4]!=preview[6])
+                    throw new AssertionError("Purchase should clone the ball preview sprite");
+                PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+                java.awt.image.BufferedImage shot=new java.awt.image.BufferedImage(480,800,java.awt.image.BufferedImage.TYPE_INT_RGB);
+                synchronized(lcd){shot.setRGB(0,0,480,800,lcd.getDataBuffer(),0,480);}
+                javax.imageio.ImageIO.write(shot,"png",new java.io.File("pelota-cayendo.png"));
+            }
+            int dx=0,dy=0;
+            for(int n=1;n<=track[0];n++){dx+=n*8/10;dy+=n*n/10;}
+            if(track[0]<10 || dx!=track[1] || dy!=track[2])
+                throw new AssertionError("Wrong Android trajectory: "+Arrays.toString(track));
+            time=System.currentTimeMillis()+1600;
+            while(integer(front,"fallFrame")>=0 && System.currentTimeMillis()<time)Thread.sleep(25);
+            if(integer(front,"fallFrame")>=0)throw new AssertionError("Purchase animation did not leave the screen");
             if((Integer)items.invoke(null,0)!=toyCount+1 || (Integer)wallet.invoke(null)!=cash-125)
                 throw new AssertionError("Purchasing a ball from the dedicated shelf failed");
             System.out.println("SHOP_BUY_OK item=7064 amount=1 coins=125");
+            System.out.println("SHOP_TOY_FALL_OK frame="+track[0]+" dx="+dx+" dy="+dy+" cleared=true");
         } else if(command.equals("expanded-animal"))expandedAnimal();
         else if(command.equals("wallet-button")){
             int[] plus=rect(4);

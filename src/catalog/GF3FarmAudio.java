@@ -1,17 +1,18 @@
 /** Play the 4.4.4 farm music and ambience alongside the native MIDP effects. */
 final class GF3FarmAudio {
-    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11;
+    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12;
     private static final int[] tracks=new int[9];
     private static long musicStarted,ambientRequested;
     private static int next,previous=-1,effectChannel=FIRST_EFFECT;
     private static boolean ambient;
-    // The farm actor uses 30 for the visible duck flyover; 26..29 belong
-    // to the credits' bird animation. Prepare the live farm sounds first.
-    private static final int[] farmCues={30,121,123,137,46,38};
+    // Slot 22 is the actual five-duck flock (world actor 34, row 2).
+    // Slot 30 belongs to a jumping fish, and 26..29 to fireworks.
+    private static final int[] farmCues={22,30,121,123,137,46,38};
+    private static final int[] flockPoint=new int[2],flockScreen=new int[2];
     private static int warmCursor;
     private static long warmAt;
     private static final long[] lastCue=new long[163];
-    private static final long[] reservedUntil=new long[PICKUP+1];
+    private static final long[] reservedUntil=new long[FLYOVER+1];
 
     private static void loadSlot(int cue) {
         if(!k.loaded(cue)) {
@@ -56,6 +57,18 @@ final class GF3FarmAudio {
     static void wildlife(int cue) {
         if(cue>=26 && cue<=30)farmEffect(WILDLIFE,cue);
         else effect(cue);
+    }
+    // Android cf.kW waits until the flock's center enters the screen,
+    // then plays source 21 once. The actor clears its latch on a new pass.
+    static boolean flyoverVisible(f actor) {
+        if(actor.y!=2 || actor.E!=157 || (a.a()!=17 && a.a()!=36))return false;
+        flockPoint[0]=actor.r;flockPoint[1]=actor.s;
+        a.b(flockPoint,flockScreen);
+        return flockScreen[0]>5 && flockScreen[0]<g.K-5 &&
+               flockScreen[1]>5 && flockScreen[1]<g.L-5;
+    }
+    static void flyover() {
+        farmEffect(FLYOVER,22);
     }
     // Android cf.kF plays a species-specific call when the predator
     // emerges, independently of the arrival music (62). Reserve it so
@@ -128,7 +141,7 @@ final class GF3FarmAudio {
         if(a.R) {
             a.gf3StopSound();
             if(k.loaded(0) || k.loaded(13) || k.loaded(FARM_LOOP)) {
-                for(int channel=MUSIC;channel<=PICKUP;channel++) k.a(channel,true);
+                for(int channel=MUSIC;channel<=FLYOVER;channel++) k.a(channel,true);
             }
         }
         for(int i=0;i<reservedUntil.length;i++)reservedUntil[i]=0;

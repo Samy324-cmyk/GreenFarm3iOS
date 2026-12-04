@@ -62,6 +62,21 @@ def patch(data, entry):
                 continue
             header, ins, exceptions, extra = code_parts(body)
             code = bytearray(ins)
+            if entry=='f.class' and (name,desc)==('a','()V'):
+                # Flying mallards are actor type 34, row 2, not the pond
+                # animation below. Keep the original one-pass latch, and
+                # never consume it just because the hidden-start flag is off.
+                visible=u2(cf.ref('GF3FarmAudio','flyoverVisible','(Lf;)Z'))
+                call=u2(cf.ref('GF3FarmAudio','flyover','()V'))
+                guarded=b'\x99\x00\x08\x10\x16\xb8'+u2(cf.ref('a','c','(I)V'))
+                if ins[1993:1996]!=bytes.fromhex('9a0025') or ins[2014:2022]!=guarded:
+                    raise ValueError('Unknown farm flock sound gate')
+                code[1994:1996]=u2(2057-1993)  # Keep latch until native f.K starts a new pass.
+                code[1997:2000]=b'\xb8'+visible
+                code[2001:2003]=u2(2057-2000)
+                code[2009:2011]=u2(2057-2008)
+                code[2011:2022]=b'\xb8'+call+b'\x00'*8
+                changed=True
             for pc in instruction_offsets(ins):
                 if entry=='f.class' and ins[pc]==0xb8:
                     ref=int.from_bytes(ins[pc+1:pc+3],'big')
@@ -69,8 +84,8 @@ def patch(data, entry):
                         if (name,desc) in {('B','()V'),('a','(I)Lf;')} and pc in (7,40):
                             code[pc+1:pc+3]=u2(cf.ref('GF3FarmAudio','wildlife','(I)V'));changed=True
                         elif (name,desc,pc)==('a','()V',1720) and ins[pc-2:pc]==b'\x10\x1e':
-                            # Visible type-17 flyover actor in the world loop,
-                            # not the credits flyover above or a livestock call.
+                            # Type-17 pond: jump/splash is a separate cue, not
+                            # the overhead flock or the credits fireworks.
                             code[pc+1:pc+3]=u2(cf.ref('GF3FarmAudio','wildlife','(I)V'));changed=True
                         elif pc>=2 and ins[pc-2:pc]==b'\x10\x24':
                             code[pc+1:pc+3]=u2(cf.ref('GF3FarmAudio','feeding','(I)V'));changed=True

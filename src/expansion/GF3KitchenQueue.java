@@ -85,9 +85,11 @@ final class GF3KitchenQueue {
             return true;
         }
         if (row == 27) {
-            // APK cg.iB / cGame.tJ opens the old watermill notice only
-            // after quest 9001 has been completed. Use the native dialog.
-            if (!a.h(9001)) return false;
+            // APK cg.iB / cGame.tJ gates this notice on quest 9001.
+            // Older J2ME saves can retain advanced levels but lack that
+            // completed-quest entry. Keep the gate during the opening
+            // tutorial, but don't hide a read-only notice on those farms.
+            if (!a.h(9001) && (a.C != -1 || a.f() < 10)) return false;
             a.e(GF3WatermillText.TITLE, GF3WatermillText.MESSAGE, 7, 0);
             return true;
         }

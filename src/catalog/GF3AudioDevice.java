@@ -9,7 +9,7 @@ import java.io.ByteArrayInputStream;
 /** Track source duration on providers that leave completed WAV players started. */
 final class GF3AudioDevice {
     // Sized with the native channel count in tools/farm_audio.py.
-    private static final Player[] players=new Player[12];
+    private static final Player[] players=new Player[13];
     private static final int[] durations=new int[players.length];
     private static final boolean[] looping=new boolean[players.length];
     private static final long[] ends=new long[players.length];

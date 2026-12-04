@@ -6,7 +6,7 @@ import org.recompile.mobile.Mobile;
 /** Force the next native dispatch in a real farm frame; observe PCM, not queue calls. */
 final class WildlifeProbe {
     private static Class<?> game,actor,sound,audio,clock,raid;
-    private static Object duck;
+    private static Object splashingPond;
     private static Field timer;
     private static Method call(Class<?> c,String name,Class<?> result,Class<?>... args){
         return MarketProbe.method(c,name,result,args);
@@ -67,25 +67,25 @@ final class WildlifeProbe {
                 for(Object head:layers){
                     for(Object f=head;f!=null;f=field(actor,"a",actor).get(f)){
                         if(stat(f,"q")==50 && stat(f,"y")==17){
-                            if(duck==null)duck=f;
-                            if((Boolean)visible.invoke(f)){duck=f;break;}
+                            if(splashingPond==null)splashingPond=f;
+                            if((Boolean)visible.invoke(f)){splashingPond=f;break;}
                         }
                     }
                 }
-                if(duck==null)throw new AssertionError("Native flock actor missing");
-                if(!(Boolean)visible.invoke(duck)) {
+                if(splashingPond==null)throw new AssertionError("Pond actor missing");
+                if(!(Boolean)visible.invoke(splashingPond)) {
                     Object camera=field(game,"c",actor).get(null);
-                    // Place the existing flock marker at the camera anchor
+                    // Place the existing pond marker at the camera anchor
                     // instead of changing the player's map in a test fixture.
-                    field(actor,"r",int.class).setInt(duck,stat(camera,"r"));
-                    field(actor,"s",int.class).setInt(duck,stat(camera,"s"));
+                    field(actor,"r",int.class).setInt(splashingPond,stat(camera,"r"));
+                    field(actor,"s",int.class).setInt(splashingPond,stat(camera,"s"));
                 }
-                if(!(Boolean)visible.invoke(duck))throw new AssertionError("Flyover is off camera");
-                timer.setInt(duck,30000);
+                if(!(Boolean)visible.invoke(splashingPond))throw new AssertionError("Pond is off camera");
+                timer.setInt(splashingPond,30000);
                 field(game,"R",boolean.class).setBoolean(null,true);
                 field(game,"S",boolean.class).setBoolean(null,true);
                 field(game,"T",boolean.class).setBoolean(null,true);
-                System.out.println("WILDLIFE_READY duck="+stat(duck,"r")+","+stat(duck,"s"));
+                System.out.println("WILDLIFE_READY pond="+stat(splashingPond,"r")+","+stat(splashingPond,"s"));
                 return;
             }
             if(stage.equals("mute")){
@@ -95,11 +95,39 @@ final class WildlifeProbe {
                 fill();
             }
             System.out.println("WILDLIFE_"+stage.toUpperCase()+" voices="+active());
+            if(stage.equals("airborne")){
+                Object[] layers=(Object[])field(actor,"a",Array.newInstance(actor,0).getClass()).get(null);
+                Object flock=null;
+                for(Object head:layers)
+                    for(Object f=head;f!=null;f=field(actor,"a",actor).get(f))
+                        if(stat(f,"q")==34 && stat(f,"y")==2 && stat(f,"E")==157)flock=f;
+                if(flock==null)throw new AssertionError("Airborne duck actor missing");
+                Object camera=field(game,"c",actor).get(null);
+                for(String position:new String[]{"r","s"})
+                    field(actor,position,int.class).setInt(flock,stat(camera,position)+120);
+                field(actor,"D",int.class).setInt(flock,0); // Freeze within this one-frame mixer stress test.
+                field(actor,"o",boolean.class).setBoolean(flock,false);
+                field(game,"c",boolean.class).setBoolean(null,false);
+                timer.setInt(splashingPond,0);
+                Method tick=call(actor,"a",void.class);
+                for(int i=0;i<3;i++)tick.invoke(null);
+                if(!field(actor,"o",boolean.class).getBoolean(flock) || timer.getInt(splashingPond)>=0)
+                    throw new AssertionError("One of the two native wildlife actors didn't dispatch");
+                long end=System.currentTimeMillis()+650;
+                Method playing=call(sound,"b",boolean.class,int.class);
+                while((!(Boolean)playing.invoke(null,8) || !(Boolean)playing.invoke(null,12)) &&
+                        System.currentTimeMillis()<end)Thread.sleep(5);
+                if(!(Boolean)playing.invoke(null,8) || !(Boolean)playing.invoke(null,12))
+                    throw new AssertionError("Visible ducks and fish splash did not overlap");
+                System.out.println("WILDLIFE_CHANNEL 12");
+                System.out.println("WILDLIFE_OVERLAP channels=8,12");
+                return;
+            }
             if(stage.equals("wolf") || stage.equals("fox")){
                 int row=stage.equals("wolf")?74:73;
                 field(clock,"row",int.class).setInt(null,row);
-                field(clock,"x",int.class).setInt(null,stat(duck,"r"));
-                field(clock,"y",int.class).setInt(null,stat(duck,"s"));
+                field(clock,"x",int.class).setInt(null,stat(splashingPond,"r"));
+                field(clock,"y",int.class).setInt(null,stat(splashingPond,"s"));
                 call(raid,"farm",boolean.class,int.class).invoke(null,2);
                 Object enemy=field(raid,"fox",actor).get(null);
                 if(enemy==null || stat(enemy,"J")!=2000+row)
@@ -109,10 +137,10 @@ final class WildlifeProbe {
                 call(raid,"reset",void.class).invoke(null);
                 call(clock,"clearEncounter",void.class).invoke(null);
             }else{
-                timer.setInt(duck,0);
+                timer.setInt(splashingPond,0);
                 // Same world-tick entry point that runs on all normal frames.
                 call(actor,"a",void.class).invoke(null);
-                if(timer.getInt(duck)>=0)throw new AssertionError("Native flyover did not start");
+                if(timer.getInt(splashingPond)>=0)throw new AssertionError("Native pond animation did not start");
             }
             int channel=stage.equals("duck")?8:10;
             Method playing=call(sound,"b",boolean.class,int.class);
@@ -130,7 +158,8 @@ final class WildlifeProbe {
                     if((Boolean)playing.invoke(null,channel))throw new AssertionError("Wolf channel survived stop");
                     System.out.println("WILDLIFE_STOP channel="+channel);
                 }
-            }else if((Boolean)playing.invoke(null,8) || (Boolean)playing.invoke(null,10))
+            }else if((Boolean)playing.invoke(null,8) || (Boolean)playing.invoke(null,10) ||
+                     (Boolean)playing.invoke(null,12))
                 throw new AssertionError("Wildlife audible after disabling effects");
         }
     }

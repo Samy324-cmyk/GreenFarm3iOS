@@ -181,6 +181,7 @@ final class GF3DogToys {
         int toy = a.M[pos] - 64;
         if (a.Q[pos] != 0 ? a.c(a.Q[pos]) : a.f(a.R[pos])) {
             STOCK[toy]++;
+            GF3MarketFront.toyPurchase(button);
             GF3DogTutorial.bought(toy);
             a.sound(61);
         } else {

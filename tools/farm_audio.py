@@ -32,7 +32,7 @@ def patch_farm_audio(game_data,sound_data):
                     header,code,ex,extras=code_parts(body)
                     if code[5:9]!=bytes.fromhex('04b3006c') or ex!=u2(0) or extras:
                         raise ValueError('Unknown sound channel initialization')
-                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x0c'+code[6:],ex,extras)
+                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x0d'+code[6:],ex,extras)
     # k.a(String,int,boolean) originally opens the global g resource reader.
     # Load only the requested audio shard using an independent stream instead.
     def field(owner,name,desc):
@@ -112,11 +112,12 @@ def patch_farm_audio(game_data,sound_data):
         stub=folder/'a.java'
         stub.write_text('''class a {static boolean R,T,S,V,W,intro;static int at,C,aw; static long lastEffect;static int[][] d;
             static void e(int id,int flags){} static boolean loadSound(int id){return false;}
-            static int a(){return 0;} static void c(int cue){} static void gf3StopSound(){}}
+            static int a(){return 0;} static void b(int[] point,int[] screen){} static void c(int cue){} static void gf3StopSound(){}}
             class k {static boolean loaded(int cue){return false;} static boolean playing(int ch){return false;}
             static void tick(){} static void a(int ch,int cue,int loops,int volume,int priority){} static void a(int ch,boolean stop){}}
             class GF3AnimalMarket {static int alternate(int id){return 0;}}
-            class g {static String packName;static void open(String name){}static int c(int lo,int hi){return 0;}}''',encoding='ascii')
+            class f {int y,E,r,s;}
+            class g {static int K,L;static String packName;static void open(String name){}static int c(int lo,int hi){return 0;}}''',encoding='ascii')
         slots={src:dst for dst,src in (MUSIC|EFFECTS|GAMEPLAY_SOUNDS|ANIMAL_SOUNDS|ORIGINAL_EMPTY_SLOTS).items()}
         slots.update(PET_SOURCE_TO_SLOT|EXTRACTOR_SOURCE_TO_SLOT|ADDITIONAL_SOUNDS|{73:COLLAR_KEY_SOUND})
         ids=folder/'GF3AudioIds.java'

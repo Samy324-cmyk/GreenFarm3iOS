@@ -20,11 +20,12 @@ def main():
     mode.add_argument('--doghouse',action='store_true',help='Open the guided doghouse shelf in quest 9299')
     mode.add_argument('--first-plot',action='store_true',help='Harvest in a fresh farm and exercise the guided crop purchase')
     mode.add_argument('--production',action='store_true',help='Assert APK production icons are drawn only while the live i control is open')
+    mode.add_argument("--toy-fall",action="store_true",help="Verify the paid toy drop through the original market controls")
     mode.add_argument("--owned-dog",action="store_true",help="Verify owned dog card and rejection of a repeated purchase")
     a=p.parse_args()
     out=a.out.resolve();out.mkdir(exist_ok=False,parents=True)
     if not a.first_plot:
-        level='level3' if a.production or a.owned_dog else 'level15'
+        level='level3' if a.production or a.owned_dog or a.toy_fall else 'level15'
         shutil.copytree(HERE.parent/'emulator/fixtures'/level/'rms',out/'rms')
     with ZipFile(a.apk) as apk:
         data=entries(apk.read('assets/800x480/13'))
@@ -54,6 +55,10 @@ def main():
     elif a.doghouse:
         commands=[start,'shop seed-house','touch 44 745','shop doghouse','shot casetas','quit']
         markers=('SHOP_TRAINING_OK',)
+    elif a.toy_fall:
+        start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
+        commands=[start,'shop seed-owned','touch 44 745','wait 850','shop 8','shop buy','shot mercado-final','quit']
+        markers=('SHOP_BUY_OK','SHOP_TOY_FALL_OK')
     elif a.owned_dog:
         start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
         commands=[start,'shop seed-owned','touch 44 745','wait 850','shop owned-card','shot compra-repetida','quit']
@@ -74,7 +79,7 @@ def main():
             commands.append(f'shop {i}')
             if i in (0,6,7,8,11):commands.append(f'shot categoria-{i}')
         commands+=['shop buy','shop offers','shot ofertas','quit']
-        markers=('SHOP_BUY_OK','SHOP_WEEKLY_OFFERS_OK')
+        markers=('SHOP_BUY_OK','SHOP_TOY_FALL_OK','SHOP_WEEKLY_OFFERS_OK')
     with (out/'run.log').open('wb') as log:
         proc=subprocess.run([a.java,'-Djava.security.manager=allow','-Djava.awt.headless=true',
                  '-Dfile.encoding=ISO_8859_1',f'-Duser.home={out}',f'-Djava.io.tmpdir={out}',

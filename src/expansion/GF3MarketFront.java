@@ -11,6 +11,37 @@ final class GF3MarketFront {
     private static int tab=-1, first=-1, shelf=-1;
     private static boolean installing;
     private static int drawingOwnedDogs;
+    private static int fallFrame=-1,fallSheet,fallX,fallY,fallStep;
+
+    static void toyPurchase(int local) {
+        if(local<0 || local>=6 || a.controls==null || a.controls[GUI]==null)return;
+        // Android shop control 193 takes its sprite from the purchased
+        // preview (41+26*local); the corresponding MIDP control is 30+14*local.
+        short[] product=a.controls[GUI][30+14*local];
+        if(product==null || product[5]<0 || product[6]<0)return;
+        fallSheet=product[5];fallFrame=product[6];
+        fallX=product[2];fallY=product[3];fallStep=0;
+    }
+
+    private static void stepToyPurchase() {
+        if(fallFrame<0)return;
+        // Android cg.hi: each game step accumulates a quadratic downward
+        // increment and a smaller linear step to the right.
+        fallStep++;
+        fallX+=fallStep*8/10;
+        fallY+=fallStep*fallStep/10;
+        if(fallY>480)fallFrame=-1;
+    }
+
+    private static void drawToyPurchase() {
+        if(fallFrame<0 || g.graphics==null)return;
+        Graphics gr=g.graphics;
+        int x=gr.getClipX(),y=gr.getClipY(),w=gr.getClipWidth(),h=gr.getClipHeight();
+        try {
+            gr.setClip(0,0,480,800);
+            petFrame(gr,fallSheet,fallFrame,fallX,fallY,100);
+        }finally {gr.setClip(x,y,w,h);}
+    }
     private static final short[] priceVisibility=new short[6];
     private static Image billPreview,offerClock,cardPlate,pricePlate,petStatusPlate;
     private static final Image[] productImages=new Image[141];
@@ -606,7 +637,7 @@ final class GF3MarketFront {
 
     static boolean screen(int phase) {
         if(phase==0 || phase==1)loadCardArt();
-        if(phase==0) {tab=first=shelf=-1;}
+        if(phase==0) {tab=first=shelf=-1;fallFrame=-1;}
         boolean handled=screenWithCardCaptions(phase);
         // Android's first plot purchase goes through the crop family first
         // (TF 41, 42). The original MIDP uses stage 41 for the second touch.
@@ -655,8 +686,10 @@ final class GF3MarketFront {
             a.a(Integer.toString(GF3HiveLimits.owned())+"/"+GF3HiveLimits.capacity(),GUI,27,offset,20);
         }
         if(phase==2 && tab==5 && currentDay()>offerWeek){try {offers();nav();}catch(Exception invalid){offerCount=0;}}
+        if(phase==2 && a.a()==7)stepToyPurchase();
+        if(phase==3)drawToyPurchase();
         if(phase==5) {
-            tab=first=shelf=-1;
+            tab=first=shelf=-1;fallFrame=-1;
             if(a.assets.length>BACKGROUND_SHEET) a.assets[BACKGROUND_SHEET]=null;
             if(a.assets.length>CARD_SHEET) a.assets[CARD_SHEET]=null;
         }

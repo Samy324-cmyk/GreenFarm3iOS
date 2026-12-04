@@ -8,6 +8,7 @@ import subprocess
 p = argparse.ArgumentParser(description=__doc__)
 for name in ('game', 'emulator', 'profile'):
     p.add_argument(name, type=Path)
+p.add_argument('--migrated',action='store_true')
 args = p.parse_args()
 here = Path(__file__).resolve().parent
 bench = here.parent / 'emulator'
@@ -17,7 +18,7 @@ shutil.copytree(bench / 'fixtures/level3/rms', out / 'rms')
 driver = out / 'TouchBench.java'
 source = (bench / 'TouchBench.java').read_text()
 driver.write_text(source.replace('case "quit":',
-    'case "watermill": WatermillProbe.run();break;\ncase "watermill-dismiss": WatermillProbe.dismiss();break;\ncase "quit":'))
+    f'case "watermill": WatermillProbe.run({str(args.migrated).lower()});break;\ncase "watermill-dismiss": WatermillProbe.dismiss();break;\ncase "quit":'))
 subprocess.run(['javac','--release','8','-Xlint:-options','-cp',str(api),'-d',str(out),
                 str(driver),str(here/'MarketProbe.java'),str(here/'WatermillProbe.java')], check=True)
 ready = (bench/'verify-reload.txt').read_text().splitlines()[0]

@@ -14,7 +14,7 @@ final class WatermillProbe {
         MobilePlatform.pointerPressed(x,y); Thread.sleep(110);
         MobilePlatform.pointerReleased(x,y); Thread.sleep(300);
     }
-    static void run()throws Exception {
+    static void run(boolean migrated)throws Exception {
         ClassLoader loader=Mobile.getPlatform().loader;
         Class<?> game=Class.forName("a",true,loader),actor=Class.forName("f",true,loader);
         Class<?> lock=Class.forName("GF3Presentation",true,loader);
@@ -42,8 +42,18 @@ final class WatermillProbe {
             synchronized(lock){ledger[1]=-1;}
             tap(x+25,y);
             if(screen(game)!=17)throw new AssertionError("Popup before quest 9001");
-            synchronized(lock){ledger[1]=9001;}
-            for(int offset:new int[]{25,45,5,65}){
+            synchronized(lock){
+                if(migrated){
+                    // An older save can retain its farm and level without
+                    // every quest flag. Suppress unrelated expansion guides.
+                    for(int i=297;i<=301;i++)ledger[i]=9000+i;
+                    MarketProbe.method(game,"X",void.class,int.class).invoke(null,13);
+                }else ledger[1]=9001;
+            }
+            Thread.sleep(800);
+            if(screen(game)!=17)throw new AssertionError("Unrelated dialogue: "+
+                MarketProbe.field(game,null,"p",String.class));
+            for(int offset:new int[]{25,45,5,65,90}){
                 tap(x+offset,y);
                 if(screen(game)==19)break;
             }
@@ -55,7 +65,7 @@ final class WatermillProbe {
                 throw new AssertionError(title+" / "+text);
             short[][][] controls=(short[][][])MarketProbe.field(game,null,"a",short[][][].class);
             if(controls[4][30][10]!=0)throw new AssertionError("Market button shown in a plain notice");
-            System.out.println("WATERMILL_DIALOG_OK originalLATAM=true quest=9001");
+            System.out.println("WATERMILL_DIALOG_OK originalLATAM=true migrated="+migrated);
         } finally {synchronized(lock){ledger[1]=original;}}
     }
     static void dismiss()throws Exception {

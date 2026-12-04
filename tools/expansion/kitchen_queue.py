@@ -40,7 +40,7 @@ def compile_helper(watermill_ids):
         stub.write_text('import javax.microedition.lcdui.Graphics; class a {' + '\n'.join(declarations) +
                         'static void gd() {} static void C() {} static void a(int m) {} '
                         'static boolean gf3QueueScreen(int p){return false;} '
-                        'static boolean h(int quest){return false;} static void e(int title,int text,int portrait,int button){} '
+                        'static boolean h(int quest){return false;} static int C; static int f(){return 0;} static void e(int title,int text,int portrait,int button){} '
                         'static int g(int t,int i){return 0;} static void c(int s) {} '
                         'static void d(int t,int s) {} static boolean changeStock(int t,int p,int n){return false;} '
                         'static int objective(int r,int n,int t,boolean h){return 0;} '

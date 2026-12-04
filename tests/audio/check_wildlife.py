@@ -46,7 +46,7 @@ def main():
         script = ready+'pond\nquit\n'
     else:
         script = ready+'wildlife prepare\nshot granja\nwildlife duck\nwait 2500\n'
-        script += 'wildlife fox\nwait 2500\nwildlife wolf\nwait 3500\nwildlife mute\nwait 1500\nquit\n'
+        script += 'wildlife airborne\nwait 1200\nwildlife fox\nwait 2500\nwildlife wolf\nwait 3500\nwildlife mute\nwait 1500\nquit\n'
     cmd=['java','-Xmx256m','-Djava.security.manager=allow','-Djava.awt.headless=true',
          '-Dfile.encoding=ISO_8859_1',f'-Duser.home={profile}',f'-Djava.io.tmpdir={profile}',
          '-cp',os.pathsep.join((str(profile),str(api))),'TouchBench',str(game),'480','800','0']
@@ -86,8 +86,8 @@ def main():
         (profile/'pond-audio.json').write_text(json.dumps(evidence,indent=2)+'\n',encoding='utf-8')
         print('POND_TREASURE_PCM_OK source=45 catches=3 loadedVoices=5 finalSource=37')
         return
-    plan={'DUCK':30,'FOX':121,'WOLF':123,'MUTE':None}
-    evidence=re.split(r'^WILDLIFE_(DUCK|FOX|WOLF|MUTE) voices=(\d+)\s*$',txt, flags=re.M)
+    plan={'DUCK':30,'AIRBORNE':22,'FOX':121,'WOLF':123,'MUTE':None}
+    evidence=re.split(r'^WILDLIFE_(DUCK|AIRBORNE|FOX|WOLF|MUTE) voices=(\d+)\s*$',txt, flags=re.M)
     report={}
     for stage, count, chunk in zip(evidence[1::3],evidence[2::3],evidence[3::3]):
         starts=[hashes.get(h,[]) for h in re.findall(r'^PCM_START (\w+) ',chunk,re.M)]
@@ -96,15 +96,18 @@ def main():
             # The effects and music toggles are independent.
             assert count=='0' and not any(s>=15 for slots in starts for s in slots), (stage, starts, count)
         else:
-            channel=8 if stage=='DUCK' else 10
+            channel={'DUCK':8,'AIRBORNE':12,'FOX':10,'WOLF':10}[stage]
             assert count=='5' and any(expected in slots for slots in starts), (stage, starts, count)
             assert f'WILDLIFE_CHANNEL {channel}' in chunk, (stage, channel)
             if stage=='WOLF':
                 assert f'WILDLIFE_STOP channel={channel}' in chunk
+            if stage=='AIRBORNE':
+                assert sum(22 in slots for slots in starts)==1, starts
+                assert 'WILDLIFE_OVERLAP channels=8,12' in chunk, chunk
         report[stage]={'voiceCountBeforeEvent':int(count),'playedSlots':starts}
     assert list(report)==list(plan), report
     (profile/'wildlife.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
-    print('WILDLIFE_PCM_OK slots=30,121,123 livestockVoices=5 effectsMuted=true')
+    print('WILDLIFE_PCM_OK slots=30,22,121,123 livestockVoices=5 effectsMuted=true')
 
 
 if __name__=='__main__':
