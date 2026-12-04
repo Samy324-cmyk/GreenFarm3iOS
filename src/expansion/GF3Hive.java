@@ -18,6 +18,25 @@ final class GF3Hive {
         return actor.q == 52 && (actor.E == 173 || actor.E == 186);
     }
 
+    // Android shares the "Until ready" panel across timed actors. Seed the
+    // panel from this producer before it can show the previously selected crop.
+    static void selectTimer(f actor) {
+        a.d=actor;
+        if(actor==null || actor.q!=52 || actor.D!=2 || actor.L<=0)return;
+        int elapsed=(int)Math.max(0L,Math.min(actor.L,(System.currentTimeMillis()-actor.c)/1000L));
+        a.a(elapsed,actor.L);
+        actor.K=a.a(actor.L-elapsed);
+    }
+
+    static void stopTimer(f actor) {
+        if(a.d==actor) a.a(false,null);
+    }
+
+    static boolean progress(f actor) {
+        if(actor.q==52 && GF3HomePredator.blockProducer(actor))return true;
+        return actor.gf3TreeProgress();
+    }
+
     static void progressSound(f actor) {
         if(isHive(actor))GF3FarmAudio.original(79);
         else a.c(47);

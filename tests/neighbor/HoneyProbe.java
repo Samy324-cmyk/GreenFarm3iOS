@@ -51,12 +51,47 @@ final class HoneyProbe {
         int x=c[2]+hit[0]+hit[2]/2, y=c[3]+hit[1]+hit[3]/2;
         tap(479-y,x);
     }
+    private static void timers()throws Exception {
+        if(screen()==19)method(game,"t",void.class).invoke(null);
+        Method open=method(game,"a",void.class,boolean.class,actor);
+        Method format=method(game,"e",String.class,int.class);
+        String[][] captions=(String[][])field(game,null,"a",String[][].class);
+        Method create=method(game,"a",actor,int.class,int.class);
+        java.lang.reflect.Constructor<?> constructor=actor.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Object crop=constructor.newInstance();
+        MarketProbe.variable(actor,"q",int.class).setInt(crop,51);
+        MarketProbe.variable(game,"b",String.class).set(null,"legacy crop readout");
+        open.invoke(null,true,crop);
+        if(!"legacy crop readout".equals(captions[1][7]))throw new AssertionError("Crop flow changed");
+        for(int[] row:new int[][]{{22,450,90},{23,300,60},{12,600,150}}){
+            Object producer=create.invoke(null,2,row[0]);
+            int duration=n(producer,"L");
+            if(n(producer,"J")!=3000+row[0] || n(producer,"q")!=52 || duration!=row[1])
+                throw new AssertionError("Unexpected Android producer data row "+row[0]+": "+duration);
+            method(actor,"h",void.class,int.class).invoke(producer,2);
+            MarketProbe.variable(actor,"c",long.class).setLong(producer,System.currentTimeMillis()-row[2]*1000L);
+            open.invoke(null,true,producer);
+            String remaining=(String)format.invoke(null,row[1]-row[2]);
+            if(!remaining.equals(captions[1][7]) ||
+                    !captions[1][6].equals(method(Class.forName("g",true,game.getClassLoader()),"c",String.class,int.class).invoke(null,463)))
+                throw new AssertionError("Wrong shared panel text for row "+row[0]+": "+captions[1][6]+" "+captions[1][7]+
+                    " expected "+remaining);
+            int percent=(Integer)field(game,null,"E",int.class);
+            if(percent!=row[2]*100/row[1])throw new AssertionError("Wrong progress row "+row[0]+": "+percent);
+            method(Class.forName("GF3Hive",true,game.getClassLoader()),"stopTimer",void.class,actor).invoke(null,producer);
+            if(field(game,null,"d",actor)!=null)throw new AssertionError("Paused producer timer remained open");
+        }
+        System.out.println("HONEY_TIMERS_OK cropUnchanged=true hive=450 deluxe=300 apple=600 ownElapsed=true pauseCloses=true");
+    }
+
     static void run(String action)throws Exception {
         if(game==null) {
             ClassLoader loader=Mobile.getPlatform().loader;
             game=Class.forName("a",true,loader);actor=Class.forName("f",true,loader);
             sprite=Class.forName("e",true,loader);lesson=Class.forName("GF3HoneyTutorial",true,loader);
         }
+        if(action.equals("timers")){timers();return;}
         if(action.equals("seed") || action.equals("seed-with-raid")) {
             ClassLoader loader=game.getClassLoader();
             Class<?> home=Class.forName("GF3HomePredator",true,loader);

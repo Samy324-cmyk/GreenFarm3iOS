@@ -15,6 +15,7 @@ def main():
     mode=p.add_mutually_exclusive_group()
     mode.add_argument('--save',action='store_true')
     mode.add_argument('--reload-from',type=Path)
+    mode.add_argument('--timers',action='store_true',help='Check APK durations and the actual J2ME producer panel')
     p.add_argument('--predator',action='store_true')
     mode.add_argument('--guard-only',action='store_true',help='Test raid protection and recovery using a controlled lesson checkpoint')
 
@@ -31,12 +32,14 @@ def main():
                     str(HERE/'HoneyProbe.java'),str(HERE.parent/'catalog/MarketProbe.java')],check=True)
     ready=(HERE.parent/'emulator/verify-extractor.txt').read_text().splitlines()[0]
     commands=ready+'\n'
-    if args.reload_from: commands+='honey restored\n'
+    if args.timers: commands+='honey timers\n'
+    elif args.reload_from: commands+='honey restored\n'
     else:
         commands+=('honey seed-with-raid' if args.predator else 'honey seed')+'\nwait 1600\n'
         if args.predator: commands+='honey guard\n'
         if not args.guard_only: commands+='shot apicultor\nhoney intro\nshot colmena\nhoney harvest\n'
-    if args.guard_only: commands+='honey clear-guidance\nhoney resume-raids\n'
+    if args.timers: pass
+    elif args.guard_only: commands+='honey clear-guidance\nhoney resume-raids\n'
     elif args.save: commands+='shot colmena-limpia\nhoney checkpoint\nclose\nwait 700\n'
     else:
         commands+='shot extractor\nhoney press\nshot miel\n'
@@ -50,7 +53,7 @@ def main():
                          stdout=log,stderr=subprocess.STDOUT,timeout=160)
     lines=(out/'run.log').read_text('latin1').splitlines()
     print('\n'.join(line for line in lines if line.startswith('HONEY')))
-    markers=[] if args.guard_only else ['HONEY_SAVE_OK' if args.save else 'HONEY_OK']
+    markers=['HONEY_TIMERS_OK'] if args.timers else [] if args.guard_only else ['HONEY_SAVE_OK' if args.save else 'HONEY_OK']
     if args.predator:
         markers.append('HONEY_PREDATOR_OK')
         if not args.save: markers.append('HONEY_RAIDS_RESUME_OK' if args.guard_only else 'HONEY_PROTECTION_ENDED_OK')

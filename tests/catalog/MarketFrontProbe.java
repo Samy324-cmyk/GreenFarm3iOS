@@ -1,11 +1,15 @@
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
 import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.recompile.mobile.Mobile;
 import org.recompile.mobile.MobilePlatform;
+import org.recompile.mobile.PlatformImage;
 
 /** Compare the live, touch-selected shelves to the independent Android table oracle. */
 final class MarketFrontProbe {
@@ -139,7 +143,7 @@ final class MarketFrontProbe {
         int[] expectedRow=meta(id);
         int tab=expectedRow[0],position=expectedRow[1];
         hit(rect(tab==4?122:tab==5?14:10+tab));
-        if(integer(front,"tab")!=tab) throw new AssertionError("Tab did not open "+tab);
+        if(integer(front,"tab")!=tab) throw new AssertionError("Tab did not open "+tab+" actual="+integer(front,"tab")+" screen="+MarketProbe.method(game,"a",int.class).invoke(null)+" tutorial="+integer(game,"C"));
         if(position>=0) {
             boolean visible=false;
             for(int attempt=0;attempt<4 && !visible;attempt++){
@@ -160,6 +164,69 @@ final class MarketFrontProbe {
             throw new AssertionError("Live SKU mismatch for "+id+": "+Arrays.toString(actual));
         System.out.println("SHOP shelf="+id+" ids="+Arrays.toString(Arrays.copyOf(actual,count)));
     }
+    private static void product(String command)throws Exception {
+        String[] params=command.split("-");
+        int category=Integer.parseInt(params[1]),wantSku=Integer.parseInt(params[2]),wantProduct=Integer.parseInt(params[3]);
+        select(category);
+        int[] live=(int[])MarketProbe.field(game,null,"V",int[].class);
+        int index=-1;
+        for(int i=0;i<live.length;i++)if(live[i]==wantSku){index=i;break;}
+        if(index>=6)scroll();
+        int local=index-integer(game,"ct");
+        if(index<0 || local<0 || local>=6)throw new AssertionError("Product card not visible "+wantSku);
+        int actual=(Integer)MarketProbe.method(front,"visibleProduct",int.class,int.class).invoke(null,local);
+        if(actual!=wantProduct)throw new AssertionError(wantSku+" produces "+actual+", expected "+wantProduct);
+        if(wantProduct>0) {
+            short[] card=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2][28+14*local];
+            int secondary=(Integer)MarketProbe.method(front,"secondaryProduct",int.class,int.class).invoke(null,local);
+            int expectedSecondary=wantSku==2052?3:0;
+            if(secondary!=expectedSecondary)throw new AssertionError("Bad secondary product "+secondary+" on "+wantSku);
+            assertArt(wantSku,wantProduct,479-(card[3]+45),card[2]+18);
+            if(secondary>0)assertArt(wantSku,secondary,479-(card[3]+75),card[2]+18);
+        }
+        System.out.println("SHOP_PRODUCTION sku="+wantSku+" product="+actual);
+    }
+
+    private static void assertArt(int sku,int product,int xCenter,int yCenter)throws Exception {
+        BufferedImage source;
+        try(InputStream stream=front.getResourceAsStream("/gf3-market-product-"+product+".png")){
+            source=ImageIO.read(stream);
+        }
+        PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+        int[] pixels;
+        synchronized(lcd){pixels=lcd.getDataBuffer().clone();}
+        int w=source.getWidth(),h=source.getHeight(),total=0,best=0;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if((source.getRGB(x,y)>>>24)==255)total++;
+        int cx=xCenter-w/2,cy=yCenter-h/2;
+        for(int py=cy-5;py<=cy+5;py++)for(int px=cx-5;px<=cx+5;px++){
+            int match=0;
+            if(px<0 || py<0 || px+w>480 || py+h>800)continue;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
+                int color=source.getRGB(x,y);
+                if((color>>>24)==255 && ((color^pixels[(py+y)*480+px+x])&0xffffff)==0)match++;
+            }
+            best=Math.max(best,match);
+        }
+        if(total<30 || best*100<total*80)
+            throw new AssertionError("The original product art was not painted for "+sku+" at "+cx+","+cy+" ("+best+"/"+total+")");
+        System.out.println("SHOP_ART sku="+sku+" product="+product+" exactPixels="+best+"/"+total);
+    }
+
+    private static void expandedAnimal()throws Exception {
+        select(1);
+        int[] coinPrices=(int[])MarketProbe.field(game,null,"Q",int[].class);
+        int price=coinPrices[0];
+        hit(rect(41));
+        if(integer(game,"cs")!=0)throw new AssertionError("Delaware info did not open");
+        short[][] controls=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2];
+        int quantity=(Integer)MarketProbe.method(front,"expandedValue",int.class).invoke(null);
+        boolean display=(Boolean)MarketProbe.method(front,"expandedAnimal",boolean.class,int.class).invoke(null,0);
+        if(quantity!=1 || !display || controls[34][10]!=1 || price!=200 || coinPrices[0]!=price)
+            throw new AssertionError("Wrong Delaware detail or price: "+quantity+", "+price);
+        assertArt(2004,1,479-(controls[34][3]+13),controls[34][2]+13);
+        System.out.println("SHOP_EXPANDED sku=2004 eggs="+quantity+" price="+price);
+    }
+
     static void run(String command)throws Exception {
         if(game==null){
             ClassLoader l=Mobile.getPlatform().loader;
@@ -192,6 +259,8 @@ final class MarketFrontProbe {
             if((Integer)items.invoke(null,0)!=toyCount+1 || (Integer)wallet.invoke(null)!=cash-125)
                 throw new AssertionError("Purchasing a ball from the dedicated shelf failed");
             System.out.println("SHOP_BUY_OK item=7064 amount=1 coins=125");
-        } else select(Integer.parseInt(command));
+        } else if(command.equals("expanded-animal"))expandedAnimal();
+        else if(command.startsWith("product-"))product(command);
+        else select(Integer.parseInt(command));
     }
 }

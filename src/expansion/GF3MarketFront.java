@@ -11,6 +11,64 @@ final class GF3MarketFront {
     private static int tab=-1, first=-1, shelf=-1;
     private static boolean installing;
     private static Image billPreview,offerClock;
+    private static final Image[] productImages=new Image[141];
+    private static final boolean[] productAttempted=new boolean[141];
+
+    private static int[] productStats(int sku) {
+        int[][] data=GF3MarketRows.production;
+        int lo=0,hi=data.length-1;
+        while(lo<=hi) {
+            int mid=(lo+hi)>>>1;
+            if(data[mid][0]==sku)return data[mid];
+            if(data[mid][0]<sku)lo=mid+1;else hi=mid-1;
+        }
+        return null;
+    }
+    private static int[] visibleStats(int card) {
+        if(first>=0 || (shelf<0 && tab!=5) || a.marketSkus==null)return null;
+        int index=card+a.ct;
+        if(index<0 || index>=a.marketCount || index>=a.marketSkus.length)return null;
+        if(tab==5 && (index>=offerCount || offerIds[index]<0))return null;
+        return productStats(a.marketSkus[index]);
+    }
+    static int visibleProduct(int card) {
+        int[] stats=visibleStats(card);
+        return stats==null?0:stats[1];
+    }
+    static int expandedValue() {
+        int local=a.marketSelected;
+        int[] stats=visibleStats(local);
+        if(stats!=null && stats[2]>0)return stats[2];
+        return a.marketLegacyValue[local+a.ct];
+    }
+    private static boolean expandedAnimal(int local) {
+        if(local!=a.marketSelected || a.controls[GUI][34+14*local][10]!=1)return false;
+        int[] stats=visibleStats(local);
+        return stats!=null && stats[2]>0;
+    }
+    static int secondaryProduct(int card) {
+        int[] stats=visibleStats(card);
+        return stats==null?0:stats[3];
+    }
+    private static void drawProduct(int local,int x,int y,int product,int depth,boolean expanded) {
+        if(product<=0 || product>=productImages.length || g.graphics==null)return;
+        short[] card=a.controls[GUI][28+14*local];
+        if(card[10]!=1)return;
+        if(!productAttempted[product]) {
+            productAttempted[product]=true;
+            try {productImages[product]=Image.createImage("/gf3-market-product-"+product+".png");}
+            catch(IOException missing){System.out.println("GF3 market product "+product+": "+missing);}
+        }
+        Image icon=productImages[product];
+        // Rotate the compact production pictogram into the portrait canvas,
+        // relative to its scrolling card (APK panel 2 places the resource
+        // marks next to the item's upper preview area).
+        if(icon!=null){
+            short[] position=expanded?a.controls[GUI][34+14*local]:card;
+            g.graphics.drawImage(icon,479-(position[3]+depth+y),
+                position[2]+(expanded?13:18)+x,Graphics.HCENTER|Graphics.VCENTER);
+        }
+    }
     private static String timer;
     private static long timerSecond=-1;
     // A local RMS record makes the lottery stable across shop visits and restarts.
@@ -244,7 +302,19 @@ final class GF3MarketFront {
                 }
             }
         }
+        if(gui==GUI && index>=34 && index<=104 && (index-34)%14==0){
+            int local=(index-34)/14;
+            if(expandedAnimal(local)){drawProduct(local,x,y,visibleProduct(local),13,true);return;}
+        }
         a.gf3DrawControl(gui,control,x,y,index);
+        if(gui==GUI && index>=30 && index<=100 && (index-30)%14==0){
+            int local=(index-30)/14;
+            boolean detail=expandedAnimal(local);
+            if(!detail)drawProduct(local,x,y,visibleProduct(local),45,false);
+            // Two compact originals fit alongside the title without touching
+            // the price bar or the native information button.
+            drawProduct(local,x,y,secondaryProduct(local),detail?45:75,false);
+        }
     }
 
     private static boolean offerHit(int row){

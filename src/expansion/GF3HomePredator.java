@@ -287,6 +287,7 @@ final class GF3HomePredator {
             if(danger()) {
                 if(actor.gf3ScaredAt==0){
                     actor.gf3ScaredAt=appeared>0?appeared:System.currentTimeMillis();
+                    if(GF3Hive.isHive(actor))GF3Hive.stopTimer(actor);
                     GF3Dogs.bubble(actor,20);
                 }
                 return 55;
@@ -296,8 +297,14 @@ final class GF3HomePredator {
         return GF3DogToys.tick(actor);
     }
 
+    static boolean blockProducer(f actor) {
+        if(!danger() || !threatened(actor))return false;
+        if(step<WALK)message(GF3Hive.isHive(actor)?12413:12327);
+        return true;
+    }
+
     static boolean touchTree(f actor) {
-        if(danger() && threatened(actor)) {if(step<WALK) message(12327);return true;}
+        if(blockProducer(actor))return true;
         return actor.gf3OtherTreeTouch();
     }
 

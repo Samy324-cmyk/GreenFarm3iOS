@@ -72,6 +72,12 @@ def patch_hives(a_class, f_class, javac='javac'):
     def call(name,desc): return encoded_call(actor,name,desc)
     patch_code(actor,'g','()Z',[(23,bytes.fromhex('102fb80129'),
         b'\x2a'+call('progressSound','(Lf;)V'))])
+    wrap(actor, ('g','()Z'), 'gf3TreeProgress', 'progress','(Lf;)Z',
+         b'\x2a', b'\xac', 1, 1)
+    # The vanilla panel is shared with crops. Only q=52 starts a fresh
+    # snapshot; leave every other actor and the native timer update intact.
+    patch_code(game,'a','(ZLf;)V',[(16,bytes.fromhex('b302ac'),
+         encoded_call(game,'selectTimer','(Lf;)V'))])
     patch_code(actor, 'a','()V', [(4984,bytes.fromhex('b4007f'),call('tickState','(Lf;)I'))])
     patch_code(actor, 'p','()V', [(2,bytes.fromhex('b6017a'),call('afterHarvest','(Lf;I)V'))])
     patch_code(actor, 'a','(Z)V', [
@@ -106,16 +112,18 @@ def patch_hives(a_class, f_class, javac='javac'):
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
         stub = folder/'f.java'
-        stub.write_text("""class f { int q,E,F,w,x,as,r,s,u,v,D,I,J,y; k a;
+        stub.write_text("""class f { int q,E,F,w,x,as,r,s,u,v,D,I,J,y,K,L; long c; k a;
         void gf3TreeState(int s){} void gf3AnimalCare(){} boolean gf3TouchTree(){return false;}
-        void gf3Link(f x){} void h(int s){} void H(){} boolean a(int flag){return false;}
+        boolean gf3TreeProgress(){return false;} void gf3Link(f x){} void h(int s){} void H(){} boolean a(int flag){return false;}
         static int b(int layer,int id){return 0;} static f a(int t,int layer,int[] data){return null;} }
         class e {}
         class GF3FarmAudio {static void original(int cue){}}
+        class GF3HomePredator {static boolean blockProducer(f actor){return false;}}
         class GF3HoneyTutorial { static void harvest(int producer,int combs){}
             static boolean requestSmoke(){return true;}static boolean canSmoke(){return true;} }
         class k {k(e s,int x,int y){} void b(int a,int n){} boolean a(){return false;}}
-        class a {static int F; static int gf3Stored(int t,int id){return 0;} static e[] b; static void a(int type,f actor){} static void c(int n){}}""", encoding='ascii')
+        class a {static f d; static void a(int elapsed,int duration){} static int a(int remaining){return 0;}
+        static void a(boolean show,f actor){} static int F; static int gf3Stored(int t,int id){return 0;} static e[] b; static void a(int type,f actor){} static void c(int n){}}""", encoding='ascii')
         subprocess.run([javac,'--release','8','-g:none','-d',str(folder),str(stub),str(SOURCE)],check=True)
         bridge = convert_helper((folder/'GF3Hive.class').read_bytes())
     return {'a.class':game.bytes(), 'f.class':actor.bytes(),'GF3Hive.class':bridge}

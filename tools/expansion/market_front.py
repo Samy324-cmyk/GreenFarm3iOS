@@ -5,7 +5,8 @@ import subprocess
 import tempfile
 
 from tools.media import read_groups,write_groups
-from .wheel_art import shop_bill, offer_clock
+from .wheel_art import rgba_frame, resize_parts, shop_bill, offer_clock, single
+from tools.sprites import shards
 from tools.mexican_spanish import adapt
 from tools.timing.classfile import ClassFile,convert_helper,pack_code,u2
 from tools.world import entries,labels,pack,table
@@ -55,6 +56,51 @@ def reserve_ui_sheets(game):
                                   b'\xb8'+u2(game.ref('a',allocator,'()[Le;')))])
 
 
+# cGame.Ww chooses the mature animal when column 34 is set. Tw selects
+# these compact originals from UI sheet 5, rather than the large inventory art.
+ANIMAL_PRODUCTS={1:8,2:4,3:5,5:7,110:6}
+
+
+def production_cards(data,apk,shops,items):
+    products=table(data[1])[1]
+    result=[]
+    for kind,indices in zip(shops,items):
+        rows=table(data[kind])[1]
+        for index in indices:
+            row=rows[index]
+            product=quantity=second=second_quantity=0
+            if kind==0 and row[10]<6:
+                mature=rows[index+1] if row[34]==1 else row
+                quantity,product=mature[18:20]
+                second_quantity,second=mature[21:23]
+                if second_quantity<=0 or second<=0:second=second_quantity=0
+            elif kind==2:
+                product=row[24]
+            elif kind==3:
+                # Pens and stables generate an inventory resource directly.
+                # The extractor converts the hive's combs into jars of honey.
+                product=120 if row[1]==1018 else row[15]
+            if product>0:
+                result.append((row[1],product,quantity,second,second_quantity))
+    result=sorted(set(result))
+    assert len(result)==len({row[0] for row in result}), 'Duplicate market products for a single SKU'
+    source=[b for group in shards(apk,'assets/800x480/11').values() for b in group]
+    art={}
+    for product in sorted({p for row in result for p in (row[1],row[3]) if p>0}):
+        if product in ANIMAL_PRODUCTS:
+            parts=rgba_frame(source[5],ANIMAL_PRODUCTS[product])
+        else:
+            sheet,frame=products[product][3:5]
+            parts=rgba_frame(source[sheet],frame)
+            l=min(x for x,y,w,h,_ in parts);t=min(y for x,y,w,h,_ in parts)
+            w=max(x+w for x,y,w,h,_ in parts)-l
+            h=max(y+h for x,y,w,h,_ in parts)-t
+            scale=min(1,28/max(w,h))
+            parts=resize_parts(parts,max(1,round(w*scale)),max(1,round(h*scale)))
+        art['gf3-market-product-'+str(product)+'.png']=single(parts)
+    return [list(pair) for pair in result],art
+
+
 def patch_marketfront(classes,apk,locale):
     prefix='assets/800x480/'
     data=entries(apk.read(prefix+'13'))
@@ -80,6 +126,7 @@ def patch_marketfront(classes,apk,locale):
         if [i for i,_ in ordered]!=list(range(len(ordered))) or not ordered:
             raise ValueError(f'Non-contiguous original shelf {category}')
         items.append([row for _,row in ordered])
+    production,product_art=production_cards(data,apk,shops,items)
     cash_labels=[]
     for amount in range(3,11):
         name=str(amount)+" billetes"
@@ -110,8 +157,15 @@ def patch_marketfront(classes,apk,locale):
     game=ClassFile(classes['a.class'])
     reserve_ui_sheets(game)
     limits=hive_limits(game,apk)
-    expose(game,game.fields,{('cu','I'),('cv','I'),('cw','I'),('ct','I'),('bR','I'),('b','[Le;')})
+    expose(game,game.fields,{('cu','I'),('cv','I'),('cw','I'),('ct','I'),('bR','I'),('b','[Le;'),('V','[I'),('c','C'),('N','[I'),('cs','I')})
     expose(game,game.methods,{('ad','(I)V'),('u','(I)V'),('af','(I)V'),('d','()I'),('e','()I'),('f','()I'),('g','(I)V'),('h','(I)V'),('c','(Z)V')})
+    # Replace only the selected card's formatted draw value, never the
+    # economy table or the native purchase handlers which can read it.
+    def field(name,desc):
+        signature=game.intern(b'\x0c'+u2(game.utf(name))+u2(game.utf(desc)))
+        return u2(game.intern(b'\x09'+u2(game.cls('a'))+u2(signature)))
+    stat=b'\xb2'+field('N','[I')+b'\xb2'+field('cs','I')+b'\xb2'+field('ct','I')+b'\x60\x2e'
+    patch_code(game,'gf3HomeShop','(I)Z',[(1218,stat,b'\xb8'+u2(game.ref('GF3MarketFront','expandedValue','()I')))])
     entry(game,'o','(I)Z','gf3MarketScreen','screen','(I)Z',b'\x1a','GF3MarketFront')
     _wrap(game,'r','(II)V','gf3MarketPopulate','populate',b'\x1a\x1b',2)
     # Draw offer previews without modifying the shared native control array.
@@ -124,9 +178,9 @@ def patch_marketfront(classes,apk,locale):
             +'static int[][] cards='+arr(cards)+',items='+arr(items)+';'
             +'static int soldLabel='+str(sold_label)+';static int[] cashLabels='+arr(cash_labels)+',kinds='+arr(shops)+',x='+arr([int.from_bytes(t[3:5],"little",signed=True) for t in nav])
             +',y='+arr([int.from_bytes(t[5:7],"little",signed=True) for t in nav])+',icons='+
-            arr([t[9] for t in mobile[22:28]])+';}',encoding='ascii')
+            arr([t[9] for t in mobile[22:28]])+';static int[][] production='+arr(production)+';}',encoding='ascii')
         stub=folder/'a.java'
-        stub.write_text('''class a {static int C,cu,cv,cw,ct,maxBills;static short[][][] controls;static e[] assets,worldAssets;
+        stub.write_text('''class a {static int C,cu,cv,cw,ct,maxBills;static short[][][] controls;static e[] assets,worldAssets;static int[] marketSkus,marketLegacyValue;static char marketCount;static int marketSelected;
            static int d(){return 0;}static int e(){return 0;}static int f(){return 0;}
            static void giveCoins(int n){}static void giveBills(int n){}static void saveFarm(boolean force){}
            static boolean i(int row){return false;}static int a(){return 0;}static void c(int s){}
@@ -145,8 +199,8 @@ def patch_marketfront(classes,apk,locale):
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-d',str(folder),str(data),
                         str(stub),str(src),str(graphics),str(image)],check=True)
         helper=ClassFile((folder/'GF3MarketFront.class').read_bytes())
-        for key,actual in {'controls':'a','tables':'a','rows':'a','assets':'a','worldAssets':'b','frames':'b','palette':'f','setPalette':'d','paintScaled':'c','graphics':'a','openAsset':'c','readChunk':'a','readOffer':'a','writeOffer':'a','giveCoins':'g','giveBills':'h','saveFarm':'c','maxBills':'bR'}.items():
+        for key,actual in {'controls':'a','tables':'a','rows':'a','assets':'a','worldAssets':'b','frames':'b','palette':'f','setPalette':'d','paintScaled':'c','graphics':'a','openAsset':'c','readChunk':'a','readOffer':'a','writeOffer':'a','giveCoins':'g','giveBills':'h','saveFarm':'c','maxBills':'bR','marketSkus':'V','marketCount':'c','marketLegacyValue':'N','marketSelected':'cs'}.items():
             helper.pool[helper.utf(key)]=helper.pool[helper.utf(actual)]
-        return {**limits,'a.class':game.bytes(),'6':pack(panels),'EN':write_groups(groups),
+        return {**limits,**product_art,'a.class':game.bytes(),'6':pack(panels),'EN':write_groups(groups),
                 'GF3MarketFront.class':convert_helper(helper.bytes()),
                 'GF3MarketRows.class':convert_helper((folder/'GF3MarketRows.class').read_bytes()),'gf3-bills.png':shop_bill(apk),'gf3-offer-clock.png':offer_clock(apk)}
