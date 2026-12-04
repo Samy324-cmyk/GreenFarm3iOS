@@ -22,6 +22,10 @@ final class NeighborProbe {
             // The mailbox belongs to the earlier quest 9002.
             int[] done=(int[])read(game,null,"cc",int[].class);
             for(int i=0;i<done.length;i++) if(done[i]==-1) {done[i]=9002;break;}
+            // The APK makes this visit available after the two dog quests.
+            // Otherwise the level-10 adoption interrupts the reward pickup.
+            done[297]=9297;
+            done[298]=9299;
             String title=((String[])read(game,null,"i",String[].class))[0];
             if (!"Problemas con los depredadores".equals(title)) throw new AssertionError(title);
         } else if (op.equals("wait-message")) {
