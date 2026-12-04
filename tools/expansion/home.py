@@ -56,10 +56,10 @@ def home_panel(layout, apk):
 def patch_home(game_data, actor_data, layout, apk):
     game,actor=ClassFile(game_data),ClassFile(actor_data)
     expose(game,game.methods,{('a','(II)Lf;'),('f','(IIZ)V'),('O','(I)Z'),
-                              ('r','(II)V'),('d','(IIZ)V'),('ad','(I)V'),('t','(Z)V'),('J','(I)V'),
+                              ('r','(II)V'),('g','(II)I'),('d','(IIZ)V'),('ad','(I)V'),('t','(Z)V'),('J','(I)V'),
                               ('a','(Lf;[I)Z'),('av','(I)V'),('u','(I)V'),('a','(IIZ)V'),('d','(Z)V')})
     expose(game,game.fields,{('fE','I'),('k','C'),('C','I'),('af','I'),('bH','[I'),('bE','[I'),('bI','[I'),('bN','[I'),('bS','[I'),('j','[Z'),('k','[Z'),('l','[Z'),('M','[I'),('Q','[I'),('R','[I'),
-                             ('a','Lf;'),('l','Z'),('b','[[I'),('dp','I'),('dr','I'),('a','[[[S')})
+                             ('a','Lf;'),('l','Z'),('b','[[I'),('dp','I'),('dr','I'),('a','[[[S'),('dD','I'),('ap','[I')})
     # HUD sheet 10 keeps MIDP frames 10..13 for the old lock animation.
     # Android portraits 10/11 are relocated to 14/15 by hud_art.SHOP_FRAMES.
     category=game.intern(b'\x09'+u2(game.cls('a'))+u2(game.intern(b'\x0c'+u2(game.utf('bH'))+u2(game.utf('[I')))))
@@ -79,6 +79,11 @@ def patch_home(game_data, actor_data, layout, apk):
                    b'\xb8'+u2(game.ref('GF3HomePredator','shopCategory','(I)V')))])
     entry(game,'o','(I)Z','gf3HomeShop','shop','(I)Z',b'\x1a','GF3HomePredator')
     entry(game,'r','(I)Z','gf3HomeMill','mill','(I)Z',b'\x1a','GF3HomePredator')
+    # Panel 6 (the recipe) is rendered by the screen dispatcher, not by
+    # the mill queue's 'r' handler. Reuse its native drawing, then add the cue.
+    paint = b'\xb8'+u2(game.ref('a','F','(I)V'))
+    guided = b'\xb8'+u2(game.ref('GF3HomePredator','drawMillRecipe','(I)V'))
+    patch_code(game,'gf3PreviousScreen','(II)Z',[(2802,paint,guided)])
     entry(actor,'h','()Z','gf3OtherTouch','touch','(Lf;)Z',b'\x2a','GF3HomePredator')
     entry(actor,'f','()Z','gf3OtherTreeTouch','touchTree','(Lf;)Z',b'\x2a','GF3HomePredator')
     expose(actor,actor.fields,{('c','J'),('d','J'),('e','J')})
@@ -94,7 +99,7 @@ def build_home_helpers(apk):
         folder=Path(temp)
         stub=folder/'a.java'
         stub.write_text('''class a {
-            static int F,C,fE,B,dp,dr,af; static boolean redrawObjects; static char k;
+            static int F,C,fE,B,dp,dr,af,millRecipe; static int[] millRecipes; static boolean redrawObjects; static char k;
             static int[] bD,cb,bH,bE,bI,bN,bS,M,Q,R;static boolean[] done1,done2,done3;static void refreshJournal(boolean visible){} static int[][] scroll; static f c,placing; static e[] art;
             static short[][][] controls; static void showControl(int panel,int index,boolean visible){}
             static int f(){return 0;} static boolean h(int id){return false;} static boolean i(int row){return false;}
@@ -107,7 +112,7 @@ def build_home_helpers(apk):
             static boolean a(f actor,int[] out){return false;} static boolean a(f actor){return false;}
             static void av(int amount){}
             static void r(int cat,int group){} static void ad(int cat){} static void u(int tab){}
-            static void a(f x,int y,int z){} static void a(String s,int p,int q){}
+            static int millStock(int a,int b){return 0;} static void F(int p){} static void a(int p,short[] row,int x,int y,int z){} static void a(f x,int y,int z){} static void a(String s,int p,int q){}
             static void a(String title,String text,int p,int q){} static void c(int[] world,int[] tile){}
             static boolean owned(int zone){return false;} static int region(int x,int y){return 0;}
             static f gf3CreateAnimal(int tab,int row){return null;} static int b(int x,int y,int z){return 0;}
@@ -146,7 +151,7 @@ def build_home_helpers(apk):
                            ('art','b'),('scroll','b'),('flags','a'),('animation','a'),
                            ('frame','b'),('treeStart','c'),('birth','e'),('feedStart','d'),
                            ('heads','a'),('next','a'),('owned','b'),('region','a'),
-                           ('showControl','a'),('controls','a'),('done1','j'),('done2','k'),('done3','l'),('refreshJournal','d')):
+                           ('showControl','a'),('controls','a'),('millStock','g'),('millRecipe','dD'),('millRecipes','ap'),('done1','j'),('done2','k'),('done3','l'),('refreshJournal','d')):
             helper.pool[helper.utf(alias)]=helper.pool[helper.utf(real)]
         return {'GF3ThiefClock.class':convert_helper(clock.bytes()),
                 'GF3HomePredator.class':convert_helper(helper.bytes()),

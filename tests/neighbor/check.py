@@ -55,7 +55,9 @@ def main():
         full_adoption=args.commands==HERE/'encounter.txt'
         commands+=(HERE/'adoption.txt' if full_adoption else args.commands).read_text()
         markers=['HOME_ADOPTION_OFFER','HOME_ADOPTED']
-        if full_adoption: markers+=['HOME_PUPPY_GROWN','HOME_OK','HOME_REWARD_CLAIMED']
+        if full_adoption:
+            markers+=['HOME_DOG_FEED_NORMAL_SECONDS=120','HOME_DOG_FEED_RECIPE_OK','HOME_DOG_FEED_GIFTS_OK',
+                      'HOME_DOG_FEED_QUEUE_OK','HOME_DOG_FEED_PICKUP_OK','HOME_PUPPY_GROWN','HOME_OK','HOME_REWARD_CLAIMED']
     elif args.home_reload:
         commands='wait 6500\nhome restore\nshot regreso\nhome done\nwait 900\nshot premio\nhome claim\nquit\n'
         markers=['HOME_RELOAD_OK','HOME_OK','HOME_REWARD_CLAIMED']

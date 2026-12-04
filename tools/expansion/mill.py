@@ -89,10 +89,10 @@ def patch_mill_lesson(data):
     rows = b'\xb4' + u2(cf.intern(b'\x09' + u2(cf.cls('h')) + u2(fields)))
     fields = cf.intern(b'\x0c' + u2(cf.utf('a')) + u2(cf.utf('[Lh;')))
     tables = b'\xb2' + u2(cf.intern(b'\x09' + u2(cf.cls('h')) + u2(fields)))
-    active = b'\xb8' + u2(cf.ref('a', 'i', '(I)Z'))
-    # if (recipe == 6 && questActive(297)) return 0;
+    active = b'\xb8' + u2(cf.ref('GF3HomePredator', 'millLesson', '(I)Z'))
+    # if (millLesson(recipe)) return 0;
     # return h.tables[22].rows[recipe][column];
-    code = (bytes.fromhex('1a1006a0000e110129') + active + bytes.fromhex('99000503ac') +
+    code = (bytes.fromhex('1a1006a0000e1a0000') + active + bytes.fromhex('99000503ac') +
             tables + bytes.fromhex('101632') + rows + bytes.fromhex('1a321b2eac'))
     frame = u2(1) + u2(17) + u2(2) + b'\x01\x01' + u2(0)
     body = pack_code(u2(2)+u2(2), code, u2(0), [(cf.utf('StackMap'), frame)])
@@ -103,4 +103,7 @@ def patch_mill_lesson(data):
         original = b'\x2a'+rows+b'\x1c\x32'+operand+b'\x2e'
         edits.append((pc,original,b'\x1c'+operand+lookup))
     patch_code(cf,'gz','()V',edits)
+    stock = b'\xb8' + u2(cf.ref('a','g','(II)I'))
+    availability = b'\xb8' + u2(cf.ref('GF3HomePredator','millAvailability','(II)I'))
+    patch_code(cf,'gA','()V',[(4,stock,availability),(14,stock,availability)])
     return cf.bytes()

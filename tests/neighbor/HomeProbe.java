@@ -8,7 +8,8 @@ import org.recompile.mobile.PlatformImage;
 final class HomeProbe {
     private static Class<?> game,actor,home,dogs;
     private static Object dog;
-    private static int wallet;
+    private static int wallet, millBills, millCoins, millFeed, millFlour, millTomato;
+    private static long millStarted;
 
     private static Object get(Class<?> c,Object target,String field,Class<?> type) throws Exception {
         return MarketProbe.field(c,target,field,type);
@@ -41,6 +42,16 @@ final class HomeProbe {
             return;
         }
         throw new AssertionError("Missing touch control "+Arrays.toString(ids)+" on screen "+menu()+": "+Arrays.deepToString(hits));
+    }
+
+    private static int pendingFarmXp() throws Exception {
+        Object[] layers=(Object[])get(actor,null,"a",java.lang.reflect.Array.newInstance(actor,0).getClass());
+        int total=0;
+        for(Object pickup=layers[2];pickup!=null;pickup=get(actor,pickup,"a",actor)){
+            if((Integer)get(actor,pickup,"q",int.class)==47 && (Integer)get(actor,pickup,"X",int.class)==37)
+                total+=Math.max(0,(Integer)get(actor,pickup,"aa",int.class));
+        }
+        return total;
     }
 
     private static int distance(Object first,Object second) throws Exception {
@@ -149,6 +160,11 @@ final class HomeProbe {
         if(action.equals("wolf")) {
             ClassLoader loader=Mobile.getPlatform().loader;
             Class<?> clock=Class.forName("GF3ThiefClock",true,loader);
+            if(action.equals("adopt")){
+                int duration=(Integer)call(game,"gf3MillValue",int.class,int.class,int.class).invoke(null,6,11);
+                if(duration!=2)throw new AssertionError("Ordinary dog food should take 120 seconds");
+                System.out.println("HOME_DOG_FEED_NORMAL_SECONDS="+(duration*60));
+            }
             call(game,"X",void.class,int.class).invoke(null,10);
             finishPrerequisite(9297);finishPrerequisite(9299);
             dog=call(game,"a",actor,int.class,int.class).invoke(null,0,70);
@@ -202,7 +218,12 @@ final class HomeProbe {
         } else if(action.equals("raid") || action.equals("raid-reload")) {
             Class<?> clock=Class.forName("GF3ThiefClock",true,Mobile.getPlatform().loader);
             if(action.equals("raid")) {
-                call(game,"X",void.class,int.class).invoke(null,10);
+                if(action.equals("adopt")){
+                int duration=(Integer)call(game,"gf3MillValue",int.class,int.class,int.class).invoke(null,6,11);
+                if(duration!=2)throw new AssertionError("Ordinary dog food should take 120 seconds");
+                System.out.println("HOME_DOG_FEED_NORMAL_SECONDS="+(duration*60));
+            }
+            call(game,"X",void.class,int.class).invoke(null,10);
                 finishPrerequisite(9297);
                 finishPrerequisite(9299);
                 dog=call(game,"a",actor,int.class,int.class).invoke(null,0,70);
@@ -251,6 +272,11 @@ final class HomeProbe {
             if((Integer)get(clock,null,"count",int.class)!=1) throw new AssertionError("Daily count failed to reset");
             System.out.println("HOME_DAILY_QUOTA two raids, third blocked, new day one raid");
         } else if(action.equals("seed") || action.equals("adopt") || action.equals("empty")) {
+            if(action.equals("adopt")){
+                int duration=(Integer)call(game,"gf3MillValue",int.class,int.class,int.class).invoke(null,6,11);
+                if(duration!=2)throw new AssertionError("Ordinary dog food should take 120 seconds");
+                System.out.println("HOME_DOG_FEED_NORMAL_SECONDS="+(duration*60));
+            }
             call(game,"X",void.class,int.class).invoke(null,10);
             if(action.equals("empty")) {
                 Object[] layers=(Object[])get(actor,null,"a",java.lang.reflect.Array.newInstance(actor,0).getClass());
@@ -372,8 +398,43 @@ final class HomeProbe {
             tap(145,450);
             waitFor(12,27);
             Thread.sleep(800);
+            millFlour=(Integer)call(game,"g",int.class,int.class,int.class).invoke(null,0,28);
+            millTomato=(Integer)call(game,"g",int.class,int.class,int.class).invoke(null,0,6);
             System.out.println("HOME_MILL menu=27 offset="+get(game,null,"dp",int.class)+" scroll="+
                     Arrays.toString(((int[][])get(game,null,"b",int[][].class))[1]));
+        } else if(action.equals("mill-recipe")) {
+            int recipe=(Integer)get(game,null,"dD",int.class);
+            int seconds=(Integer)get(game,null,"dy",int.class);
+            String time=(String)get(game,null,"h",String.class);
+            int flour=(Integer)get(game,null,"dI",int.class),tomato=(Integer)get(game,null,"dJ",int.class);
+            if(recipe!=6506 || seconds!=0 || !"-".equals(time.trim()) || flour!=1 || tomato!=3)
+                throw new AssertionError("Guided recipe "+recipe+" "+seconds+" "+time+" "+flour+"/"+tomato);
+            millCoins=(Integer)call(game,"d",int.class).invoke(null);
+            millBills=(Integer)call(game,"e",int.class).invoke(null);
+            millFeed=(Integer)call(game,"c",int.class,int.class).invoke(null,6);
+            System.out.println("HOME_DOG_FEED_RECIPE_OK flour=1 tomato=3 time=-");
+        } else if(action.equals("mill-gifts")) {
+            int flour=(Integer)get(game,null,"dM",int.class),tomato=(Integer)get(game,null,"dN",int.class);
+            int barnFlour=(Integer)call(game,"g",int.class,int.class,int.class).invoke(null,0,28);
+            int barnTomato=(Integer)call(game,"g",int.class,int.class,int.class).invoke(null,0,6);
+            if(flour!=1 || tomato!=3 || barnFlour!=millFlour || barnTomato!=millTomato
+                    || (Integer)call(game,"d",int.class).invoke(null)!=millCoins
+                    || (Integer)call(game,"e",int.class).invoke(null)!=millBills)
+                throw new AssertionError("Guided ingredient gifts "+flour+"/"+tomato);
+            millStarted=System.currentTimeMillis();
+            System.out.println("HOME_DOG_FEED_GIFTS_OK flour=1 tomato=3 cost=0 ordinaryStockUnchanged=true");
+        } else if(action.equals("mill-queue")) {
+            int[] ids=(int[])get(game,null,"ap",int[].class);
+            int[] delays=(int[])get(game,null,"c",int[].class);
+            if(ids[0]!=6506 || delays[0]!=0 || millStarted<=0 || System.currentTimeMillis()-millStarted>7000)
+                throw new AssertionError("Guided mill queue "+ids[0]+"/"+delays[0]);
+            System.out.println("HOME_DOG_FEED_QUEUE_OK seconds="+delays[0]+" elapsedMs="+(System.currentTimeMillis()-millStarted));
+        } else if(action.equals("mill-pickup")) {
+            int feed=(Integer)call(game,"c",int.class,int.class).invoke(null,6);
+            if(feed!=millFeed+1 || (Integer)call(game,"d",int.class).invoke(null)!=millCoins
+                    || (Integer)call(game,"e",int.class).invoke(null)!=millBills)
+                throw new AssertionError("Guided food collection "+millFeed+" -> "+feed);
+            System.out.println("HOME_DOG_FEED_PICKUP_OK units=1 cost=0");
         } else if(action.equals("puppy")) {
             waitFor(13,19);
             Thread.sleep(950);
@@ -438,6 +499,9 @@ final class HomeProbe {
             if(menu()!=26) throw new AssertionError("Missing reward screen");
             int before=(Integer)call(game,"d",int.class).invoke(null);
             int previousXp=(Integer)call(game,"x",int.class).invoke(null);
+            // Fight XP is a separate floating pickup and can remain paused
+            // in the journal. Count preexisting pickups, not as quest XP.
+            int pendingXp=pendingFarmXp();
             Thread.sleep(950);
             int[] ledger=(int[])get(game,null,"cc",int[].class);
             int[] active=(int[])get(game,null,"bD",int[].class);
@@ -467,9 +531,9 @@ final class HomeProbe {
             }
             int coins=(Integer)call(game,"d",int.class).invoke(null)-before;
             int xp=(Integer)call(game,"x",int.class).invoke(null)-previousXp;
-            if(coins!=100 || xp!=4 || ledger[297]!=9297 || active[0]==9297)
-                throw new AssertionError("First pet quest payout "+coins+"/"+xp);
-            System.out.println("HOME_REWARD_CLAIMED coins=100 xp=4");
+            if(coins!=100 || xp!=4+pendingXp || ledger[297]!=9297 || active[0]==9297)
+                throw new AssertionError("First pet quest payout "+coins+"/"+xp+" earlierPickup="+pendingXp);
+            System.out.println("HOME_REWARD_CLAIMED coins=100 xp=4 earlierPickup="+pendingXp);
         }
     }
 }

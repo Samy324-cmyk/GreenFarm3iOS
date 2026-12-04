@@ -465,6 +465,37 @@ final class GF3HomePredator {
         return handled;
     }
 
+    static boolean millLesson(int recipe) {
+        if(recipe!=6 || a.F!=0 || step!=COOKING || a.c(6)>0 || slot()<0)return false;
+        if(a.millRecipes!=null)for(int queued:a.millRecipes)if(queued==6506)return false;
+        return true;
+    }
+
+    static int millAvailability(int tab,int product) {
+        // Android cg.BB presents exactly the required counts without adding
+        // the demo ingredients to the barn. Only the normal queue is saved.
+        if(tab==0 && a.millRecipe==6506 && millLesson(6)){
+            if(product==28)return 1;
+            if(product==6)return 3;
+        }
+        return a.millStock(tab,product);
+    }
+
+    static void drawMillRecipe(int panel) {
+        a.F(panel);
+        if(a.millRecipe!=6506 || !millLesson(6))return;
+        // Android phase 1015 draws the original blue arrow (panel 6, row 35)
+        // to the left of the MAKE control while the demonstrated recipe is open.
+        short[] arrow=a.controls[6][35],button=a.controls[6][26];
+        short x=arrow[2],y=arrow[3],visible=arrow[10];
+        try{
+            // The sprite has a nonzero origin. Align its drawn bounds, not
+            // the control origin, to the observed button edge.
+            arrow[2]=(short)(button[2]+18);arrow[3]=(short)(button[3]+21);arrow[10]=1;
+            a.a(6,arrow,0,0,35);
+        }finally{arrow[2]=x;arrow[3]=y;arrow[10]=visible;}
+    }
+
     static boolean mill(int event) {
         boolean handled=a.gf3HomeMill(event);
         if(event==1 && step==OPEN_MILL && a.F==0) {
