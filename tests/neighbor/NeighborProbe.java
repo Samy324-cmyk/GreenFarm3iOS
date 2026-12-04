@@ -3,7 +3,16 @@ import java.util.Arrays;
 import org.recompile.mobile.Mobile;
 
 final class NeighborProbe {
-    static int coinsBeforeClaim, xpBeforeClaim;
+    static int coinsBeforeClaim, xpBeforeClaim, initialDistance;
+    static long attackTap;
+
+    private static int approachDistance(Class<?> enc,Class<?> actor)throws Exception {
+        Object dog=read(enc,null,"dog",actor),fox=read(enc,null,"fox",actor);
+        if(dog==null || fox==null)throw new AssertionError("Predator visit not loaded");
+        int dx=(Integer)read(actor,fox,"r",int.class)-(Integer)read(actor,dog,"r",int.class);
+        int dy=(Integer)read(actor,fox,"s",int.class)-(Integer)read(actor,dog,"s",int.class);
+        return Math.max(Math.abs(dx),Math.abs(dy));
+    }
     static Class<?> type(String name) throws Exception {
         return Class.forName(name,true,Mobile.getPlatform().loader);
     }
@@ -28,6 +37,23 @@ final class NeighborProbe {
             done[298]=9299;
             String title=((String[])read(game,null,"i",String[].class))[0];
             if (!"Problemas con los depredadores".equals(title)) throw new AssertionError(title);
+        } else if (op.equals("onset")) {
+            initialDistance=approachDistance(enc,actor);
+            attackTap=System.nanoTime();
+        } else if (op.equals("fast")) {
+            long deadline=attackTap+1800000000L,now=System.nanoTime();
+            int step=(Integer)read(enc,null,"step",int.class);
+            while(step<2 && now<deadline){
+                Thread.sleep(8);step=(Integer)read(enc,null,"step",int.class);now=System.nanoTime();
+            }
+            int first=approachDistance(enc,actor);
+            if(initialDistance>180 && first>=initialDistance/2)
+                throw new AssertionError("Dog did not jump toward the neighbor's fox: "+initialDistance+" -> "+first);
+            while(step<3 && now<deadline){
+                Thread.sleep(8);step=(Integer)read(enc,null,"step",int.class);now=System.nanoTime();
+            }
+            if(step!=3)throw new AssertionError("Dog did not start the fight promptly: "+step);
+            System.out.println("NEIGHBOR_APPROACH_OK distance="+initialDistance+"->"+first+" ms="+((now-attackTap)/1000000));
         } else if (op.equals("wait-message")) {
             long end = System.currentTimeMillis() + 18000;
             while (((Integer)read(enc,null,"step",int.class)!=5 ||

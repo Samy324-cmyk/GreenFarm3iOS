@@ -161,8 +161,7 @@ final class GF3VisitPredators {
         if (phase==0) enter();
         if (phase!=2) return handled;
         if (step==2) {
-            dog.L();
-            if (dog.r!=enemy.r || dog.s!=enemy.s) return handled;
+            if(!GF3Neighbor.advance(dog,enemy))return handled;
             fight=GF3Neighbor.startFight(dog,enemy);
             step=3;
         } else if (step==3 && fight.a()) {

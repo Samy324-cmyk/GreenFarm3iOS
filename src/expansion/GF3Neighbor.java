@@ -40,21 +40,30 @@ final class GF3Neighbor {
         return a.F==1 && (actor==dog && (step==WALKING || step==FIGHTING) ||
                 actor==fox && step>=READY && step<=FIGHTING);
     }
+    // Original APK cGame.Aq gives pet actors a world speed of 150.
+    private static final int PET_APPROACH_SPEED=150;
+
     static void approach(f pet,f target){
-        // d(II) initializes the native walking animation and world target.
-        // Do not jump to a cached path node while the camera is panning.
-        if(a.c!=null && a.B>0){
-            int left=a.c.r-64,top=a.c.s-64;
-            int right=a.c.r+800*100/a.B+64,bottom=a.c.s+480*100/a.B+64;
-            if(target.r>=left && target.r<=right && target.s>=top && target.s<=bottom &&
-               (pet.r<left || pet.r>right || pet.s<top || pet.s>bottom)){
-                int dx=pet.r-target.r,dy=pet.s-target.s,scale=1024;
-                if(pet.r<left)scale=Math.min(scale,(left-target.r)*1024/dx);
-                if(pet.r>right)scale=Math.min(scale,(right-target.r)*1024/dx);
-                if(pet.s<top)scale=Math.min(scale,(top-target.s)*1024/dy);
-                if(pet.s>bottom)scale=Math.min(scale,(bottom-target.s)*1024/dy);
-                pet.r=target.r+dx*scale/1024;pet.s=target.s+dy*scale/1024;
+        int x=pet.r,y=pet.s,dx=target.r-x,dy=target.s-y;
+        int distance=Math.max(Math.abs(dx),Math.abs(dy));
+        if(distance>40){
+            // Android s1.j0 jumps an attacking pet to the final two path
+            // nodes or moves it 90 percent closer when there is no shortcut.
+            // Use world coordinates, independent of camera position/zoom.
+            pet.i(target.r,target.s);
+            n path=pet.gf3Path();
+            boolean landed=false;
+            if(path!=null && path.a()>3){
+                int[] grid={path.a(2),path.b(2)},world=new int[2];
+                a.d(grid,world);
+                int remaining=Math.max(Math.abs(target.r-world[0]),Math.abs(target.s-world[1]));
+                // The maps are not byte-identical. Ignore stale/unusable
+                // landing nodes rather than sending the pet back offscreen.
+                if(remaining>0 && remaining<distance && remaining<=180){
+                    pet.r=world[0];pet.s=world[1];landed=true;
+                }
             }
+            if(!landed){pet.r=x+dx*90/100;pet.s=y+dy*90/100;}
         }
         pet.d(target.r,target.s);
         pet.D=9;
@@ -63,7 +72,10 @@ final class GF3Neighbor {
         if(pet==null || target==null)return false;
         int ox=pet.r,oy=pet.s;
         pet.A=target.r;pet.B=target.s;
+        int ordinarySpeed=pet.ao;
+        pet.ao=Math.max(ordinarySpeed,PET_APPROACH_SPEED);
         pet.L();
+        pet.ao=ordinarySpeed;
         // Old saves can contain a zero-speed or exhausted path. Recover
         // by advancing a few world units, never by moving the camera.
         if(pet.r==ox && pet.s==oy){

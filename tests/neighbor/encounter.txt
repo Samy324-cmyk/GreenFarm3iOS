@@ -1,4 +1,5 @@
 neighbor seed
+wait 850
 touch 305 431
 wait 900
 touch 244 169
@@ -7,7 +8,9 @@ touch 216 107
 wait 5000
 neighbor status
 shot visita
+neighbor onset
 touch 260 400
+neighbor fast
 wait 1200
 neighbor status
 shot perro

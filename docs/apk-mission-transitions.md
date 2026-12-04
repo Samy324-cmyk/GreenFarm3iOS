@@ -11,3 +11,9 @@ Catalog `assets/800x480/13`, table 6, has 304 rows. Rows 297–303 map to quests
 - Beekeeping phases 1061, 1062, 1065, 1068, 1070, 1072, 1074, 1076, 1081 use text IDs 12349, 12356, 12357, 12350, 12351, 12352, 12353, 12354, 12355. 1082 dispatches objective 6093/48.
 
 MIDP adaptation: preserve the one displaced slot in the existing four-slot journal using a versioned JRN extension and the native quest constructor. Do not overwrite other ordinary missions that may advance during a lesson. This differs from the APK's full snapshot and is an explicit adaptation to prevent progress loss. Emulator tests remain necessary to establish gameplay parity.
+
+## Predator approach (Android 4.4.4)
+
+- In `s1.v0()` (0x0196–0x01ab) the predator tap marks the dog as attacking before `n2` sends it to the predator's world position. `cGame.po()` does the same for the guided encounter.
+- `s1.j0(II)` (0x0128–0x0154) starts a long attack near the end of the route, at path node index 2. The short-route attack branch (0x0155–0x0192) moves the dog 90% closer when either axis is over 40 units away.
+- `cGame.Aq(II)` (0x0422–0x0426) gives pet actors speed 150. The J2ME port uses that speed for the approach only, retains the native dog animation and fight, and uses world coordinates so a camera drag cannot move the dog or its target.

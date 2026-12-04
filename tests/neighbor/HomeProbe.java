@@ -43,6 +43,32 @@ final class HomeProbe {
         throw new AssertionError("Missing touch control "+Arrays.toString(ids)+" on screen "+menu()+": "+Arrays.deepToString(hits));
     }
 
+    private static int distance(Object first,Object second) throws Exception {
+        int dx=(Integer)get(actor,first,"r",int.class)-(Integer)get(actor,second,"r",int.class);
+        int dy=(Integer)get(actor,first,"s",int.class)-(Integer)get(actor,second,"s",int.class);
+        return Math.max(Math.abs(dx),Math.abs(dy));
+    }
+
+    private static long checkApproach(Object enemy,int x,int y) throws Exception {
+        int initial=distance(dog,enemy);
+        long start=System.nanoTime();
+        tap(x,y);
+        long now=System.nanoTime(),end=start+1800000000L;
+        while(stage()==5 && now<end){Thread.sleep(8);now=System.nanoTime();}
+        int first=distance(dog,enemy);
+        if(initial>180 && first>=initial/2)
+            throw new AssertionError("Expected dog to jump closer: "+initial+" -> "+first);
+        return start;
+    }
+
+    private static void checkFightStarted(Object enemy,long start) throws Exception {
+        long end=start+1800000000L, now=System.nanoTime();
+        while(stage()==6 && now<end){Thread.sleep(8);now=System.nanoTime();}
+        if(stage()!=7)throw new AssertionError("Expected a quick approach; stage="+stage());
+        System.out.println("HOME_APPROACH_OK predator="+get(actor,enemy,"J",int.class)+
+            " ms="+((now-start)/1000000));
+    }
+
     private static void waitFor(int step,int screen) throws Exception {
         long end=System.currentTimeMillis()+21000;
         while((stage()!=step || menu()!=screen) && System.currentTimeMillis()<end) Thread.sleep(50);
@@ -165,7 +191,8 @@ final class HomeProbe {
             Thread.sleep(900);tap(145,450);waitFor(5,17);
             call(dogs,"finishToy",void.class,actor,int.class,int.class).invoke(null,dog,0,1);
             Thread.sleep(350);
-            tap(480-v+20,u);
+            long attack=checkApproach(enemy,480-v+20,u);
+            checkFightStarted(enemy,attack);
             waitFor(0,17);
             checkAlert(0);
             int xp=(Integer)call(dogs,"xp",int.class,actor).invoke(null,dog);
@@ -384,9 +411,10 @@ final class HomeProbe {
             // The touch edition rotates its landscape canvas clockwise.
             System.out.println("HOME touch fox at "+(480-v+20)+","+u+" world="+
                 get(actor,fox,"r",int.class)+","+get(actor,fox,"s",int.class)+" flags="+get(actor,fox,"C",int.class));
-            tap(480-v+20,u);
-            // Camera drag while the dog approaches must not reset the encounter.
-            Thread.sleep(150);MobilePlatform.pointerPressed(220,400);MobilePlatform.pointerDragged(220,525);MobilePlatform.pointerReleased(220,525);
+            long attack=checkApproach(fox,480-v+20,u);
+            // Panning during approach or battle must not reset the encounter.
+            Thread.sleep(100);MobilePlatform.pointerPressed(220,400);MobilePlatform.pointerDragged(220,525);MobilePlatform.pointerReleased(220,525);
+            checkFightStarted(fox,attack);
             waitFor(9,19);
             if((Integer)get(actor,fox,"r",int.class)!=0 || (Integer)get(actor,fox,"s",int.class)!=0)
                 throw new AssertionError("Fox remains in world after battle");

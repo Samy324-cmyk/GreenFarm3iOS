@@ -33,7 +33,7 @@ def patch_neighbor(game_data, actor_data, apk):
     expose(game, game.methods, {('aI','(I)V'),('a','(Lf;II)V'),('a','(Ljava/lang/String;II)V')})
     expose(game, game.fields, {('bD','[I'),('cb','[I'),('j','[Z')})
     expose(actor, actor.methods, {('L','()V'),('i','(II)V')})
-    expose(actor, actor.fields, {('au','I'),('av','I')})
+    expose(actor, actor.fields, {('au','I'),('av','I'),('ao','I')})
     entry(game,'F','(I)Z','gf3Visit','visit','(I)Z',b'\x1a')
     entry(actor,'h','()Z','gf3PetTouch','touch','(Lf;)Z',b'\x2a')
     typ = actor.intern(b'\x0c'+u2(actor.utf('a'))+u2(actor.utf('Ln;')))
@@ -50,7 +50,7 @@ def patch_neighbor(game_data, actor_data, apk):
           static boolean gf3Visit(int e){return false;} static void a(f x,int y,int z){}
           static void a(String s,int p,int q){} static int b(int x,int y,int z){return 0;}
           static void d(int[] grid,int[] world){}}
-        class f {int J,D,r,s,A,B,u,v,au,av,h,i; k a,b; n gf3Path(){return null;} void i(int x,int y){}
+        class f {int J,D,r,s,A,B,u,v,au,av,h,i,ao; k a,b; n gf3Path(){return null;} void i(int x,int y){}
           void L(){} void d(int x,int y){} boolean gf3PetTouch(){return false;} void i(int s){}
           static int a(int l,int t,int r,f[] out,int max){return 0;}
           void a(int x,int y,int duration){} void l(int flag){}}
