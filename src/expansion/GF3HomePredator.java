@@ -41,13 +41,16 @@ final class GF3HomePredator {
         if(a.bD!=null && a.cb!=null)for(int i=0;i<a.bD.length;i++)if(a.bD[i]==id && a.cb[i]>=2)return true;
         return false;
     }
-    static boolean completedOrSuspended(int id){return a.h(id) || suspended!=null && suspended[0]==id;}
+    static boolean completedOrSuspended(int id){return a.h(id) || suspended!=null && suspended[0]==id || GF3WatermillJournal.hidden(id);}
     static int journalIcon(int slot){
+        if(GF3WatermillJournal.owns(a.bD[slot]))return GF3WatermillJournal.icon(a.bD[slot]);
         int category=a.bH[slot];
         if(category==11 && a.bD[slot]>=9297 && a.bD[slot]<=9301)return 14;
         if(category==12 && a.bD[slot]>=9302 && a.bD[slot]<=9305)return 15;
         return category-1;
     }
+    static boolean isGuidedChapter(int id){return guided(id);}
+    static boolean guideHasSuspendedCard(){return suspended!=null;}
     private static boolean guided(int id){return id==9297 || id==9299 || id>=9302 && id<=9304;}
     private static boolean special(int id){
         for(int q:GF3HomeData.quests)if(q==id)return true;
@@ -75,11 +78,11 @@ final class GF3HomePredator {
     // APK XA/YA store the row, status, objective counters and completion
     // flags. Preserve the one overwritten slot in MIDP without rewinding
     // any of the other three slots if they progress during the lesson.
-    private static int[] journalState(int slot){
+    static int[] journalState(int slot){
         return new int[]{a.bD[slot],a.bE[slot],a.cb[slot],a.bI[slot],a.bN[slot],a.bS[slot],
                  (a.done1[slot]?1:0)|(a.done2[slot]?2:0)|(a.done3[slot]?4:0),slot};
     }
-    private static void installJournal(int[] old,int target){
+    static void installJournal(int[] old,int target){
         a.f(old[1],target,false);
         a.cb[target]=old[2];a.bI[target]=old[3];a.bN[target]=old[4];a.bS[target]=old[5];
         a.done1[target]=(old[6]&1)!=0;a.done2[target]=(old[6]&2)!=0;a.done3[target]=(old[6]&4)!=0;
@@ -124,6 +127,7 @@ final class GF3HomePredator {
         return target;
     }
     static boolean schedule() {
+        GF3WatermillJournal.restoreHiddenIfFree();
         int next=due();
         // APK hk() triggers these rows on the farm, not in the ordinary
         // journal scheduler. Let automatic() perform the snapshot and
@@ -139,6 +143,7 @@ final class GF3HomePredator {
     private static void automatic(){
         if(a.C!=-1 || a.af!=-1 || a.F!=0 || a.bD==null || a.cb==null)return;
         restoreJournal();
+        GF3WatermillJournal.tick();
         // Dog guides retain their existing automatic flow. The three bee
         // chapters register as New and the native journal handles acceptance.
         for(int i=0;i<a.k;i++)if(guided(a.bD[i])){
@@ -349,7 +354,7 @@ final class GF3HomePredator {
 
     static byte[] read(String name) throws IOException {
         byte[] saved=GF3VisitPredators.read(name);
-        reset(); resume=0; appeared=0;
+        reset(); resume=0; appeared=0;GF3WatermillJournal.reset();
         if(saved==null || saved.length<13) return unpackJournal(GF3ThiefClock.load(saved));
         int n=saved.length-13;
         if(saved[n+9]!='F' || saved[n+10]!='O' || saved[n+11]!='X' || saved[n+12]!=1)
@@ -538,6 +543,7 @@ final class GF3HomePredator {
     }
 
     private static boolean overWatermill(f mill,int x,int y) {
+        if(GF3Watermill.hitNewMill(mill,x,y))return true;
         if(mill.q!=50 || !(mill.y==27 && mill.E==184 || mill.y==15 && GF3Watermill.mailboxReady()) || mill.F<0 || mill.E<0 ||
                 a.art==null || mill.E>=a.art.length || a.art[mill.E]==null)return false;
         a.art[mill.E].a(mill.F,0,millBounds,0);
@@ -572,7 +578,11 @@ final class GF3HomePredator {
     }
 
     static boolean farm(int event) {
-        if(event==2 && watermillInput())return true;
+        if(event==2 && a.a()==17) {
+            GF3Watermill.farmTick();
+            if(!GF3Watermill.hasPanel() && a.af==-1 && a.placing==null &&
+                    (GF3Watermill.farmInput(overHud(g.ac,g.ad)) || watermillInput()))return true;
+        }
         if(event==2 || event==3) showAlert();
         if(event==3 && markerState()==1 && a.controls!=null && a.controls[1]!=null && a.controls[1][9][10]==0)a.a(fox,0,-100);
         if(event==3 && redrawFrames>0 && a.F==0) {
@@ -609,7 +619,10 @@ final class GF3HomePredator {
             try {handled=a.gf3OwnFarm(event);}
             finally {a.C=savedStage;}
         } else handled=a.gf3OwnFarm(event);
-        if(event==3 && a.F==0)GF3MarketFront.drawPetRibbon();
+        if(event==3 && a.F==0) {
+            GF3Watermill.drawFarm();
+            GF3MarketFront.drawPetRibbon();
+        }
         // The dialogue renders with its own clip. A camera jump made while
         // opening it can leave the circular tile cache only partially drawn.
         // Event 1 resumes the farm and restores its full viewport.

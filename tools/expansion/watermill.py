@@ -11,8 +11,8 @@ def patch_watermill_world(classes):
     # gates the full drawing phase for this actor, including static scenery.
     original_check=b'\xb6'+u2(actor.ref('f','a','(I)Z'))
     underlay=b'\xb8'+u2(actor.ref('GF3Watermill','originalUnderlay','(Lf;I)Z'))
-    patch_code(actor,'b','()V',[(32,original_check,underlay),(671,original,call)])
+    patch_code(actor,'b','()V',[(32,original_check,underlay),(596,original_check,underlay),(671,original,call)])
     path=Path(__file__).resolve().parents[2]/'assets/watermill'
     art={p.name:p.read_bytes() for p in path.glob('gf3-watermill-*.png')}
-    if len(art)!=8:raise ValueError('Missing restored watermill frames')
+    if len(art)!=13:raise ValueError('Missing watermill art')
     return {'f.class':actor.bytes(),**art}

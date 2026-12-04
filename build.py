@@ -30,7 +30,7 @@ from tools.expansion.mill import append_recipe, patch_mill, watermill_text
 from tools.expansion.cooking import build_recipes, patch_cooking
 from tools.expansion.kitchen_queue import patch_kitchen_queue
 from tools.expansion.watermill import patch_watermill_world
-from tools.expansion.journal import patch_journal
+from tools.expansion.journal import patch_journal, patch_watermill_diary_save, watermill_quest_data, watermill_journal_icons
 from tools.expansion.hives import patch_hives
 from tools.expansion.dogs import patch_dogs
 from tools.expansion.pet_level import patch_pet_level
@@ -153,6 +153,7 @@ def build(args):
                 if [(v[0],len(v)) for v in source] != [(v[0],len(v)) for v in reference]:
                     raise ValueError('Unsupported offline pricing table')
                 mobile[idx] = android[idx]
+            mobile[6],media['EN'] = watermill_quest_data(mobile[6],media['EN'])
             reference = entries(jar.read('9'))
             world_report['tableRowCounts'] = [
                 {'table': i, 'touchSource': len(table(ref)[1]), 'ported': len(table(dst)[1]),
@@ -169,6 +170,7 @@ def build(args):
             sprites.update(farm)
             sprite_report['originalFarmArt'] = slots
             sprites.update(build_hud_art(jar, apk, sprites))
+            sprites.update(watermill_journal_icons(jar,sprites))
             sprite_report['originalHudArt'] = list(HUD_SLOTS)
             sprite_report['farmHudFrames'] = FARM_CONTROLS
             sprites.update(ground_tiles(jar, apk, sprites))
@@ -184,8 +186,8 @@ def build(args):
             classes.update(patch_market(classes['a.class'], jar.read('k.class')))
             classes.update(patch_farm_audio(classes['a.class'],classes['k.class']))
             classes['GloftGF2M.class']=patch_audio_boot(jar.read('GloftGF2M.class'))
-            classes.update(patch_kitchen_queue(classes['a.class'], classes['GF3CatalogSave.class'], watermill_ids))
-            classes['a.class'] = patch_unlocks(patch_journal(classes['a.class']))
+            classes.update(patch_kitchen_queue(classes['a.class'], classes['GF3CatalogSave.class'], watermill_ids, api))
+            classes['a.class'] = patch_watermill_diary_save(patch_unlocks(patch_journal(classes['a.class'])))
             classes.update(patch_hives(classes['a.class'], jar.read('f.class')))
             classes['f.class'] = patch_harvest_audio(classes['f.class'])
             classes['f.class'] = patch_decor_factory(classes['f.class'])

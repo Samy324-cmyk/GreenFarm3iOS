@@ -57,14 +57,18 @@ def patch_home(game_data, actor_data, layout, apk):
     game,actor=ClassFile(game_data),ClassFile(actor_data)
     expose(game,game.methods,{('a','(II)Lf;'),('f','(IIZ)V'),('O','(I)Z'),
                               ('r','(II)V'),('g','(II)I'),('d','(IIZ)V'),('ad','(I)V'),('t','(Z)V'),('J','(I)V'),
-                              ('a','(Lf;[I)Z'),('av','(I)V'),('u','(I)V'),('a','(IIZ)V'),('d','(Z)V')})
+                              ('a','(Lf;[I)Z'),('av','(I)V'),('u','(I)V'),('a','(IIZ)V'),('d','(Z)V'),('aS','(I)V'),('o','(I)I')})
     expose(game,game.fields,{('fE','I'),('k','C'),('C','I'),('af','I'),('bH','[I'),('bE','[I'),('bI','[I'),('bN','[I'),('bS','[I'),('j','[Z'),('k','[Z'),('l','[Z'),('M','[I'),('Q','[I'),('R','[I'),
                              ('a','Lf;'),('l','Z'),('b','[[I'),('dp','I'),('dr','I'),('a','[[[S'),('dD','I'),('ap','[I')})
     # HUD sheet 10 keeps MIDP frames 10..13 for the old lock animation.
     # Android portraits 10/11 are relocated to 14/15 by hud_art.SHOP_FRAMES.
     category=game.intern(b'\x09'+u2(game.cls('a'))+u2(game.intern(b'\x0c'+u2(game.utf('bH'))+u2(game.utf('[I')))))
     patch_code(game,'d','(Z)V',[(204,b'\xb2'+u2(category)+bytes.fromhex('15042e0464'),
-                    b'\x15\x04\xb8'+u2(game.ref('GF3HomePredator','journalIcon','(I)I'))+b'\x00\x00\x00')])
+                    b'\x15\x04\xb8'+u2(game.ref('GF3HomePredator','journalIcon','(I)I'))+b'\x00\x00\x00'),
+                    # Only the four-card drawer reaches this lower clamp.
+                    # Keep its last badge above the book button's touch area.
+                    (88,bytes.fromhex('110089'),bytes.fromhex('11006e')),
+                    (94,bytes.fromhex('110089'),bytes.fromhex('11006e'))])
     # The seven expansion chapters use the Android priority and prerequisites,
     # independently of the stock scheduler's scan through the first 297 rows.
     # Preserve a journal slot for a tutorial that will shortly unlock.
@@ -116,7 +120,7 @@ def build_home_helpers(apk):
             static void a(String title,String text,int p,int q){} static void c(int[] world,int[] tile){}
             static boolean owned(int zone){return false;} static int region(int x,int y){return 0;}
             static f gf3CreateAnimal(int tab,int row){return null;} static int b(int x,int y,int z){return 0;}
-            static void c(){} static void aI(int n){} }
+            static void c(){} static void aI(int n){} static void removeDiaryCard(int slot){} static int encodeCounter(int value){return value;} }
           class f {int J,r,s,A,B,D,E,F,u,v,q,w,x,y; static f[] heads; f next; long gf3ScaredAt,treeStart,birth,feedStart;
             k a; boolean a(int flag){return false;} void k(int flag){} boolean gf3OtherTreeTouch(){return false;}
             void l(int flag){} void j(int flag){} void H(){} void i(int state){} void L(){} boolean gf3OtherTouch(){return false;}
@@ -129,7 +133,7 @@ def build_home_helpers(apk):
           class GF3PetNames {static String name(f pet){return null;}static boolean naming(f pet){return false;}}
           class GF3KitchenQueue {static boolean watermillAvailable(){return false;} static boolean resumeWatermill(){return false;} static boolean openBuilding(int row){return false;}}
           class GF3PetLevel {static boolean open(){return false;}}
-          class GF3Watermill {static boolean mailbox(){return false;}static boolean mailboxReady(){return false;}}
+          class GF3Watermill {static boolean mailbox(){return false;}static boolean mailboxReady(){return false;}static void farmTick(){}static boolean farmInput(boolean hud){return false;}static void drawFarm(){}static boolean hasPanel(){return false;}static boolean hitNewMill(f actor,int x,int y){return false;} static int stage(){return 0;} static int cratesFound(){return 0;} static long constructionTime(){return 0L;} static boolean eligible(){return false;}}
         class GF3FarmAudio {static void original(int cue){}static void predatorArrival(int species){}}
           class GF3HoneyTutorial {static int phase(){return 0;}}
           class GF3Hive {static boolean isHive(f x){return false;}static void stopTimer(f x){}}
@@ -145,7 +149,8 @@ def build_home_helpers(apk):
         strings=folder/'GF3HomeData.java'
         strings.write_text(android_data(apk),encoding='ascii')
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-d',str(folder),
-                        str(stub),str(strings),str(path),str(path.with_name('GF3ThiefClock.java'))],check=True)
+                        str(stub),str(strings),str(path),str(path.with_name('GF3ThiefClock.java')),
+                        str(path.with_name('GF3WatermillJournal.java'))],check=True)
         clock=ClassFile((folder/'GF3ThiefClock.class').read_bytes())
         for alias in ('heads','next'):
             clock.pool[clock.utf(alias)]=clock.pool[clock.utf('a')]
@@ -156,7 +161,12 @@ def build_home_helpers(apk):
                            ('heads','a'),('next','a'),('owned','b'),('region','a'),
                            ('showControl','a'),('controls','a'),('millStock','g'),('millRecipe','dD'),('millRecipes','ap'),('done1','j'),('done2','k'),('done3','l'),('refreshJournal','d')):
             helper.pool[helper.utf(alias)]=helper.pool[helper.utf(real)]
-        return {'GF3ThiefClock.class':convert_helper(clock.bytes()),
+        diary=ClassFile((folder/'GF3WatermillJournal.class').read_bytes())
+        for alias,real in (('done1','j'),('done2','k'),('done3','l'),('refreshJournal','d'),
+                           ('removeDiaryCard','aS'),('encodeCounter','o')):
+            diary.pool[diary.utf(alias)]=diary.pool[diary.utf(real)]
+        return {'GF3WatermillJournal.class':convert_helper(diary.bytes()),
+                'GF3ThiefClock.class':convert_helper(clock.bytes()),
                 'GF3HomePredator.class':convert_helper(helper.bytes()),
                 'GF3HomeData.class':convert_helper((folder/'GF3HomeData.class').read_bytes())}
 

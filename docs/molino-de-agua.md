@@ -1,33 +1,38 @@
-# Molino de agua: primera beta
+# El molino del tío Hal: segunda beta
 
-Ampliación nueva, no una misión extraída del APK. Conserva el identificador
-1017 y la posición de la ruina. El aviso original sigue visible antes de
-que Hal pueda restaurarlo. El JAR de la rama de pruebas no sustituye por sí
-solo una instalación anterior.
+Esta ampliación nueva no proviene de una misión del APK. El molino ocupa
+la posición de la ruina original (actor 1017), que conserva su aviso antes
+de que se desbloquee la aventura.
 
-## Recorrido
+## Restauración
 
-- Desde el nivel 18, tras la primera carta (9001) y la misión de los panales
-  (9304), el buzón de la propia granja ofrece **La carta del tío Hal**.
-- **Que vuelva a correr el agua:** dos interacciones con la ruina, para retirar
-  ramas y piedras. Harold proporciona los repuestos; no se crea inventario
-  de materiales ni se gasta moneda premium en esta beta.
-- **La primera vuelta:** la última interacción activa el molino existente y
-  muestra el segundo boceto como sprite de la granja, con aspas animadas.
-- Una tanda de **4 trigos → 3 harinas** tarda 12 minutos en tiempo real y
-  continúa con el juego cerrado. Solo hay una tanda en cola. Sin espacio,
-  las harinas permanecen en el molino. Cocina y molino de pienso se conservan.
-- **Pan para el vecino:** hacer un pan tras recoger la primera harina y
-  entregar uno en el buzón. La siguiente tanda ya es libre.
-- Pendiente para la versión final: entradas propias en el diario, obstáculos
-  visibles distintos en el cauce, y el letrero decorativo como recompensa.
+- Desde el nivel 18, después de la primera carta (9001) y la misión de los
+  panales (9304), el buzón de la propia granja ofrece **La carta del tío Hal**.
+- Harold señala tres cajas. Busca los repuestos junto al buzón, la mansión
+  y el molino. Las cajas de misión no ocupan espacio del granero; cada una
+  desaparece al recogerla. El diario lleva la cuenta y cambia de objetivo.
+- Toca el molino para empezar **La obra del molino**. La ruina da paso a
+  los andamios. Toca la obra para ver el tiempo y, si lo deseas, adelantarla
+  por **5 billetes del juego** con una segunda confirmación. Esperar los
+  **30 minutos** es gratis y el tiempo transcurre con el juego cerrado.
+- Al terminar desaparecen los andamios: queda el molino restaurado con la
+  rueda en movimiento y un indicador para tocarlo por primera vez.
+- La ventana del molino enseña a moler con tres pasos: poner **4 trigos**,
+  esperar **12 minutos** y recoger **3 harinas**. Los tiempos no se reducen
+  en la beta distribuida. Si el granero está lleno, la harina permanece.
+- **Pan para el vecino:** hornea pan en la cocina y entrega uno en el buzón
+  de Harold. Después podrás seguir usando el molino libremente.
 
-La información del molino y el inventario de cada tanda se guardan en
-el mismo registro de progreso. Los datos nuevos tienen firma y versión en
-un tramo reservado, sin añadir tablas ni cambiar la identidad del MIDlet.
-No se aplica esta secuencia en granjas vecinas.
+## Partidas
 
-## Pruebas
+Se conservan el nombre GreenFarm3-MX.jar, la identidad MIDlet y el registro
+de guardado. Cambiar desde la primera beta conserva el avance: si ya se
+reparó la rueda no es necesario reunir los materiales nuevamente. Si se
+habían retirado las ramas, la primera caja se da por recogida. Esta beta
+es una compilación separada de la estable; para probarla, usa un respaldo
+de tu granja. No se ejecuta la campaña en granjas vecinas.
+
+## Reproducción de pruebas
 
 ```sh
 javac -d /tmp/gf3-wm-state src/expansion/GF3WatermillState.java tests/watermill/WatermillStateTest.java
@@ -35,9 +40,8 @@ java -cp /tmp/gf3-wm-state WatermillStateTest
 python tests/watermill/check_gameplay.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-molino
 ```
 
-La segunda prueba abre una copia de una granja de nivel 3, prepara nivel 18
-y la miel, y usa toques en el buzón, el molino y las flechas de los diálogos.
-El reloj de la primera tanda puede adelantarse **solo en esa copia de prueba**
-y el pan de la prueba de entrega se prepara en el inventario. No son
-opciones del juego publicado. El script guarda fotogramas del render real y
-comprueba que la secuencia sigue completada al volver a abrir la partida.
+La prueba de emulador usa una copia de una granja y prepara nivel 18 y miel.
+Con toques reales consigue las cajas, abre la obra, cancela una confirmación,
+luego la termina con cinco billetes y completa el HUD de molienda. Para la
+prueba de extremo a extremo se adelanta la espera de la tanda y se provee
+un pan al inventario. Estas ayudas de prueba no están en el juego.

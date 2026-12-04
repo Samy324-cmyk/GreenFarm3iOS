@@ -103,6 +103,7 @@ final class GF3Viewport {
             y=horizontal?u:v;
             if(phase==1) captured&=~mask;
         }
+        if(GF3Watermill.pointer(x,y,phase))return;
         if(GF3Wheel.resourcePointer(x,y,phase))return;
         if(GF3DogToys.pointer(x,y,phase))return;
         if(phase==0) canvas.gf3PointerPressed(x,y);

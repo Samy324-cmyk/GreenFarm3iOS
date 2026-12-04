@@ -225,7 +225,7 @@ final class CampaignProbe {
         int[][] quests=(int[][])MarketProbe.field(record,tables[6],"a",int[][].class);
         int[][] cards=(int[][])MarketProbe.field(record,tables[10],"a",int[][].class);
         int[] economy=(int[])get("d",int[].class);
-        if (quests.length!=304 || cards.length!=297 || economy[27]!=99000000 || economy[28]!=100000)
+        if (quests.length!=310 || cards.length!=297 || economy[27]!=99000000 || economy[28]!=100000)
             throw new AssertionError("Campaign dimensions or economy limits");
         Method load=MarketProbe.method(game,"f",void.class,int.class,int.class,boolean.class);
         Method decode=MarketProbe.method(game,"p",int.class,int.class);
@@ -245,8 +245,9 @@ final class CampaignProbe {
                 if(value!=q[20+5*obj]) throw new AssertionError("Quest "+q[1]+" objective "+obj);
             }
         }
-        System.out.println("CAMPAIGN journal=304 objectiveSlots=912");
-        verifyActions(quests,tables);
+        System.out.println("CAMPAIGN journal=304 objectiveSlots=912 watermillCards=6");
+        int[][] nativeQuests=java.util.Arrays.copyOf(quests,304);
+        verifyActions(nativeQuests,tables);
         Method visit=MarketProbe.method(game,"y",boolean.class,int.class);
         Method setLevel=MarketProbe.method(game,"X",void.class,int.class);
         int checked=0;
@@ -266,8 +267,8 @@ final class CampaignProbe {
         }
         System.out.println("CAMPAIGN levelScreens=50 unlockCards="+checked);
         synchronized(Class.forName("GF3Presentation",false,loader)) {
-            verifySearches(loader,strings,quests);
-            verifyProgression(quests);
+            verifySearches(loader,strings,nativeQuests);
+            verifyProgression(nativeQuests);
         }
         System.out.println("CAMPAIGN_OK");
     }

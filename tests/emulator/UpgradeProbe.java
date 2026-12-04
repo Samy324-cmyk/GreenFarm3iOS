@@ -58,8 +58,24 @@ final class UpgradeProbe {
                 System.out.println("UPGRADE_SEEDED");
                 return;
             }
-            int[] ids=(int[])get(game,null,"bD",int[].class);
-            int[] statuses=(int[])get(game,null,"cb",int[].class);
+            int[] ids=((int[])get(game,null,"bD",int[].class)).clone();
+            int[] statuses=((int[])get(game,null,"cb",int[].class)).clone();
+            // Compare ordinary missions. The new diary card is a projection,
+            // and may occupy a visible slot without replacing its saved data.
+            try {
+                Class<?> diary=Class.forName("GF3WatermillJournal",true,loader);
+                int[] displaced=(int[])get(diary,null,"displaced",int[].class);
+                for(int i=0;i<ids.length;i++) {
+                    if(!(Boolean)MarketProbe.method(diary,"owns",boolean.class,int.class).invoke(null,ids[i]))continue;
+                    if(displaced!=null) {ids[i]=displaced[0];statuses[i]=displaced[2];}
+                    else {
+                        System.arraycopy(ids,i+1,ids,i,ids.length-i-1);
+                        System.arraycopy(statuses,i+1,statuses,i,statuses.length-i-1);
+                        ids[ids.length-1]=-1;statuses[statuses.length-1]=0;
+                    }
+                    break;
+                }
+            } catch(ClassNotFoundException historicalBuild) {}
             Object[] layers=(Object[])get(actor,null,"a",Array.newInstance(actor,0).getClass());
             List<String> farm=new ArrayList<>();
             for(int layer=0;layer<2;layer++){

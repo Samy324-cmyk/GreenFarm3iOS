@@ -13,6 +13,7 @@ final class WatermillGameplay {
     static volatile boolean recording;
     static Thread recorder;
     static final Path video=Paths.get("video");
+    static final int FPS=24;
     static int frame;
     static void check(boolean ok,String error){if(!ok)throw new AssertionError(error);}
     static Field vf(Class<?> c,String s,Class<?> t)throws Exception{return MarketProbe.variable(c,s,t);}
@@ -102,12 +103,47 @@ final class WatermillGameplay {
                     PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
                     synchronized(lcd){b.setRGB(0,0,480,800,lcd.getDataBuffer(),0,480);}
                     ImageIO.write(b,"jpg",video.resolve(String.format("%06d.jpg",frame++)).toFile());
-                    long delay=(begin+frame*83333333L-System.nanoTime())/1000000L;
+                    long delay=(begin+frame*1000000000L/FPS-System.nanoTime())/1000000L;
                     if(delay>0)Thread.sleep(delay);
                 }catch(Exception e){throw new RuntimeException(e);}
             }
         },"video-capture");recorder.setDaemon(true);recorder.start();
     }
+    static final int[] anchors={15,9,27};
+    static void marker(String s) {System.out.println("VIDEO_"+s+" "+frame);}
+    static void crate(int n)throws Exception{
+        Object anchor=find(anchors[n]);check(anchor!=null,"Crate anchor "+n);
+        focus(anchor);
+        Thread.sleep(350);
+        int[] xs=(int[])vf(helper,"crateX",int[].class).get(null),ys=(int[])vf(helper,"crateY",int[].class).get(null);
+        int x=xs[n],y=ys[n]-9;
+        System.out.println("CRATE_PIXEL "+n+" "+x+","+y);
+        check(x>40 && x<760 && y>55 && y<420,"Crate touch offscreen");
+        marker("CRATE"+n);
+        tap(479-y,x);
+        check((Integer)method(helper,"cratesFound",int.class).invoke(null)==n+1,"Crate not collected "+n);
+        Thread.sleep(550);
+    }
+    static void millTap()throws Exception{
+        focus(mill);
+        int x=479-i(actor,mill,"v"),y=i(actor,mill,"u");
+        tap(x+33,y-42);
+        check(screen()==17 && i(helper,null,"overlay")>0,"No mill panel");
+    }
+    static void hud(int want)throws Exception{
+        check(i(helper,null,"overlay")==want,"Expected mill HUD "+want+" got "+i(helper,null,"overlay"));
+    }
+    static void primary()throws Exception{
+        int x=i(helper,null,"left")+290,y=i(helper,null,"top")+140;
+        System.out.println("HUD_TOUCH "+i(helper,null,"overlay")+" x="+x+" y="+y+
+             " special="+i(game,null,"af")+" placing="+vf(game,"a",actor).get(null));
+        tap(479-y,x);
+    }
+    static void close()throws Exception{
+        int x=i(helper,null,"left")+380,y=i(helper,null,"top")+22;
+        tap(479-y,x);
+    }
+    static int bills()throws Exception{return (Integer)method(game,"e",int.class).invoke(null);}
     static void run()throws Exception{
         init();
         synchronized(lock){
@@ -126,42 +162,55 @@ final class WatermillGameplay {
         Thread.sleep(400);
         record();
         try {
+            marker("LETTER");
             step(box,"La carta del tío Hal",1);
-            step(mill,"Que vuelva a correr el agua",2);
-            step(mill,"Que vuelva a correr el agua",3);
-            step(mill,"La primera vuelta",4);
-            System.out.println("VIDEO_RESTORED "+frame);
-            Thread.sleep(1800);
+            Thread.sleep(330);
+            int beforeCrates=bills(),coins=(Integer)method(game,"d",int.class).invoke(null);
+            crate(0);crate(1);crate(2);
+            check(bills()==beforeCrates && (Integer)method(game,"d",int.class).invoke(null)==coins && coins>=0,"Crates altered saved currency");
+            check(stage()==3,"Materials did not unlock construction");
+            marker("BUILD");
+            millTap();hud(1);Thread.sleep(1000);
+            primary();hud(2);marker("TIMER");Thread.sleep(1150);
+            long build=vf(engine,"building",long.class).getLong(state);
+            check(build>System.currentTimeMillis()+1700000,"Real 30 minute timer");
+            close();hud(0);marker("SCAFFOLD");Thread.sleep(1350);
+            millTap();hud(2);primary();hud(3);marker("SKIP");Thread.sleep(950);
+            int cash=bills();close();hud(2);
+            check(bills()==cash,"Cancelling spent bills");
+            primary();hud(3);primary();hud(4);
+            check(stage()==4 && bills()==cash-5,"Skip didn't spend 5 bills exactly once");
+            close();hud(0);marker("RESTORED");Thread.sleep(1550);
             Class<?> im=Class.forName("javax.microedition.lcdui.Image");
             Object[][] frames=(Object[][])vf(helper,"sprites",Array.newInstance(im,0,0).getClass()).get(null);
             int animated=0;for(Object[] variant:frames)for(Object picture:variant)if(picture!=null)animated++;
-            check(animated>=3,"Restored wheel did not render multiple animation frames: "+animated);
+            check(animated>=3,"Restored wheel did not render multiple frames: "+animated);
             int wheat=stock(9),flour=stock(28),bread=stock(76);
-            step(mill,"El molino del tío Hal",4);
+            millTap();hud(4);marker("HUD");Thread.sleep(1250);
+            primary();marker("MILLING");Thread.sleep(1200);
             check(stock(9)==wheat-4 && stock(28)==flour,"Consumes a single batch");
-            open(mill,"El molino del tío Hal");
             long ready=vf(engine,"ready",long.class).getLong(state);
             check(ready>System.currentTimeMillis()+600000,"Real 12-minute timer");
-            arrow();waitScreen(17);
-            System.out.println("VIDEO_FAST_FORWARD "+frame);
+            primary();check(stock(9)==wheat-4,"Duplicate milling");
+            marker("FAST_FORWARD");
             synchronized(lock){vf(engine,"ready",long.class).setLong(state,System.currentTimeMillis()-10L);}
-            step(mill,"Harina lista",5);
-            check(stock(28)==flour+3,"Batch pays exactly three");
-            open(mill,"Pan para el vecino");arrow();waitScreen(17);
-            System.out.println("VIDEO_SEED_BREAD "+frame);
+            Thread.sleep(1150);marker("HARVEST");
+            primary();check(stage()==5 && stock(28)==flour+3,"Batch pays exactly three");
+            Thread.sleep(1050);close();hud(0);
+            marker("SEED_BREAD");
             synchronized(lock){check(change(76,1),"Provide one baked bread for turn-in test");}
             open(box,"Pan para el vecino");arrow();Thread.sleep(650);
             check(stage()==6 && stock(76)==bread,"Exactly one bread delivery");
             if(screen()==19){arrow();waitScreen(17);}
-            focus(mill);Thread.sleep(1500);
+            focus(mill);marker("OUTRO");Thread.sleep(1650);
             method(lock,"saveNow",void.class).invoke(null);
-            System.out.println("WATERMILL_TOUCH_OK stages=6 wheatSpent=4 flourReceived=3 breadDelivered=1");
+            System.out.println("WATERMILL_TOUCH_OK crates=3 buildCost=5 stages=6 wheatSpent=4 flourReceived=3 breadDelivered=1");
         } finally {recording=false;recorder.join(1000);}
     }
     static void cold()throws Exception{
         init();
         check(stage()==6,"Campaign completion was not saved");
-        open(mill,"El molino del tío Hal");arrow();waitScreen(17);
+        millTap();hud(4);primary();
         check(vf(engine,"ready",long.class).getLong(state)>System.currentTimeMillis(),"Can mill after completing");
         System.out.println("WATERMILL_COLD_OK");
     }

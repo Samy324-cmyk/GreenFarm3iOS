@@ -12,6 +12,9 @@ final class GF3CatalogSave {
         int[] ids = {6, 22, 1, 3, 4, 0, 2};
         int[] result = new int[FIELDS];
         for (int i = 0; i < FIELDS; i++) result[i] = h.a[ids[i]].b;
+        // The six mill cards are projections; native save/read still store
+        // exactly the 304 original campaign completion records.
+        result[0] = 304;
         result[6] -= 12;
         return result;
     }

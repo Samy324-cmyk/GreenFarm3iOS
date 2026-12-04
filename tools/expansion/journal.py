@@ -49,3 +49,129 @@ def patch_journal(data):
     if sites:
         raise ValueError('Missing journal entry points')
     return patch_retrieval_batches(cf.bytes())
+
+# The stage logic is in GF3Watermill; the six rows are projected into the
+# regular diary without occupying new positions in the native save ledger.
+MILL_QUESTS = (
+    ("La carta del tío Hal", "Harold encontró los planos del molino de agua.",
+     "Abre la carta de Harold en el buzón.", 1),
+    ("Materiales para el molino", "Harold dejó cajas con herramientas y repuestos en tu granja.",
+     "Encuentra las tres cajas de materiales.", 3),
+    ("Manos a la obra", "Ya juntaste todos los materiales de la reparación.",
+     "Toca las ruinas para empezar la construcción.", 1),
+    ("Que vuelva a correr el agua", "La rueda y la compuerta están en reparación.",
+     "Toca la obra para ver cuánto le falta.", 1),
+    ("La primera molienda", "¡El molino está de vuelta! Aprende a moler tu propio trigo.",
+     "Abre el molino y recoge tu primera harina.", 1),
+    ("Pan para el vecino", "La harina del molino ya puede usarse en la cocina de la mansión.",
+     "Hornea un pan y entrégaselo a Harold en el buzón.", 1),
+)
+
+
+def watermill_quest_data(catalog, localized):
+    """Add our native cards at the end; never reassign an existing quest ID."""
+    import struct
+    from tools.world import table
+    from tools.media import read_groups, write_groups
+    fmt, rows=table(catalog)
+    if len(rows)!=304 or any(9310<=r[1]<9310+len(MILL_QUESTS) for r in rows):
+        raise ValueError('New watermill quest IDs conflict with source catalog')
+    groups=read_groups(localized)
+    group=2
+    strings=groups[group]
+    def add(s):
+        value=(group<<10)+len(strings)
+        if len(strings)>=1024:raise ValueError('No free watermill journal text IDs')
+        strings.append(s)
+        return value
+    for i,(title,body,objective,quantity) in enumerate(MILL_QUESTS):
+        t,b,o=add(title),add(body),add(objective)
+        # This objective's deliberately unused event/actor pair never fires.
+        # Counters and card transitions are supplied by GF3WatermillJournal.
+        rows.append((304+i,9310+i,0,t,1,b,b,1,0,0,0,0,0,b,18,-1,-1,-1,
+                     o,32000,quantity,126,0,0,0,0,0,0,0,0,0,0,0))
+    header=bytearray(catalog[:9+len(rows[0])])
+    struct.pack_into('<i',header,1,len(rows))
+    return bytes(header)+b''.join(fmt.pack(*row) for row in rows),write_groups(groups)
+
+
+def patch_watermill_diary_save(data):
+    """Keep every byte offset in legacy save_gameplay, with no phantom quests."""
+    cf=ClassFile(data)
+    edits=[]
+    for pc,field,desc,getter in (
+        (267,'bE','[I','nativeRow'),(278,'cb','[I','nativeStatus'),
+        (289,'bI','[I','nativeFirst'),(300,'j','[Z','nativeDone1'),
+        (320,'bN','[I','nativeSecond'),(331,'k','[Z','nativeDone2'),
+        (351,'bS','[I','nativeThird'),(362,'l','[Z','nativeDone3')):
+        typ=cf.intern(b'\x0c'+u2(cf.utf(field))+u2(cf.utf(desc)))
+        fieldref=cf.intern(b'\x09'+u2(cf.cls('a'))+u2(typ))
+        read=b'\xb2'+u2(fieldref)+b'\x1c'+(b'\x2e' if desc=='[I' else b'\x33')
+        call=b'\x1c\xb8'+u2(cf.ref('GF3WatermillJournal',getter,'(I)'+desc[-1]))
+        edits.append((pc,read,call))
+    patch_code(cf,'c','(Z)V',edits)
+    return cf.bytes()
+
+
+def watermill_journal_icons(jar, updated):
+    """Append five 66 px frames to native atlas 10 using its existing palette."""
+    import struct
+    from pathlib import Path
+    import zlib
+    from tools.hud_art import _hud_frames
+    from tools.sprites import midp_pixels, rebuild_shard, shards
+    class Overlay:
+        def read(self,key):
+            return updated[key] if key in updated else jar.read(key)
+    overlay=Overlay()
+    offset=10
+    for name,blocks in shards(overlay,'7').items():
+        if offset>=len(blocks):
+            offset-=len(blocks)
+            continue
+        blob=blocks[offset]
+        shape,frames,anim,pixels,flags=_hud_frames(blob)
+        modules,parts=list(shape[0]),list(shape[1])
+        count,plen,colors,images=pixels
+        if len(frames)!=18 or flags!=0x1018591 or count!=1 or plen>256 or colors[:3]!=b'\xff\0\xff':
+            raise ValueError('Unexpected native journal atlas')
+        pal=[tuple(colors[i:i+3]) for i in range(0,len(colors),3)]
+        cache={}
+        root=Path(__file__).resolve().parents[2]/'assets/watermill'
+        for icon in ('letter','crate','wheel','flour','bread'):
+            pix=zlib.decompress((root/('journal-'+icon+'.rgba.z')).read_bytes())
+            sz=66
+            if len(pix)!=sz*sz*4:raise ValueError('Incorrect watermill journal badge dimensions')
+            indexes=[]
+            for r,g,b,a in struct.iter_unpack('4B',pix):
+                if a<130:
+                    indexes.append(0)
+                    continue
+                key=(r,g,b)
+                if key not in cache:
+                    cache[key]=min(range(1,plen),
+                        key=lambda j:2*(pal[j][0]-r)**2+3*(pal[j][1]-g)**2+(pal[j][2]-b)**2)
+                indexes.append(cache[key])
+            frames.append((1,len(parts),[(-33,-33,sz,sz)],struct.pack('<4h',-33,-33,sz,sz)))
+            parts.append((len(modules),-33,-33,0,0,b''))
+            modules.append((0,sz,sz,0,b''))
+            images.append(bytes(indexes))
+        prefix=bytearray(blob[:7])+struct.pack('<H',len(modules))
+        for kind,w,h,_,_ in modules:
+            prefix.extend(struct.pack('<BHH',kind,w,h))
+        prefix.extend(struct.pack('<H',len(parts)))
+        for module,x,y,_,transform,_ in parts:
+            prefix.extend(struct.pack('<BhhB',module,x,y,transform))
+        rects=[r for _,_,rr,_ in frames for r in rr]
+        prefix.extend(struct.pack('<H',len(rects)))
+        for r in rects:
+            prefix.extend(struct.pack('<4h',*r))
+        prefix.extend(struct.pack('<H',len(frames)))
+        for length,first,rectangles,_ in frames:
+            prefix.extend(struct.pack('<BHB',length,first,len(rectangles)))
+        prefix.extend(b''.join(box for *_,box in frames)+anim)
+        blocks[offset]=midp_pixels((count,plen,colors,images),flags,prefix)
+        raw=overlay.read(name)
+        header=0 if '.' in name else 4+2*struct.unpack_from('<H',raw,2)[0]
+        return {name:rebuild_shard(blocks,raw[:header])}
+    raise ValueError('Native journal atlas not found')
