@@ -20,10 +20,11 @@ def main():
     mode.add_argument('--doghouse',action='store_true',help='Open the guided doghouse shelf in quest 9299')
     mode.add_argument('--first-plot',action='store_true',help='Harvest in a fresh farm and exercise the guided crop purchase')
     mode.add_argument('--production',action='store_true',help='Assert APK production icons are drawn only while the live i control is open')
+    mode.add_argument("--owned-dog",action="store_true",help="Verify owned dog card and rejection of a repeated purchase")
     a=p.parse_args()
     out=a.out.resolve();out.mkdir(exist_ok=False,parents=True)
     if not a.first_plot:
-        level='level3' if a.production else 'level15'
+        level='level3' if a.production or a.owned_dog else 'level15'
         shutil.copytree(HERE.parent/'emulator/fixtures'/level/'rms',out/'rms')
     with ZipFile(a.apk) as apk:
         data=entries(apk.read('assets/800x480/13'))
@@ -53,6 +54,10 @@ def main():
     elif a.doghouse:
         commands=[start,'shop seed-house','touch 44 745','shop doghouse','shot casetas','quit']
         markers=('SHOP_TRAINING_OK',)
+    elif a.owned_dog:
+        start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
+        commands=[start,'shop seed-owned','touch 44 745','wait 850','shop owned-card','shot compra-repetida','quit']
+        markers=('SHOP_OWNED_CARD_OK','SHOP_OWNED_REPEAT_BLOCKED')
     elif a.production:
         start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
         cases=[(10,3012,18),(11,3022,119),(11,3023,119),(12,1003,1),(12,1018,120),

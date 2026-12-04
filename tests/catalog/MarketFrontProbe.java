@@ -320,13 +320,62 @@ final class MarketFrontProbe {
         System.out.println("SHOP_EXPANDED sku=2004 eggs="+quantity+" price="+price);
     }
 
+    private static void seedOwnedBeagle()throws Exception{
+        ClassLoader l=game.getClassLoader();
+        Class<?> actor=Class.forName("f",true,l);
+        synchronized(Class.forName("GF3Presentation",false,l)){
+            int[] ledger=(int[])MarketProbe.field(game,null,"cc",int[].class);
+            ledger[297]=9297;ledger[298]=9299;
+            MarketProbe.method(game,"X",void.class,int.class).invoke(null,10);
+            MarketProbe.method(game,"g",void.class,int.class).invoke(null,60000);
+            Object existing=MarketProbe.method(game,"a",actor,int.class,int.class).invoke(null,0,70);
+            MarketProbe.method(actor,"k",void.class,int.class).invoke(existing,512);
+        }
+    }
+
+    private static void ownedPurchase()throws Exception{
+        select(6);
+        Method owned=MarketProbe.method(front,"ownedDogCard",boolean.class,int.class);
+        if(!(Boolean)owned.invoke(null,0) || (Boolean)owned.invoke(null,1))
+            throw new AssertionError("Mature beagle must mark the puppy's card, not the spaniel");
+        // Price strip has only the text and its plate, not the gold icon.
+        PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+        short[][] controls=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2];
+        int px=controls[31][2],py=controls[31][3],yellow=0,letters=0;
+        synchronized(lcd){
+            for(int x=px+4;x<px+149;x++)for(int y=py+5;y<py+42;y++){
+                int c=lcd.getDataBuffer()[x*480+479-y]&0xffffff;
+                if(c==0xf8fcf8)letters++;
+                if(x<px+30 && (c>>16&255)>232 && (c>>8&255)>153 && (c&255)<64)yellow++;
+            }
+        }
+        java.awt.image.BufferedImage snapshot=new java.awt.image.BufferedImage(480,800,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        synchronized(lcd){snapshot.setRGB(0,0,480,800,lcd.getDataBuffer(),0,480);}
+        javax.imageio.ImageIO.write(snapshot,"png",new java.io.File("perro-propio.png"));
+        if(yellow>9 || letters<40)
+            throw new AssertionError("Owned plate must render text, not a price icon: "+letters+"/"+yellow);
+        System.out.println("SHOP_OWNED_CARD_OK adult=2070 sku=2069 other=false");
+        int wallet=(Integer)MarketProbe.method(game,"d",int.class).invoke(null);
+        int bills=(Integer)MarketProbe.method(game,"e",int.class).invoke(null);
+        hit(rect(28));Thread.sleep(1100);
+        int menu=(Integer)MarketProbe.method(game,"a",int.class).invoke(null);
+        String body=(String)MarketProbe.field(game,null,"p",String.class);
+        if(menu!=19 || body==null || !body.toLowerCase(java.util.Locale.ROOT).contains("tienes este perro") ||
+                wallet!=(Integer)MarketProbe.method(game,"d",int.class).invoke(null) ||
+                bills!=(Integer)MarketProbe.method(game,"e",int.class).invoke(null))
+            throw new AssertionError("Repeat purchase wrong state or changed wallet: "+menu+"/"+body);
+        System.out.println("SHOP_OWNED_REPEAT_BLOCKED noCharge=true");
+    }
+
     static void run(String command)throws Exception {
         if(game==null){
             ClassLoader l=Mobile.getPlatform().loader;
             game=Class.forName("a",true,l);sprite=Class.forName("e",true,l);front=Class.forName("GF3MarketFront",true,l);
             expected=Files.readAllLines(Paths.get("shelves.txt"));
         }
-        if(command.endsWith("-plot")) {
+        if(command.equals("seed-owned"))seedOwnedBeagle();
+        else if(command.equals("owned-card"))ownedPurchase();
+        else if(command.endsWith("-plot")) {
             firstPlot(command);
         } else if(command.equals("seed-house") || command.equals("doghouse")) {
             doghouse(command);

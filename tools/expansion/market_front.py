@@ -241,6 +241,7 @@ def patch_marketfront(classes,apk,locale):
         folder=Path(tmp)
         data=folder/'GF3MarketRows.java'
         data.write_text('class GF3MarketRows {static String empty='+json.dumps(adapt(spanish[908]))+';'
+            +'static String ownedDog='+json.dumps(spanish[12317])+';'
             +'static int[][] cards='+arr(cards)+',items='+arr(items)+';'
             +'static int soldLabel='+str(sold_label)+';static int[] cashLabels='+arr(cash_labels)+',kinds='+arr(shops)+',x='+arr([int.from_bytes(t[3:5],"little",signed=True) for t in nav])
             +',y='+arr([int.from_bytes(t[5:7],"little",signed=True) for t in nav])+',icons='+
@@ -255,6 +256,7 @@ def patch_marketfront(classes,apk,locale):
            static boolean gf3MarketScreen(int p){return false;}static void gf3MarketPopulate(int t,int c){}
            static void gf3MarketHit(int i){} static void gf3DrawControl(int gui,short[] c,int x,int y,int i){}}
            class GF3HiveLimits {static int owned(){return 0;}static int capacity(){return 0;}}
+           class GF3PetNames {static boolean ownsBreed(int row){return false;}}
            class h {static h[] tables;int[][] rows;int b;}
            class e {void a(byte[] b,int offset){} int d(int frame){return 0;}int e(int frame){return 0;}int f(int frame){return 0;}int g(int frame){return 0;} int frames(){return 0;} int palette(){return 0;} void setPalette(int n){} void paintScaled(javax.microedition.lcdui.Graphics g,int f,int x,int y,int z){} } class GF3HomePredator {static int markerState(){return 0;}static int markerX(){return 0;}static int markerY(){return 0;}} class GF3Doghouse {static boolean drawFixed(int gui,short[] row){return false;}} class GF3DogToys {static boolean ribbonActive(){return false;} static int visibleToy(int i){return 0;}static int slotX(int i){return 0;}static int slotY(int i){return 0;}static int quantity(int i){return 0;}static int dragToy(){return -1;}static int dragX(){return 0;}static int dragY(){return 0;}} class g {static javax.microedition.lcdui.Graphics graphics;static void openAsset(String n){} static byte[] readChunk(int i){return null;}static String formatValue(long n,int flags,String suffix){return null;}static byte[] readOffer(String name){return null;}static void writeOffer(String name,byte[] b){}static void l(){}}''',encoding='ascii')
         graphics=folder/'javax/microedition/lcdui/Graphics.java'

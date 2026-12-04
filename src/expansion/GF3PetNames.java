@@ -25,17 +25,26 @@ final class GF3PetNames {
         return names[index]==null?GF3HouseData.TEXT[8+index]:names[index];
     }
 
-    static boolean unavailable(int row) {
+    static boolean ownsBreed(int row) {
         if(row<68 || row>72 && row!=75)return false;
+        if(f.heads==null)return false;
         for(int layer=0;layer<2;layer++){
             for(f actor=f.heads[layer];actor!=null;actor=actor.next){
                 if(GF3Dogs.dog(actor) && breed(actor.y)==breed(row) &&
                         (actor.a(512) || actor.a(4096))){
-                    a.c(56);
-                    a.a(GF3HouseData.TEXT[22],GF3HouseData.TEXT[23],7);
                     return true;
                 }
             }
+        }
+        return false;
+    }
+
+    static boolean unavailable(int row) {
+        if(row<68 || row>72 && row!=75)return false;
+        if(ownsBreed(row)) {
+            a.c(56);
+            a.a(GF3HouseData.TEXT[22],GF3HouseData.TEXT[23],7);
+            return true;
         }
         return (row==71 || row==75 || GF3Doghouse.resident(null)!=null) && barnFull();
     }

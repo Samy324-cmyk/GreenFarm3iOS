@@ -10,6 +10,8 @@ final class GF3MarketFront {
     private static final int BACKGROUND_SHEET=171, CARD_SHEET=170;
     private static int tab=-1, first=-1, shelf=-1;
     private static boolean installing;
+    private static int drawingOwnedDogs;
+    private static final short[] priceVisibility=new short[6];
     private static Image billPreview,offerClock,cardPlate,pricePlate;
     private static final Image[] productImages=new Image[141];
     private static final boolean[] productAttempted=new boolean[141];
@@ -54,6 +56,54 @@ final class GF3MarketFront {
                 a.marketCount>0 && a.marketSkus[0]==3000))
             a.a(text,gui,row,x,y);
     }
+    static boolean ownedDogCard(int local) {
+        int index=local+a.ct;
+        if(local<0 || local>=6 || a.marketSkus==null || index<0 ||
+                index>=a.marketCount || index>=a.marketSkus.length)return false;
+        return (shelf==6 || tab==5 || !enabled()) && GF3PetNames.ownsBreed(a.marketSkus[index]-2000);
+    }
+
+    private static boolean screenWithCardCaptions(int phase) {
+        if(phase!=3)return a.gf3MarketScreen(phase);
+        int selected=a.marketSelected;
+        short[][] rows=a.controls[GUI];
+        int owned=0,suppress=0;
+        for(int i=0;i<6;i++) {
+            if(rows[28+14*i][10]==1 && ownedDogCard(i))owned|=1<<i;
+            if((owned&(1<<i))!=0 || i==selected && detailOpen(i)) {
+                short[] label=rows[32+14*i];
+                priceVisibility[i]=label[15];
+                label[15]=0;
+                suppress|=1<<i;
+            }
+        }
+        drawingOwnedDogs=owned;
+        boolean handled;
+        try {handled=a.gf3MarketScreen(phase);}
+        finally {
+            drawingOwnedDogs=0;
+            for(int i=0;i<6;i++)if((suppress&(1<<i))!=0)
+                rows[32+14*i][15]=priceVisibility[i];
+        }
+        if(owned!=0 && g.graphics!=null){
+            Graphics gr=g.graphics;
+            int cx=gr.getClipX(),cy=gr.getClipY(),cw=gr.getClipWidth(),ch=gr.getClipHeight();
+            try {
+                // Same horizontal market clipping band as the native cards.
+                gr.setClip(0,41,480,719);
+                for(int i=0;i<6;i++)if((owned&(1<<i))!=0 && !(i==selected && infoOpen(i))){
+                    short[] label=rows[32+14*i];
+                    short pos=label[2],width=label[5],align=label[9],vis=label[15];
+                    try {
+                        label[2]=rows[31+14*i][2]; label[5]=153; label[9]=1; label[15]=1;
+                        a.a(GF3MarketRows.ownedDog,GUI,32+14*i,0,0);
+                    }finally{label[2]=pos;label[5]=width;label[9]=align;label[15]=vis;}
+                }
+            }finally{gr.setClip(cx,cy,cw,ch);}
+        }
+        return handled;
+    }
+
     private static boolean infoOpen(int local) {
         // The native blue i button uses the stock selection and visibility
         // state. In particular, merely scrolling or viewing a locked item
@@ -294,6 +344,7 @@ final class GF3MarketFront {
             // Android 4.2.1 cg.hf hides the selected price plate, currency,
             // and locked badge while showing the production rows.
             if((part==3 || part==5 || part==12) && detailOpen(local))return;
+            if((part==5 || part==12) && (drawingOwnedDogs&(1<<local))!=0)return;
             if(drawCardPlate(control,x,y,part))return;
         }
         if(gui==GUI && tab==5 && a.a()==7 && index>=28 && index<112 &&
@@ -538,16 +589,7 @@ final class GF3MarketFront {
     static boolean screen(int phase) {
         if(phase==0 || phase==1)loadCardArt();
         if(phase==0) {tab=first=shelf=-1;}
-        boolean handled;
-        if(phase==3 && detailOpen(a.marketSelected)) {
-            // The native price caption is rendered separately from its plate.
-            short[] caption=a.controls[GUI][32+14*a.marketSelected];
-            short visible=caption[15];
-            try {
-                caption[15]=0;
-                handled=a.gf3MarketScreen(phase);
-            } finally {caption[15]=visible;}
-        } else handled=a.gf3MarketScreen(phase);
+        boolean handled=screenWithCardCaptions(phase);
         // Android's first plot purchase goes through the crop family first
         // (TF 41, 42). The original MIDP uses stage 41 for the second touch.
         if(phase==2 && a.C==41 && a.a()==7 && first!=9 && shelf!=9)
