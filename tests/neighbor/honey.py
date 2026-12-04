@@ -54,6 +54,7 @@ def main():
     lines=(out/'run.log').read_text('latin1').splitlines()
     print('\n'.join(line for line in lines if line.startswith('HONEY')))
     markers=['HONEY_TIMERS_OK'] if args.timers else [] if args.guard_only else ['HONEY_SAVE_OK' if args.save else 'HONEY_OK']
+    if not (args.reload_from or args.guard_only or args.timers):markers.append("HONEY_TIMER_ARROW_OK")
     if args.predator:
         markers.append('HONEY_PREDATOR_OK')
         if not args.save: markers.append('HONEY_RAIDS_RESUME_OK' if args.guard_only else 'HONEY_PROTECTION_ENDED_OK')

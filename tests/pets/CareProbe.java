@@ -106,6 +106,46 @@ final class CareProbe {
                 throw new AssertionError("touch feed "+ate+" hunger="+flag(dog,4)+" stock="+count(feedType)
                                          +" clip="+clip(dog)+" cloud="+moodFrame(dog));
             System.out.println("CARE_TOUCH_FEED_OK clip=24 toyCloud=21 debit="+cost);
+        } else if(stage.equals("roam")) {
+            if(dog==null)dog=place(70);
+            int sx,sy;
+            synchronized(Class.forName("GF3Presentation",false,loader)) {
+                method(dogs,"setStats",void.class,actor,int.class,int.class,int.class)
+                    .invoke(null,dog,initialXp,9,1);
+                method(dogs,"refreshMood",void.class,actor).invoke(null,dog);
+                Method idle=method(dogs,"idleMotion",int.class,actor);
+                Method state=method(dogs,"state",void.class,actor,int.class);
+                int queued=0;
+                for(int i=0;i<2000;i++) {
+                    state.invoke(null,dog,0);
+                    int result=(Integer)idle.invoke(null,dog);
+                    if(result==50) {
+                        queued++;
+                        if((Integer)idle.invoke(null,dog)!=0)throw new AssertionError("Idle walk queued twice");
+                    }
+                }
+                if(queued<300 || queued>500)throw new AssertionError("Wrong frequency of idle walk " + queued);
+                sx=stat(dog,"r");sy=stat(dog,"s");
+                // Start on a naturally selected walk roll to avoid waiting
+                // for several full idle animation cycles in the smoke test.
+                for(int attempt=0;attempt<80 && !(Boolean)get(dog,"gf3PetRoam",boolean.class);attempt++)
+                    method(actor,"i",void.class,int.class).invoke(dog,0);
+                if(!(Boolean)get(dog,"gf3PetRoam",boolean.class))
+                    throw new AssertionError("No idle walk scheduled");
+                System.out.println("CARE_ANDROID_IDLE_ROLL_OK queued="+queued+"/2000");
+
+            }
+            long end=System.currentTimeMillis()+55000;
+            while(System.currentTimeMillis()<end) {
+                if(stat(dog,"D")==1 && (sx!=stat(dog,"r") || sy!=stat(dog,"s"))
+                        && (clip(dog)==3 || clip(dog)==4)) {
+                    System.out.println("CARE_ROAM_OK x="+sx+"->"+stat(dog,"r")+" y="+sy+"->"+stat(dog,"s")
+                                        +" clip="+clip(dog));
+                    return;
+                }
+                Thread.sleep(40);
+            }
+            throw new AssertionError("Owned dog did not naturally walk with its compass clip");
         } else if(stage.equals("livestock")) {
             synchronized(Class.forName("GF3Presentation",false,loader)) {
                 Object chicken=place(5);

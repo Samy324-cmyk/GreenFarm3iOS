@@ -104,7 +104,7 @@ final class GF3Hive {
         } else if (actor.D == 5) {
             if(!GF3HoneyTutorial.canSmoke())return;
             actor.h(6);
-            a.c(32);
+            GF3FarmAudio.original(31);
         }
     }
 

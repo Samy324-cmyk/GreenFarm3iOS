@@ -13,6 +13,7 @@ from .visit_predators import _controls
 
 def patch_honey_tutorial(classes,apk):
     game=ClassFile(classes['a.class'])
+    expose(game,game.methods,{('fU','()V')})
     expose(game,game.fields,{('dW','I'),('d','Lf;')})
     entry(game,'D','(I)Z','gf3HoneyFarm','farm','(I)Z',b'\x1a','GF3HoneyTutorial')
     entry(game,'s','(I)Z','gf3HoneyInventory','inventory','(I)Z',b'\x1a','GF3HoneyTutorial')
@@ -43,7 +44,7 @@ def patch_honey_tutorial(classes,apk):
           static f c,selected; static e[] assets; static int a(){return 0;}static boolean h(int id){return false;}
           static short[][][] controls; static void a(int gui,short[] item,int x,int y,int idx){}
           static boolean gf3HoneyInventory(int phase){return false;}
-          static boolean gf3HoneyFarm(int e){return false;}static void a(f target,int x,int y){}
+          static boolean gf3HoneyFarm(int e){return false;}static void a(f target,int x,int y){} static void fU(){} static void c(){}
           static void a(String text,int portrait,int pose){} static void a(boolean v,f t){}static void a(int screen){}
           static int objective(int id,int count,int event,boolean flag){return 0;}
           static int g(int t,int n){return 0;}static boolean stock(int t,int p,int v){return false;}}

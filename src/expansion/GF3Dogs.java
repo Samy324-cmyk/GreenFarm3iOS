@@ -38,7 +38,7 @@ final class GF3Dogs {
         // s1.t0 reads the flag to select the original idle clip 24.
         boolean tired=!puppy(x) && happiness(x)<=5 && pending(x)==0;
         boolean changed=tired!=x.a(TIRED);
-        if(tired)x.k(TIRED);
+        if(tired){x.k(TIRED);x.gf3PetRoam=false;}
         else clearMood(x);
         if(tired && !x.a(HUNGER) && !x.a(256) && x.gf3PetPrompt!=MOOD_CLOUD){
             bubble(x,MOOD_CLOUD);x.gf3PetPrompt=MOOD_CLOUD;
@@ -64,10 +64,42 @@ final class GF3Dogs {
 
     static void state(f x,int state){
         if(state!=0 || !dog(x) || x.a==null)return;
-        int roll=g.c(1,100);
+        int roll=g.c(0,100);
+        x.gf3PetRoam=!puppy(x) && !x.a(TIRED) && roll<20;
         int clip=puppy(x)?(roll<70?5:7):roll<40?0:roll<60?2:roll<80?22:23;
         if(!puppy(x) && x.a(TIRED))clip=24;
         x.a.b(clip,clip==22 || clip==23?g.c(1,3):g.c(1,5));
+    }
+    static boolean idleReady(f x){
+        // Android dispatches the queued walk on the next idle tick, before
+        // looking for the current animation to finish and rolling again.
+        if(dog(x) && x.gf3PetRoam && a.F==0 && a.C==-1 && a.currentScreen()==17
+                && x.a(512) && !x.a(4096) && pending(x)==0) {
+            x.gf3PetRoam=false;
+            int[] point={x.r,x.s}, cell=new int[2];
+            a.c(point,cell);
+            // Android cf.kJ / s1.A0 retry a blocked candidate up to 50 times.
+            for(int trial=0;trial<=50;trial++) {
+                int cx=cell[0]+g.c(-4,4),cy=cell[1]+g.c(-4,4);
+                if(cx==cell[0] && cy==cell[1] || GF3Enclosures.roamBlocked(x,cx,cy))continue;
+                cell[0]=cx;cell[1]=cy;
+                a.d(cell,point);
+                x.i(point[0],point[1]);
+                return false;
+            }
+            x.i(0);
+            return false;
+        }
+        return x.a.finished();
+    }
+    static int idleMotion(f x){
+        if(!dog(x))return g.c(0,100);
+        // The original adult gets a queued walk on 0–19 and does not also
+        // take the native livestock branch. A queued adult's walk is consumed
+        // by idleReady; this gate handles eligibility if the scene changed.
+        boolean move=x.gf3PetRoam;
+        x.gf3PetRoam=false;
+        return move?50:0;
     }
     static void normalize(f x){
         if(!dog(x))return;

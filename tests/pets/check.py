@@ -40,9 +40,9 @@ def main():
     ready=(bench/'verify-reload.txt').read_text(encoding='utf-8').splitlines()[0]+'\n'
     first=(ready+'petscreen 17\npetcollar\npetscreen 49\n'+edit+
            'shot nombre\ntouch 60 661\npetscreen 19\nshot confirmado\n'
-           'touch 68 598\npetscreen 17\npetcheck\nquit\n')
+           'touch 52 608\npetscreen 17\npetcheck\nquit\n')
     previous=bench/'fixtures/level3'
-    stages=[('edit',first),('reload',ready+'petscreen 17\npetcheck\nshot granja\nquit\n')]
+    stages=[('edit',first),('reload',ready+'wait 800\ntouch 43 608\nwait 500\npetcheck\nshot granja\nquit\n')]
     if args.lesson or args.lesson_from:
         stages=[('gifts',ready+'petscreen 17\nlesson seed\nlesson house\nshot caseta\nlesson ball\n'
                        'shot pelota\nclose\nwait 550\nquit\n'),

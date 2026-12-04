@@ -178,8 +178,15 @@ final class HoneyProbe {
             dialog(1061);
             waitFor(1066,17);Thread.sleep(1100);
             actorTap(colony);
-            waitFor(1067,17);ui(1,3);
+            waitFor(1067,17);Thread.sleep(100);
+            if((Integer)field(game,null,"aP",int.class)!=0 || (Integer)field(game,null,"aQ",int.class)!=220 ||
+               (Integer)field(game,null,"aR",int.class)!=-50 || field(game,null,"b",actor)!=null)
+                throw new AssertionError("Growth tutorial arrow did not move from hive to the APK timer action");
+            System.out.println("HONEY_TIMER_ARROW_OK target=button position=220,-50");
+            ui(1,3);
             dialog(1068);
+            if((Integer)field(game,null,"aP",int.class)!=-1)
+                throw new AssertionError("Timer action arrow survived tutorial transition");
             waitFor(1069,17);
         } else if(action.equals("harvest")) {
             for(int i=0;i<6 && stage()==1069 && n(colony,"D")==3;i++) {

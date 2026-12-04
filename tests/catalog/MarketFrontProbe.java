@@ -162,6 +162,15 @@ final class MarketFrontProbe {
         int count=(Character)MarketProbe.field(game,null,"c",char.class);
         if(count!=expectedRow.length-2 || !Arrays.equals(Arrays.copyOf(actual,count),Arrays.copyOfRange(expectedRow,2,expectedRow.length)))
             throw new AssertionError("Live SKU mismatch for "+id+": "+Arrays.toString(actual));
+        if(integer(game,"ct")==0){
+            for(int card=0;card<Math.min(4,count);card++){
+                int[] bounds=rect(28+14*card);
+                int[] expectedBounds={42+182*card,200,160,200};
+                if(!Arrays.equals(bounds,expectedBounds))
+                    throw new AssertionError("Android card frame mismatch: "+Arrays.toString(bounds)
+                        +" wanted "+Arrays.toString(expectedBounds));
+            }
+        }
         System.out.println("SHOP shelf="+id+" ids="+Arrays.toString(Arrays.copyOf(actual,count)));
     }
     private static void product(String command)throws Exception {
@@ -171,14 +180,23 @@ final class MarketFrontProbe {
         int[] live=(int[])MarketProbe.field(game,null,"V",int[].class);
         int index=-1;
         for(int i=0;i<live.length;i++)if(live[i]==wantSku){index=i;break;}
-        if(index>=6)scroll();
-        int local=index-integer(game,"ct");
+        if(index<0)throw new AssertionError("Product SKU missing "+wantSku);
+        int local=-1;
+        for(int attempt=0;attempt<5;attempt++){
+            local=index-integer(game,"ct");
+            if(local>=0 && local<6){
+                int[] button=rect(41+14*local);
+                int center=button[0]+button[2]/2;
+                if(center>=42 && center<760)break;
+            }
+            scroll();
+        }
         if(index<0 || local<0 || local>=6)throw new AssertionError("Product card not visible "+wantSku);
         int actual=(Integer)MarketProbe.method(front,"visibleProduct",int.class,int.class).invoke(null,local);
         if(actual!=wantProduct)throw new AssertionError(wantSku+" produces "+actual+", expected "+wantProduct);
         if(wantProduct>0) {
             short[][] controls=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2];
-            short[] card=controls[28+14*local],stat=controls[34+14*local];
+            short[] card=controls[28+14*local],stat=controls[34+14*local],price=controls[31+14*local];
             int secondary=(Integer)MarketProbe.method(front,"secondaryProduct",int.class,int.class).invoke(null,local);
             int expectedSecondary=wantSku==2052?3:0;
             if(secondary!=expectedSecondary)throw new AssertionError("Bad secondary product "+secondary+" on "+wantSku);
@@ -187,12 +205,21 @@ final class MarketFrontProbe {
                 // The old code painted in these preview/title positions.
                 assertArt(wantSku,wantProduct,479-(card[3]+45),card[2]+18,false);
                 if(secondary>0)assertArt(wantSku,secondary,479-(card[3]+75),card[2]+18,false);
+                if(wantSku==2004 || wantSku==2052)assertPricePlate(price,true);
                 hit(rect(41+14*local));
                 if(integer(game,"cs")!=local || stat[10]!=1)
                     throw new AssertionError("i did not open for "+wantSku+" cursor="+integer(game,"cs")+" local="+local);
                 assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+(animal?13:82),true);
                 if(secondary>0)assertArt(wantSku,secondary,479-(stat[3]+103),stat[2]+13,true);
-                hit(rect(41+14*local));
+                if(wantSku==2004 || wantSku==2052)assertPricePlate(price,false);
+                Method wallet=MarketProbe.method(game,"d",int.class);
+                int before=(Integer)wallet.invoke(null);
+                // An unlocked expanded item must not buy when the now-hidden
+                // purchase plate is tapped.
+                if(wantSku==2004 && round==1)tap(479-price[3]-20,price[2]+112);
+                else hit(rect(41+14*local));
+                if((Integer)wallet.invoke(null)!=before || (Integer)MarketProbe.method(game,"a",int.class).invoke(null)!=7)
+                    throw new AssertionError("Closing i charged the wallet or opened placement");
                 if(integer(game,"cs")==local && stat[10]==1)
                     throw new AssertionError("i did not close for "+wantSku);
                 assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+(animal?13:82),false);
@@ -201,6 +228,14 @@ final class MarketFrontProbe {
             System.out.println("SHOP_INFO_TOGGLED sku="+wantSku+" count=2");
         }
         System.out.println("SHOP_PRODUCTION sku="+wantSku+" product="+actual);
+    }
+
+    private static void assertPricePlate(short[] price,boolean visible) {
+        PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+        int row=price[2]+141,col=479-price[3]-18,pixel;
+        synchronized(lcd){pixel=lcd.getDataBuffer()[row*480+col]&0xffffff;}
+        if((pixel==0xb88734)!=visible)
+            throw new AssertionError("Price plate visibility: got "+Integer.toHexString(pixel)+" expected visible="+visible);
     }
 
     private static void assertArt(int sku,int product,int xCenter,int yCenter,boolean present)throws Exception {

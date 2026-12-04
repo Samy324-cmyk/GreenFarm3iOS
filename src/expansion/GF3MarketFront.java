@@ -7,10 +7,10 @@ import java.io.IOException;
 /** Android's animal, pet, and field subcategories over the original MIDP purchase handlers. */
 final class GF3MarketFront {
     private static final int GUI=2, PET_BUTTON=122, PET_ACTIVE=123, PET_ICON=124, TAG=64;
-    private static final int BACKGROUND_SHEET=171;
+    private static final int BACKGROUND_SHEET=171, CARD_SHEET=170;
     private static int tab=-1, first=-1, shelf=-1;
     private static boolean installing;
-    private static Image billPreview,offerClock;
+    private static Image billPreview,offerClock,cardPlate,pricePlate;
     private static final Image[] productImages=new Image[141];
     private static final boolean[] productAttempted=new boolean[141];
 
@@ -47,6 +47,9 @@ final class GF3MarketFront {
         // must never put a production badge on its closed preview.
         return local>=0 && local<6 && local==a.marketSelected
             && a.controls[GUI][34+14*local][10]==1;
+    }
+    private static boolean detailOpen(int local) {
+        return infoOpen(local) && visibleStats(local)!=null;
     }
     private static boolean expandedAnimal(int local) {
         int[] stats=visibleStats(local);
@@ -241,6 +244,17 @@ final class GF3MarketFront {
             }
         }finally{gr.setClip(cx,cy,cw,ch);}
     }
+    private static boolean drawCardPlate(short[] row,int x,int y,int part) {
+        if((part!=0 && part!=3) || row[10]!=1 || row[5]!=CARD_SHEET || g.graphics==null)return false;
+        try {
+            if(part==0 && cardPlate==null)cardPlate=Image.createImage("/gf3-market-card.png");
+            if(part==3 && pricePlate==null)pricePlate=Image.createImage("/gf3-market-price.png");
+            Image plate=part==0?cardPlate:pricePlate;
+            g.graphics.drawImage(plate,480-row[3]-y-(part==0?200:46),row[2]+x,0);
+            return true;
+        }catch(IOException missing){return false;}
+    }
+
     static void drawControl(int gui,short[] control,int x,int y,int index) {
         if(GF3Doghouse.drawFixed(gui,control))return;
         if(gui==1 && index==9 && GF3HomePredator.markerState()!=0){
@@ -251,6 +265,13 @@ final class GF3MarketFront {
             try{control[2]=(short)mx;control[3]=(short)my;a.gf3DrawControl(gui,control,x,y,index);}
             finally{control[2]=ox;control[3]=oy;}
             return;
+        }
+        if(gui==GUI && index>=28 && index<112) {
+            int local=(index-28)/14,part=(index-28)%14;
+            // Android 4.2.1 cg.hf hides the selected price plate, currency,
+            // and locked badge while showing the production rows.
+            if((part==3 || part==5 || part==12) && detailOpen(local))return;
+            if(drawCardPlate(control,x,y,part))return;
         }
         if(gui==GUI && tab==5 && a.a()==7 && index>=28 && index<112 &&
                 a.controls!=null && a.controls[GUI]!=null) {
@@ -308,15 +329,11 @@ final class GF3MarketFront {
                     if(expandedAnimal(local)) {
                         drawProduct(control,x,y,stats[1],13,13);
                         if(stats[3]>0 && stats[4]>0) {
-                            // APK panel 2 controls 49/55 are separated by 90px
-                            // along the stat column; retain the native text style.
+                            // APK controls 49/55 are separated by 90 px.
                             drawProduct(control,x,y,stats[3],13,103);
                             short[] label=a.controls[GUI][index+1];
                             short oldY=label[3];
                             try {
-                                // The stock caption renderer ignores its fourth
-                                // coordinate argument; move its layout origin
-                                // only during this extra, synchronous draw.
                                 label[3]=(short)(oldY+90);
                                 a.a(Integer.toString(stats[4]),GUI,index+1,x,y);
                             } finally {label[3]=oldY;}
@@ -483,9 +500,29 @@ final class GF3MarketFront {
         a.gf();a.H(GUI);
     }
 
+    private static void loadCardArt() {
+        if(a.assets!=null && a.assets.length>CARD_SHEET && a.assets[CARD_SHEET]==null) {
+            g.openAsset("/gf3-market-ui");
+            e sheet=new e();
+            try {sheet.a(g.readChunk(0),0);}
+            finally {g.l();}
+            a.assets[CARD_SHEET]=sheet;
+        }
+    }
+
     static boolean screen(int phase) {
+        if(phase==0 || phase==1)loadCardArt();
         if(phase==0) {tab=first=shelf=-1;}
-        boolean handled=a.gf3MarketScreen(phase);
+        boolean handled;
+        if(phase==3 && detailOpen(a.marketSelected)) {
+            // The native price caption is rendered separately from its plate.
+            short[] caption=a.controls[GUI][32+14*a.marketSelected];
+            short visible=caption[15];
+            try {
+                caption[15]=0;
+                handled=a.gf3MarketScreen(phase);
+            } finally {caption[15]=visible;}
+        } else handled=a.gf3MarketScreen(phase);
         // Android's first plot purchase goes through the crop family first
         // (TF 41, 42). The original MIDP uses stage 41 for the second touch.
         if(phase==2 && a.C==41 && a.a()==7 && first!=9 && shelf!=9)
@@ -536,6 +573,7 @@ final class GF3MarketFront {
         if(phase==5) {
             tab=first=shelf=-1;
             if(a.assets.length>BACKGROUND_SHEET) a.assets[BACKGROUND_SHEET]=null;
+            if(a.assets.length>CARD_SHEET) a.assets[CARD_SHEET]=null;
         }
         return handled;
     }
@@ -555,6 +593,11 @@ final class GF3MarketFront {
                 installing=true;
                 try {a.c(61);open(i==PET_BUTTON?4:i==14?5:i-10);}
                 finally {installing=false;}
+                return;
+            }
+            if(i>=28 && i<112 && (i-28)%14==0 && detailOpen((i-28)/14)) {
+                // Do not let tapping an information-only card buy the item.
+                a.ae(-1);
                 return;
             }
             if(tab==5 && offerHit(i))return;

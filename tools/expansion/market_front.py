@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 
 from tools.media import read_groups,write_groups
-from .wheel_art import rgba_frame, resize_parts, shop_bill, offer_clock, single
-from tools.sprites import shards
+from .wheel_art import rgba_frame, resize_parts, shop_bill, offer_clock, single, stretched
+from tools.sprites import convert_sprite, shards
 from tools.mexican_spanish import adapt
 from tools.timing.classfile import ClassFile,convert_helper,pack_code,u2
 from tools.world import entries,labels,pack,table
@@ -38,6 +38,38 @@ def align_tabs(rows,android_rows):
             if row[0]!=205 or reference[0]!=205:
                 raise ValueError('Unexpected market navigation control')
             row[3:7]=reference[3:7]
+            rows[index]=bytes(row)
+
+
+def align_card_controls(rows,android_rows):
+    """Copy corresponding APK card origins without importing new input handlers."""
+    # The APK has 26 controls per card; this port uses 14. The extra
+    # controls that handle social/real-money features are intentionally not mapped.
+    tally=bytearray(rows[27])
+    if tally[0]!=204 or android_rows[36][0]!=204:
+        raise ValueError('Unexpected capacity tally control')
+    tally[3:7]=android_rows[36][3:7]
+    rows[27]=bytes(tally)
+    parts=(37,38,41,42,44,48,49,50,51,52,53,54,57,58)
+    for card in range(6):
+        for part,source in enumerate(parts):
+            index=28+14*card+part
+            row=bytearray(rows[index])
+            reference=android_rows[source+26*card]
+            if row[0]!=reference[0]:
+                raise ValueError(f'Unexpected card control type {card}/{part}')
+            row[3:7]=reference[3:7]
+            if part==4:
+                # Native text still uses the legacy caption style; keep its
+                # relative inset from the card center rather than importing a
+                # different APK text renderer.
+                left=int.from_bytes(rows[28+14*card][3:5], 'little', signed=True)
+                row[3:5]=(left+49).to_bytes(2,'little',signed=True)
+            if part in (0,3,5,12,13):
+                # Preserve existing object/event references; only the market's
+                # shared artwork is loaded in the local UI bank.
+                row[8]=170
+                row[9]=reference[9]
             rows[index]=bytes(row)
 
 
@@ -127,6 +159,12 @@ def patch_marketfront(classes,apk,locale):
             raise ValueError(f'Non-contiguous original shelf {category}')
         items.append([row for _,row in ordered])
     production,product_art=production_cards(data,apk,shops,items)
+    source=[b for group in shards(apk,prefix+'11').values() for b in group]
+    product_art['gf3-market-ui']=pack([convert_sprite(source[20])])
+    for name,frame,width,height in (('card',6,172,200),('price',14,153,46)):
+        # APK modules use nine-slice fills. Precompose these two static
+        # frames so the MIDP renderer need not understand the fill transform.
+        product_art['gf3-market-'+name+'.png']=single(stretched(rgba_frame(source[20],frame),width,height))
     cash_labels=[]
     for amount in range(3,11):
         name=str(amount)+" billetes"
@@ -139,6 +177,7 @@ def patch_marketfront(classes,apk,locale):
     mobile=_controls(entries(apk.read(prefix+'10'))[2],True)
     if len(old)!=122 or len(mobile)!=213:raise ValueError('Unexpected shop panel')
     align_tabs(old,mobile)
+    align_card_controls(old,mobile)
     for idx in (14,20,26):
         control=bytearray(mobile[idx]);del control[10]
         control[13]=control[26]=0;old.append(control)
@@ -158,7 +197,7 @@ def patch_marketfront(classes,apk,locale):
     reserve_ui_sheets(game)
     limits=hive_limits(game,apk)
     expose(game,game.fields,{('cu','I'),('cv','I'),('cw','I'),('ct','I'),('bR','I'),('b','[Le;'),('V','[I'),('c','C'),('N','[I'),('cs','I')})
-    expose(game,game.methods,{('ad','(I)V'),('u','(I)V'),('af','(I)V'),('d','()I'),('e','()I'),('f','()I'),('g','(I)V'),('h','(I)V'),('c','(Z)V')})
+    expose(game,game.methods,{('ad','(I)V'),('ae','(I)V'),('u','(I)V'),('af','(I)V'),('d','()I'),('e','()I'),('f','()I'),('g','(I)V'),('h','(I)V'),('c','(Z)V')})
     # Replace only the selected card's formatted draw value, never the
     # economy table or the native purchase handlers which can read it.
     def field(name,desc):
@@ -185,7 +224,7 @@ def patch_marketfront(classes,apk,locale):
            static void giveCoins(int n){}static void giveBills(int n){}static void saveFarm(boolean force){}
            static boolean i(int row){return false;}static int a(){return 0;}static void c(int s){}
            static void a(String text,int gui,int row,int x,int y){}
-           static void gf(){}static void H(int gui){}static void ad(int i){}static void af(int i){}static void u(int i){}
+           static void gf(){}static void H(int gui){}static void ad(int i){}static void ae(int i){}static void af(int i){}static void u(int i){}
            static boolean gf3MarketScreen(int p){return false;}static void gf3MarketPopulate(int t,int c){}
            static void gf3MarketHit(int i){} static void gf3DrawControl(int gui,short[] c,int x,int y,int i){}}
            class GF3HiveLimits {static int owned(){return 0;}static int capacity(){return 0;}}

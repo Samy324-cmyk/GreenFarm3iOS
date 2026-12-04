@@ -134,12 +134,20 @@ final class GF3HoneyTutorial {
                 hive=colony();
                 if(hive==null) break;
                 if(!growing) {hive.h(2);growing=true;}
-                focus(hive);
-                if(hive.D==3) {a.a(false,null);go(1068);}
-                else if(a.selected==hive) {
+                if(hive.D==3) {
+                    a.c();a.a(false,null);go(1068);
+                } else if(a.selected==hive) {
                     hive.K=0;
                     a.captions[1][5]="0";
                     if(stage==1066) go(1067);
+                    // Both Android releases switch to the timer action at
+                    // (220,-50), instead of leaving the arrow on the hive.
+                    if(!focused){a.fU();focused=true;}
+                } else {
+                    // The player or a restore can close the timer; guide
+                    // them back to the same hive without resetting production.
+                    if(stage==1067)go(1066);
+                    focus(hive);
                 }
                 break;
             case 1068: if(line(12350)) go(1069);break;
