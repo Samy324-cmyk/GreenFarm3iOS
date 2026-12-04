@@ -57,7 +57,7 @@ def patch_dogs(f_class, javac='javac'):
         static f a(int t,int l,int[] p){return null;} void a(int x,int y,int t,int d,boolean collect,int n){}
         void i(int s){} void i(int x,int y){} void j(int flags){} void k(int flags){} void l(int flags){} void gf3NativePrompt(int flag){} void H(){} void r(){} boolean gf3AnimalTouch(){return false;}
         void gf3Link(f prompt){} void gf3Mature(){} void gf3NativeCare(){} } class k {boolean finished(){return false;}int clip(){return 0;}void b(int i,int n){}} class a {static int F,C;static int currentScreen(){return 0;}static void c(int[] a,int[] b){}static void d(int[] a,int[] b){}static int b(int i,int n,int action){return 0;}static int stock(int feed){return 0;}static void c(int sound){}}
-        class GF3PetLevel {static void queue(f pet,int reward){}}
+        class GF3PetLevel {static void queue(f pet,int level,int reward){}}
         class GF3Enclosures {static boolean roamBlocked(f a,int x,int y){return false;}}
         class g {static int c(int a,int b){return a;}} class GF3FarmAudio {static void original(int cue){}}""",encoding='ascii')
         subprocess.run([javac,'--release','8','-g:none','-d',str(folder),str(stub),str(source)],check=True)

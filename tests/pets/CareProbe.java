@@ -2,6 +2,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Array;
 import org.recompile.mobile.Mobile;
 import org.recompile.mobile.MobilePlatform;
+import org.recompile.mobile.PlatformImage;
 
 /** Seed an owned beagle, then feed it through the live touchscreen. */
 final class CareProbe {
@@ -45,6 +46,25 @@ final class CareProbe {
         set(animal,8);set(animal,512);
         return animal;
     }
+    private static void petLevelIcon(Class<?> popup,java.awt.image.BufferedImage screenshot,int i,int x,int y) throws Exception {
+        try(java.io.InputStream stream=popup.getResourceAsStream("/gf3-pet-level-"+i+".png")){
+            if(stream==null)throw new AssertionError("Missing original pet level icon "+i);
+            java.awt.image.BufferedImage icon=javax.imageio.ImageIO.read(stream);
+            int matching=0,opaque=0;
+            for(int py=0;py<icon.getHeight();py++)for(int px=0;px<icon.getWidth();px++){
+                int q=icon.getRGB(px,py),p=screenshot.getRGB(x+px,y+py);
+                if((q>>>24)!=255)continue;
+                opaque++;
+                if(Math.abs((q&255)-(p&255))<=2 &&
+                        Math.abs((q>>8&255)-(p>>8&255))<=2 &&
+                        Math.abs((q>>16&255)-(p>>16&255))<=2)matching++;
+            }
+            if(opaque==0 || matching*3<opaque*2)
+                throw new AssertionError("Original pet level icon "+i+" visible pixels "+matching+"/"+opaque);
+            System.out.println("HOME_PET_LEVEL_ICON index="+i+" pixels="+matching+"/"+opaque);
+        }
+    }
+
     static void run(String stage)throws Exception {
         ClassLoader loader=Mobile.getPlatform().loader;
         game=Class.forName("a",true,loader);actor=Class.forName("f",true,loader);
@@ -78,7 +98,14 @@ final class CareProbe {
                 if(count(feedType)!=cost)throw new AssertionError("No dog feed in the silo");
                 System.out.println("CARE_HUNGER_OK cloud=19 emptySiloNoChew=true");
             }
-        } else if(stage.equals("feed")) {
+        } else if(stage.equals("feed") || stage.equals("feed-level2")) {
+            boolean level2=stage.equals("feed-level2");
+            if(level2){
+                initialXp=26;
+                synchronized(Class.forName("GF3Presentation",false,loader)) {
+                    method(dogs,"setStats",void.class,actor,int.class,int.class,int.class).invoke(null,dog,26,3,1);
+                }
+            }
             long end=System.currentTimeMillis()+18000;
             for(int attempt=0;attempt<3 && flag(dog,4);attempt++) {
                 Class<?> sheet=Class.forName("e",true,loader);
@@ -99,13 +126,41 @@ final class CareProbe {
             boolean ate=false;
             while(System.currentTimeMillis()<end){
                 if(stat(dog,"D")==3)ate=true;
-                if(!flag(dog,4) && stat(dog,"D")==0 && moodFrame(dog)==21 && (Integer)method(dogs,"xp",int.class,actor).invoke(null,dog)>initialXp)break;
+                if(!flag(dog,4) && stat(dog,"D")==0 && (level2 || moodFrame(dog)==21) && (Integer)method(dogs,"xp",int.class,actor).invoke(null,dog)>initialXp)break;
                 Thread.sleep(45);
             }
-            if(!ate || flag(dog,4) || count(feedType)!=0 || clip(dog)!=24 || moodFrame(dog)!=21)
+            if(!ate || flag(dog,4) || count(feedType)!=0 || clip(dog)!=24 || (!level2 && moodFrame(dog)!=21))
                 throw new AssertionError("touch feed "+ate+" hunger="+flag(dog,4)+" stock="+count(feedType)
                                          +" clip="+clip(dog)+" cloud="+moodFrame(dog));
             System.out.println("CARE_TOUCH_FEED_OK clip=24 toyCloud=21 debit="+cost);
+            if(level2){
+                Class<?> popup=Class.forName("GF3PetLevel",false,loader);
+                long timeout=System.currentTimeMillis()+5000;
+                while((MarketProbe.field(popup,null,"active",actor)!=dog ||
+                       !(Boolean)MarketProbe.field(popup,null,"entered",boolean.class)) &&
+                      System.currentTimeMillis()<timeout) Thread.sleep(35);
+                if(MarketProbe.field(popup,null,"active",actor)!=dog ||
+                        !(Boolean)MarketProbe.field(popup,null,"entered",boolean.class) ||
+                        (Integer)MarketProbe.field(popup,null,"level",int.class)!=2 ||
+                        (Integer)MarketProbe.field(popup,null,"bills",int.class)!=3 ||
+                        (Integer)method(dogs,"xp",int.class,actor).invoke(null,dog)!=36)
+                    throw new AssertionError("Native level 2 popup missing or wrong reward");
+                Thread.sleep(230);
+                PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+                java.awt.image.BufferedImage frame=new java.awt.image.BufferedImage(480,800,java.awt.image.BufferedImage.TYPE_INT_RGB);
+                synchronized(lcd){frame.setRGB(0,0,480,800,lcd.getDataBuffer(),0,480);}
+                javax.imageio.ImageIO.write(frame,"png",new java.io.File("mascota-nivel-2.png"));
+                petLevelIcon(popup,frame,0,249,561);
+                petLevelIcon(popup,frame,1,217,535);
+                Thread.sleep(650);
+                MobilePlatform.pointerPressed(68,563);Thread.sleep(110);MobilePlatform.pointerReleased(68,563);
+                while(MarketProbe.field(popup,null,"active",actor)!=null && System.currentTimeMillis()<timeout)
+                    Thread.sleep(35);
+                if(MarketProbe.field(popup,null,"active",actor)!=null ||
+                        (Integer)method(game,"a",int.class).invoke(null)!=17)
+                    throw new AssertionError("Native pet upgrade modal did not return to farm");
+                System.out.println("CARE_LEVEL2_OK xp=36 bills=3 originalPixels=yes");
+            }
         } else if(stage.equals("roam")) {
             if(dog==null)dog=place(70);
             int sx,sy;

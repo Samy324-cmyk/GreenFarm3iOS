@@ -58,7 +58,7 @@ def main():
         markers=['HOME_ADOPTION_OFFER','HOME_ADOPTED']
         if full_adoption:
             markers+=['HOME_DOG_FEED_NORMAL_SECONDS=120','HOME_DOG_FEED_RECIPE_OK','HOME_DOG_FEED_GIFTS_OK',
-                      'HOME_DOG_FEED_QUEUE_OK','HOME_DOG_FEED_PICKUP_OK','HOME_PET_LEVEL_OK','HOME_PUPPY_GROWN','HOME_OK','HOME_REWARD_CLAIMED']
+                      'HOME_DOG_FEED_QUEUE_OK','HOME_DOG_FEED_PICKUP_OK','HOME_PUPPY_NO_LEVEL_MODAL','HOME_PUPPY_GROWN','HOME_OK','HOME_REWARD_CLAIMED']
     elif args.pet_level_reload:
         commands='wait 6500\nhome pet-level-reload\nquit\n'
         markers=['HOME_PET_LEVEL_RELOAD_OK']

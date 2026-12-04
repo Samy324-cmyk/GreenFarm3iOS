@@ -2,26 +2,26 @@ import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
 import java.io.IOException;
 
-/** First pet-care upgrade, using Android dialog controls and the resident's sprite sheet. */
+/** Pet-care level-up, using Android dialog controls and the resident's sprite sheet. */
 final class GF3PetLevel {
     private static final int GUI=4;
     private static f pending;
     private static f active;
-    private static int pendingBills,bills;
+    private static int pendingLevel,pendingBills,level,bills;
     private static k preview, confetti;
     private static boolean entered;
     private static final Image[] icons=new Image[2];
     private static final int[] chrome={5,8,11};
     private static final int[] savedXY=new int[6];
 
-    static void queue(f pet,int reward) {
+    static void queue(f pet,int newLevel,int reward) {
         pending=pet;
-        pendingBills=reward;
+        pendingLevel=newLevel;pendingBills=reward;
     }
 
     static boolean open() {
         if(pending==null || a.F!=0 || a.screen()!=17 || a.transition!=-1)return false;
-        active=pending;pending=null;bills=pendingBills;
+        active=pending;pending=null;level=pendingLevel;bills=pendingBills;
         a.a(GF3PetLevelData.TEXT[0],"",7,0);
         return true;
     }
@@ -88,7 +88,7 @@ final class GF3PetLevel {
             try {
                 boolean result=a.gf3PriorPetLevelDialog(event);
                 drawIcons();
-                a.a("1",GUI,GF3PetLevelData.NEW_LEVEL,0,0);
+                a.a(Integer.toString(level),GUI,GF3PetLevelData.NEW_LEVEL,0,0);
                 a.a(Integer.toString(bills),GUI,GF3PetLevelData.BILLS,0,0);
                 a.a(GF3PetLevelData.TEXT[1],GUI,GF3PetLevelData.REWARDS,0,0);
                 a.b(GF3PetLevelData.TEXT[2],GUI,GF3PetLevelData.INSTRUCTION,0,0);

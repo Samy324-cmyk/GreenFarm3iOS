@@ -1,4 +1,4 @@
-"""Copy Android's dedicated first-pet level-up controls to the native dialog."""
+"""Copy Android's dedicated pet level-up controls to the native dialog."""
 import json
 import struct
 import subprocess
