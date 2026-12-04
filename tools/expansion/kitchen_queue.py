@@ -49,6 +49,7 @@ def compile_helper(watermill_ids, api):
                         'class GF3ExtractorUI {static boolean screen(int phase,boolean honey,boolean drawer){return false;}static void reset(){}} '
                         'class GF3HoneyTutorial {static void extracted(){}} '
                         'class h {static h[] tables; int[][] rows;} class e {void a(int frame,int flags,int[] bounds,int offset){}void a(byte[] sheet,int offset){}} '
+                        'class GF3FarmAudio {static void watermillStart(){}static void watermillUpdate(boolean inside,boolean working){}static void watermillReady(){}static void watermillCollect(){}static void watermillClose(){}} '
                         'class GF3Presentation {static void saveNow(){}} class f {int q,y,u,v,E,r,s;boolean a(int v){return false;}static int a(int g,int t,int r,f[] out,int n){return 0;}} '
                         'class k {k(e sheet,int x,int y){} static void f(){}void b(int id,int loops){}void a(int x,int y){}void c(){}void c(int elapsed){}void d(int zoom){}} class g {static void a(String n,byte[] b) {} '
                         'static int K,L,ac,ad,ab; static Graphics graphics;static int i(){return 0;} '

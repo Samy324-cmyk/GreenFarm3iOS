@@ -11,9 +11,10 @@ final class GF3Watermill {
     private static volatile int overlay,left,top;
     private static volatile int panelCommand;
     private static volatile boolean recipeOpen;
-    private static boolean selected;
-    private static final int RECIPE_X=64,RECIPE_Y=175,RECIPE_W=165,RECIPE_H=165;
-    private static final int WORK_X=493,WORK_Y=322;
+    private static boolean selected,readySeen;
+    private static long dustFlash;
+    private static final int RECIPE_X=36,RECIPE_Y=278,RECIPE_W=165,RECIPE_H=165;
+    private static final int WORK_X=552,WORK_Y=381;
     private static final short[] nativeControl=new short[23];
     private static final int[] LEFT_WAVE={-1,-2,-1,0,1,2,3,2}, RIGHT_WAVE={1,2,1,0,-1,-2,-3,-2};
     private static int panelPress=-1,panelX,panelY;
@@ -30,11 +31,12 @@ final class GF3Watermill {
     private static final int W=413,H=182,BILL=GF3WatermillState.SKIP;
     private static final int BUTTON_X=184,BUTTON_Y=122,BUTTON_W=210,BUTTON_H=47;
     private static final String[] UI={"plate","button","disabled","close","clock","bills","wheat","flour","recipe-side","recipe-info"};
-    private static final Image[] ui=new Image[10],work=new Image[2];
+    private static final Image[] ui=new Image[10],work=new Image[2],dust=new Image[4];
+    private static Image chamber;
     private static String error="";
 
     static void load(byte[] data) {
-        state.read(data);action=0;currentTitle=null;overlay=0;panelCommand=0;pressed=-1;error="";recipeOpen=false;
+        state.read(data);action=0;currentTitle=null;overlay=0;panelCommand=0;pressed=-1;error="";recipeOpen=false;readySeen=false;dustFlash=0L;
     }
     static void save(byte[] data) {state.write(data);}
     static int stage() {return state.stage;}
@@ -116,17 +118,18 @@ final class GF3Watermill {
         if(state.ripe(now)) {
                 if(a.b(5)+GF3WatermillState.OUTPUT<=a.c() && a.changeStock(0,GF3WatermillState.FLOUR,GF3WatermillState.OUTPUT)) {
                     state.collected(now,a.g(0,GF3WatermillState.PAN));
-                    error="";a.c(38);GF3Presentation.saveNow();
+                    error="";dustFlash=now;GF3FarmAudio.watermillCollect();GF3Presentation.saveNow();
                 }else {error="Granero lleno. Harina pendiente.";a.c(56);}
         } else if(state.idle() && a.changeStock(0,GF3WatermillState.WHEAT,-GF3WatermillState.INPUT)) {
                 if(!state.start(now))a.changeStock(0,GF3WatermillState.WHEAT,GF3WatermillState.INPUT);
-                else {error="";a.c(53);GF3Presentation.saveNow();}
+                else {error="";readySeen=false;GF3FarmAudio.watermillStart();GF3Presentation.saveNow();}
         }
     }
 
     private static boolean openRecipe() {
         overlay=0;error="";panelCommand=0;GF3WatermillGuide.clear();
         selected=state.ready!=0L || stage()!=GF3WatermillState.FIRST;
+        readySeen=state.ripe(System.currentTimeMillis());dustFlash=0L;
         recipeOpen=true;a.a(27);return true;
     }
 
@@ -134,12 +137,18 @@ final class GF3Watermill {
 
     static boolean recipeScreen(int phase) {
         if(phase==0 || phase==1)return a.gf3HomeMill(phase);
-        if(phase==5){recipeOpen=false;panelCommand=0;return a.gf3HomeMill(phase);}
+        if(phase==5){recipeOpen=false;panelCommand=0;GF3FarmAudio.watermillClose();return a.gf3HomeMill(phase);}
+        if(phase==4)GF3FarmAudio.watermillClose();
         if(phase==2){
             int cmd=panelCommand;panelCommand=0;
-            if(cmd==4 || g.i()==19){a.c(61);a.q(17);return true;}
+            if(cmd==4 || g.i()==19){GF3FarmAudio.watermillClose();a.c(61);a.q(17);return true;}
             if(cmd==7){selected=true;error="";a.c(61);}
             if(cmd==5)millAction();
+            long now=System.currentTimeMillis();
+            boolean ready=state.ripe(now);
+            GF3FarmAudio.watermillUpdate(true,state.ready!=0L && !ready);
+            if(ready && !readySeen)GF3FarmAudio.watermillReady();
+            readySeen=ready;
         }
         if(phase==3 && g.graphics!=null){
             try {drawRecipe(g.graphics,System.currentTimeMillis());}
@@ -328,43 +337,57 @@ final class GF3Watermill {
         a.gf3DrawControl(22,nativeControl,0,0,0);
     }
 
+    private static void chamber(Graphics gr,long now,boolean busy)throws IOException {
+        if(chamber==null)chamber=Image.createImage("/gf3-watermill-interior.png");
+        gr.drawImage(chamber,0,0,Graphics.TOP|Graphics.LEFT);
+        // The retail farm dust sprite supplies the flour motes. Use short
+        // bursts while working and after a successful collection, not UI confetti.
+        long age=now-dustFlash;
+        boolean pickup=dustFlash!=0L && age>=0L && age<520L;
+        long cycle=now%1500L;
+        if(!pickup && (!busy || cycle>=460L))return;
+        int frame=Math.min(3,(int)((pickup?age:cycle)/120L));
+        Image mote=dust[frame];
+        if(mote==null)mote=dust[frame]=Image.createImage("/gf3-watermill-dust-"+frame+".png");
+        int x=293+frame*5, y=221-frame*8;
+        gr.drawImage(mote,g.L-y-mote.getWidth(),x,Graphics.TOP|Graphics.LEFT);
+    }
+
     private static void drawRecipe(Graphics gr,long now)throws IOException {
         int wheat=a.g(0,GF3WatermillState.WHEAT);
         boolean ready=state.ripe(now), busy=state.ready!=0L && !ready;
-        originalControl(0,0,0);              // exact Tolva screen background
-        originalControl(87,716,10);           // original large red close
-        skin(gr,8,40,155);                   // native portrait-card frame
-        skin(gr,9,311,152);                  // native confirm/details frame
+        chamber(gr,now,busy);
+        originalControl(87,716,10);            // original large red close
+        skin(gr,9,365,216);                   // native confirm/details frame
         originalControl(96,RECIPE_X,RECIPE_Y);
-        label("Molino de agua",46,31,470,2,0,false);
-        label("Recetas",67,122,190,2,0,false);
-        label("Harina",RECIPE_X,191,RECIPE_W,2,0,true);
-        skin(gr,7,RECIPE_X+53,232);
-        label("12 min",RECIPE_X,299,RECIPE_W,1,0,true);
+        label("Molino de agua",33,25,470,2,0,false);
+        label("Recetas",39,245,190,2,0,false);
+        label("Harina",RECIPE_X,293,RECIPE_W,2,0,true);
+        skin(gr,7,RECIPE_X+53,331);
+        label("12 min",RECIPE_X,407,RECIPE_W,1,0,true);
 
-        label("Molienda",332,123,350,2,0,false);
+        label("Molienda",388,235,350,2,0,false);
         if(!selected) {
-            label("Toca la receta de harina.",332,202,405,1,0,false);
-            label("Paso 1/3",332,246,320,1,0,false);
-            originalControl(90,236+LEFT_WAVE[(int)(now/70L&7)],250,0);
+            label("Toca la receta de harina.",389,301,372,1,0,false);
+            label("Paso 1/3",389,346,320,1,0,false);
+            originalControl(90,209+LEFT_WAVE[(int)(now/70L&7)],366,0);
             return;
         }
-        skin(gr,6,350,184);skin(gr,7,534,177);
-        label("Trigo "+wheat+"/4",381,193,135,1,0,false);
-        label("Harina x3",596,193,145,1,0,false);
-        if(busy)label("Moliendo: "+clock(state.timeLeft(now)),332,263,405,1,0,false);
-        else if(ready)label("Harina lista para recoger",332,263,405,1,0,false);
-        else label("Duración de la tanda: 12 min",332,263,405,1,0,false);
-        if(error.length()>0)label(error,318,297,425,1,0,false);
+        skin(gr,6,390,282);skin(gr,7,575,273);
+        label("Trigo "+wheat+"/4",421,287,140,1,0,false);
+        label("Harina x3",638,287,132,1,0,false);
+        if(busy)label("Moliendo: "+clock(state.timeLeft(now)),389,331,320,1,0,false);
+        else if(ready)label("Harina lista para recoger",389,331,350,1,0,false);
+        else label("Duración: 12 min",389,331,360,1,0,false);
+        if(error.length()>0)label(error,387,354,368,1,0,false);
         boolean can=ready || !busy && wheat>=GF3WatermillState.INPUT;
         skin(gr,can?1:2,WORK_X,WORK_Y);
-        label(ready?"Recoger":busy?"En proceso":"Moler",WORK_X,WORK_Y+13,BUTTON_W,1,1,true);
+        label(ready?"Recoger harina":busy?"En proceso":"Moler trigo",WORK_X,WORK_Y+13,BUTTON_W,1,1,true);
         if(stage()==GF3WatermillState.FIRST){
-            if(error.length()==0)label(ready?"Paso 3/3":busy?"Paso 2/3":"Paso 1/3",332,293,147,1,0,false);
-            if(can)originalControl(90,486+RIGHT_WAVE[(int)(now/70L&7)],WORK_Y+24,2);
-        }
-        else if(stage()==GF3WatermillState.BREAD)
-            label("Hornea pan",337,WORK_Y+13,147,1,0,false);
+            if(error.length()==0)label(ready?"Paso 3/3":busy?"Paso 2/3":"Paso 1/3",389,356,147,1,0,false);
+            if(can)originalControl(90,545+RIGHT_WAVE[(int)(now/70L&7)],WORK_Y+24,2);
+        } else if(stage()==GF3WatermillState.BREAD)
+            label("Hornea pan",390,WORK_Y+13,147,1,0,false);
     }
 
     private static void guide(long now) {

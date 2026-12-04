@@ -9,8 +9,8 @@ import java.io.ByteArrayInputStream;
 /** Track source duration on providers that leave completed WAV players started. */
 final class GF3AudioDevice {
     // Sized with the native channel count in tools/farm_audio.py.
-    private static final int FARM_AMBIENCE=2;
-    private static final Player[] players=new Player[15];
+    private static final int FARM_AMBIENCE=2,WATERMILL_LOOP=15;
+    private static final Player[] players=new Player[17];
     private static final int[] durations=new int[players.length];
     private static final boolean[] looping=new boolean[players.length];
     private static final long[] ends=new long[players.length];
@@ -115,11 +115,21 @@ final class GF3AudioDevice {
         ends[channel]=System.currentTimeMillis()+ms*Math.max(loops,1);
     }
 
+    static void disarm(int channel) {
+        // The stop command is consumed by k.tick(); prevent a loop watchdog
+        // from reviving a player in that tick's preceding duration check.
+        players[channel]=null;
+    }
+
+    private static boolean persistentLoop(int channel) {
+        return channel==FARM_AMBIENCE || channel==WATERMILL_LOOP;
+    }
+
     static void update() {
         long now=System.currentTimeMillis();
         for(int i=0;i<players.length;i++) {
             Player p=players[i];
-            if(p==null || now<ends[i] || (looping[i] && i!=FARM_AMBIENCE && !missedEnd)) continue;
+            if(p==null || now<ends[i] || (looping[i] && !persistentLoop(i) && !missedEnd)) continue;
             try {
                 if(p.getState()!=Player.STARTED) players[i]=null;
                 else if(!looping[i]) {
@@ -134,10 +144,10 @@ final class GF3AudioDevice {
                     // provider, never on a working native MMAPI loop.
                     missedEnd=true;
                 } else {
-                    if(i==FARM_AMBIENCE) {
+                    if(persistentLoop(i)) {
                         // Manic's WAV provider ignores setLoopCount(-1) and
-                        // returns absolute AudioContext time. Check the farm
-                        // recording even when no unrelated cue has ended.
+                        // returns absolute AudioContext time. Check each
+                        // persistent recording even when no unrelated cue has ended.
                         // A real loop wraps its media time; never interrupt it.
                         if(now-ends[i]<120L) continue;
                         long position=p.getMediaTime();

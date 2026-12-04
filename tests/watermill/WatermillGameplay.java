@@ -100,6 +100,7 @@ final class WatermillGameplay {
         recorder=new Thread(()->{
             BufferedImage b=new BufferedImage(480,800,BufferedImage.TYPE_INT_RGB);
             long begin=System.nanoTime();
+            System.out.println("VIDEO_START_NS "+begin);
             while(recording){
                 try {
                     PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
@@ -136,10 +137,10 @@ final class WatermillGameplay {
         check(screen()==17 && i(helper,null,"overlay")>0,"No mill panel");
     }
     static void openRecipe()throws Exception{millTouch();waitScreen(27);}
-    static void recipeAction()throws Exception{tap(479-355,598);}
+    static void recipeAction()throws Exception{tap(479-(i(helper,null,"WORK_Y")+20),i(helper,null,"WORK_X")+105);}
     static void recipeClose()throws Exception{tap(479-45,745);waitScreen(17);}
     static void selectRecipe()throws Exception{
-        tap(479-250,145);
+        tap(479-(i(helper,null,"RECIPE_Y")+75),i(helper,null,"RECIPE_X")+81);
         check(vf(helper,"selected",boolean.class).getBoolean(null),"The flour recipe did not open");
     }
     static void hud(int want)throws Exception{
@@ -176,6 +177,9 @@ final class WatermillGameplay {
             check(change(9,8),"Provide wheat");
         }
         Thread.sleep(400);
+        if(Boolean.getBoolean("gf3.bench.foreground")){
+            synchronized(lock){vf(game,"T",boolean.class).setBoolean(null,false);}
+        }
         record();
         try {
             marker("LETTER");

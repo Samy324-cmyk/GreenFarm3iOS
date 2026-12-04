@@ -1,6 +1,7 @@
 import java.io.*;
 import java.lang.reflect.*;
 import java.security.MessageDigest;
+import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import javax.sound.sampled.*;
@@ -12,6 +13,8 @@ public class CaptureAudio extends MixerProvider {
     static final AudioFormat FORMAT = new AudioFormat(32000, 16, 1, true, false);
     static final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor();
     static volatile long sampledHeap;
+    static final String media=System.getProperty("gf3.bench.pcmDirectory","");
+    static final java.util.concurrent.atomic.AtomicInteger mediaIds=new java.util.concurrent.atomic.AtomicInteger();
     static final ConcurrentMap<Capture,String> voices=new ConcurrentHashMap<Capture,String>();
     static final Mixer MIXER = proxy(Mixer.class, (self, method, args) -> {
         switch (method.getName()) {
@@ -68,6 +71,10 @@ public class CaptureAudio extends MixerProvider {
         AudioFormat format = FORMAT;
         int frames=0; long position=0, started=0; boolean open=false,running=false;
         String hash=""; ScheduledFuture<?> ending;
+        final int mediaId=media.isEmpty()?0:mediaIds.incrementAndGet();
+        void tape(String action) {
+            if(mediaId!=0)System.out.printf("MEDIA_%s %d %d %s %d %.2f%n",action,System.nanoTime(),mediaId,hash,position,(double)gain.getValue());
+        }
         long length() { return Math.round(1e6*frames / format.getFrameRate()); }
         long now() {return running ? Math.min(length(),position + (System.nanoTime()-started)/1000) : position;}
         void event(Line l, LineEvent.Type type) {
@@ -82,10 +89,20 @@ public class CaptureAudio extends MixerProvider {
                     AudioInputStream in=(AudioInputStream)args[0]; format=in.getFormat();
                     MessageDigest sha=MessageDigest.getInstance("SHA-256"); long size=0,nonzero=0;
                     byte[] buf=new byte[8192]; int n;
-                    while((n=in.read(buf))!=-1){sha.update(buf,0,n);size+=n;for(int i=0;i<n;i++) if(buf[i]!=0) nonzero++;}
+                    Path scratch=null;
+                    if(mediaId!=0){Files.createDirectories(Paths.get(media));scratch=Files.createTempFile(Paths.get(media),"decoded-",".pcm");}
+                    try(OutputStream stream=scratch==null?null:Files.newOutputStream(scratch)){
+                        while((n=in.read(buf))!=-1){sha.update(buf,0,n);size+=n;for(int i=0;i<n;i++) if(buf[i]!=0) nonzero++;if(stream!=null)stream.write(buf,0,n);}
+                    }
                     frames=(int)(size/format.getFrameSize());StringBuilder hex=new StringBuilder();
                     for(byte b:sha.digest())hex.append(String.format("%02x",b));hash=hex.toString();
                     System.out.printf("PCM_OPEN %s %d %d %d %d %d%n",hash,(int)format.getSampleRate(),format.getSampleSizeInBits(),format.getChannels(),frames,nonzero);
+                    if(scratch!=null){
+                        Path pcm=Paths.get(media,hash+".pcm");
+                        if(Files.exists(pcm))Files.delete(scratch);else Files.move(scratch,pcm,StandardCopyOption.REPLACE_EXISTING);
+                        System.out.printf("MEDIA_OPEN %s %d %d %d %b %s%n",hash,(int)format.getSampleRate(),
+                                format.getSampleSizeInBits(),format.getChannels(),format.isBigEndian(),format.getEncoding());
+                    }
                 } else if(args!=null && args.length>0 && args[0] instanceof AudioFormat) format=(AudioFormat)args[0];
                 return null;
             }
@@ -110,15 +127,17 @@ public class CaptureAudio extends MixerProvider {
                 running=true;started=System.nanoTime();
                 if(self instanceof Clip) {
                     System.out.printf("PCM_START %s %d%n",hash,position);
+                    tape("START");
                     voices.put(this,hash);
                     System.out.println("PCM_MIX "+String.join(" ",voices.values()));
                     event((Line)self,LineEvent.Type.START);
-                    ending=clock.schedule(()->{synchronized(this){ running=false;voices.remove(this);position=length();event((Line)self,LineEvent.Type.STOP);}},Math.max(1,length()-position),TimeUnit.MICROSECONDS);
+                    ending=clock.schedule(()->{synchronized(this){ tape("STOP");running=false;voices.remove(this);position=length();event((Line)self,LineEvent.Type.STOP);}},Math.max(1,length()-position),TimeUnit.MICROSECONDS);
                 }
                 return null;
             case "close":case "stop":
                 if(ending!=null)ending.cancel(false);
                 voices.remove(this);
+                if(running)tape("STOP");
                 position=now();running=false;if(name.equals("close"))open=false;return null;
             case "addLineListener":listeners.add((LineListener)args[0]);return null;
             case "removeLineListener":listeners.remove(args[0]);return null;

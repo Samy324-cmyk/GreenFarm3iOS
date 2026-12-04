@@ -1,4 +1,4 @@
-# El molino del tío Hal: tercera beta
+# El molino del tío Hal: cuarta beta
 
 Esta ampliación nueva no proviene de una misión del APK. El molino ocupa
 la posición de la ruina original (actor 1017), que conserva su aviso antes
@@ -16,7 +16,9 @@ de que se desbloquee la aventura.
   **30 minutos** es gratis y el tiempo transcurre con el juego cerrado.
 - Al terminar desaparecen las ruinas y la escalera: queda el molino restaurado con la
   rueda en movimiento y un indicador para tocarlo por primera vez.
-- El molino abre su propia pantalla de recetas con el fondo y las tarjetas de la tolva original. La primera ficha guía la molienda: poner **4 trigos**,
+- El molino abre un interior propio, con la rueda visible desde el río,
+  la maquinaria y los sacos. Conserva los controles y las tarjetas de la
+  tolva original. La primera ficha guía la molienda: poner **4 trigos**,
   esperar **12 minutos** y recoger **3 harinas**. Los tiempos no se reducen
   en la beta distribuida. Si el granero está lleno, la harina permanece.
 - **Pan para el vecino:** hornea pan en la cocina y entrega uno en el buzón
@@ -29,11 +31,21 @@ de que se desbloquee la aventura.
 - La guía es el control original de flecha azul animada de la granja. Solo
   actúa cuando no hay otra guía del juego usando ese mismo control.
 - Se reutilizan el marco de diálogo, los botones, la X, el reloj, los billetes
-  y los sprites de trigo y harina del APK. El temporizador se abre sobre las ruinas. La receta y su tanda usan la pantalla de la tolva, sin tocar su cola de pienso. La tipografía es
-  la del motor original. La escalera de obra es la decoración original 7039.
+  y los sprites de trigo y harina del APK. El temporizador se abre sobre las ruinas. La pantalla de recetas
+  reutiliza controles de la tolva, sin tocar su cola de pienso. La tipografía
+  es la del motor original. La escalera de obra es la decoración original 7039.
 - El APK no tiene molino restaurado ni misiones para activarlo. Se conserva
   el molino nuevo de la actualización como ampliación. Las seis misiones y
   sus iconos son nuevos; los iconos reutilizan motivos ilustrados del juego.
+- El interior es una ilustración nueva de esta ampliación: no existe una
+  sala original del molino de agua. El polvo que se ve al moler o recoger
+  reutiliza cuatro fotogramas de la granja (atlas de mapa 13).
+- El sonido del extractor de miel del APK (80) se reutiliza mientras la
+  molienda está en marcha y la sala está abierta. El aviso de tanda lista
+  reutiliza el de la tolva (36) y recoger harina reutiliza el del extractor
+  (81). No se atribuyen al molino de agua del APK. Las voces del molino no
+  reemplazan música, ambiente ni sonidos de los animales y respetan silencio,
+  pausa y salida de la sala.
 
 ## Partidas
 
@@ -50,10 +62,12 @@ de tu granja. No se ejecuta la campaña en granjas vecinas.
 javac -d /tmp/gf3-wm-state src/expansion/GF3WatermillState.java tests/watermill/WatermillStateTest.java
 java -cp /tmp/gf3-wm-state WatermillStateTest
 python tests/watermill/check_gameplay.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-molino
+python tests/audio/check_watermill_audio.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-sonido
 ```
 
 La prueba de emulador usa una copia de una granja y prepara nivel 18 y miel.
 Con toques reales consigue las cajas, abre la obra, cancela una confirmación,
 luego la termina con cinco billetes y completa el HUD de molienda. Para la
 prueba de extremo a extremo se adelanta la espera de la tanda y se provee
-un pan al inventario. Estas ayudas de prueba no están en el juego.
+un pan al inventario. Estas ayudas de prueba no están en el juego. Para el montaje se puede usar
+`--audio` para registrar las voces reales de FreeJ2ME sin música del juego.

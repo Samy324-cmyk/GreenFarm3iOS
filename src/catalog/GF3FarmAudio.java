@@ -1,6 +1,11 @@
 /** Play the 4.4.4 farm music and ambience alongside the native MIDP effects. */
 final class GF3FarmAudio {
-    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12,DISTANT_WOLF=13,BRIGHT_HOWL=14;
+    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12,DISTANT_WOLF=13,BRIGHT_HOWL=14,MILL_LOOP=15,MILL_ACTION=16;
+    // Unchanged APK samples, using the duplicate slots so the farm's
+    // ordinary feed/honey cues do not share the mill's MMAPI player.
+    private static final int MILL_GRIND=133,MILL_READY=89,MILL_COLLECT=134;
+    private static boolean millGrinding,millAction;
+    private static long millRetryAt;
     private static final long HOWL_INTERVAL=14400L, HOWL_FIRST=2000L;
     private static final long BRIGHT_INTERVAL=7200L, BRIGHT_FIRST=5500L;
     private static final int[] tracks=new int[9];
@@ -15,7 +20,7 @@ final class GF3FarmAudio {
     private static int warmCursor;
     private static long warmAt;
     private static final long[] lastCue=new long[163];
-    private static final long[] reservedUntil=new long[BRIGHT_HOWL+1];
+    private static final long[] reservedUntil=new long[MILL_ACTION+1];
 
     private static void loadSlot(int cue) {
         if(!k.loaded(cue)) {
@@ -134,6 +139,61 @@ final class GF3FarmAudio {
         else effect(38);
     }
 
+    private static boolean millSoundAllowed() {return a.R && a.S && !a.W;}
+
+    static void watermillStart() {watermillUpdate(true,true);}
+
+    static void watermillUpdate(boolean inside,boolean working) {
+        if(!inside || !millSoundAllowed()) {
+            watermillClose();
+            return;
+        }
+        if(!working) {
+            stopMillGrinding();
+            return;
+        }
+        long now=System.currentTimeMillis();
+        if(now<millRetryAt || (millGrinding && k.playing(MILL_LOOP)))return;
+        queue(MILL_LOOP,MILL_GRIND,true);
+        millGrinding=k.loaded(MILL_GRIND);
+        // Safeguard providers that accept or realize a queue asynchronously.
+        millRetryAt=now+250L;
+    }
+
+    private static void stopMillGrinding() {
+        if(millGrinding) {
+            GF3AudioDevice.disarm(MILL_LOOP);
+            k.a(MILL_LOOP,true);
+        }
+        millGrinding=false;
+        millRetryAt=0L;
+    }
+
+    private static void watermillAction(int cue) {
+        if(!millSoundAllowed())return;
+        loadSlot(cue);
+        if(!k.loaded(cue))return;
+        // Ready and collect are separate actions even if tapped in one beat.
+        k.a(MILL_ACTION,cue,1,a.at,2);
+        millAction=true;
+    }
+
+    static void watermillReady() {
+        stopMillGrinding();
+        watermillAction(MILL_READY);
+    }
+
+    static void watermillCollect() {
+        stopMillGrinding();
+        watermillAction(MILL_COLLECT);
+    }
+
+    static void watermillClose() {
+        stopMillGrinding();
+        if(millAction)k.a(MILL_ACTION,true);
+        millAction=false;
+    }
+
     static void feeding(int unused) {
         farmEffect(FEEDING,137);
     }
@@ -193,9 +253,10 @@ final class GF3FarmAudio {
         if(a.R) {
             a.gf3StopSound();
             if(k.loaded(0) || k.loaded(13) || k.loaded(FARM_LOOP)) {
-                for(int channel=MUSIC;channel<=BRIGHT_HOWL;channel++) k.a(channel,true);
+                for(int channel=MUSIC;channel<=MILL_ACTION;channel++) k.a(channel,true);
             }
         }
+        watermillClose();
         for(int i=0;i<reservedUntil.length;i++)reservedUntil[i]=0;
         for(int i=0;i<lastCue.length;i++)lastCue[i]=0;
         ambient=false;
@@ -205,6 +266,7 @@ final class GF3FarmAudio {
     }
 
     static void update() {
+        if(!millSoundAllowed())watermillClose();
         if(!a.R) return;
         long now=System.currentTimeMillis();
         updateAmbientCalls(now);
