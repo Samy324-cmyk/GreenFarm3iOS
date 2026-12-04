@@ -75,10 +75,18 @@ final class GF3HomePredator {
     // APK XA/YA store the row, status, objective counters and completion
     // flags. Preserve the one overwritten slot in MIDP without rewinding
     // any of the other three slots if they progress during the lesson.
+    private static int[] journalState(int slot){
+        return new int[]{a.bD[slot],a.bE[slot],a.cb[slot],a.bI[slot],a.bN[slot],a.bS[slot],
+                 (a.done1[slot]?1:0)|(a.done2[slot]?2:0)|(a.done3[slot]?4:0),slot};
+    }
+    private static void installJournal(int[] old,int target){
+        a.f(old[1],target,false);
+        a.cb[target]=old[2];a.bI[target]=old[3];a.bN[target]=old[4];a.bS[target]=old[5];
+        a.done1[target]=(old[6]&1)!=0;a.done2[target]=(old[6]&2)!=0;a.done3[target]=(old[6]&4)!=0;
+    }
     private static void suspend(int slot,int end){
         if(suspended!=null || !a.O(slot))return;
-        suspended=new int[]{a.bD[slot],a.bE[slot],a.cb[slot],a.bI[slot],a.bN[slot],a.bS[slot],
-                 (a.done1[slot]?1:0)|(a.done2[slot]?2:0)|(a.done3[slot]?4:0),slot};
+        suspended=journalState(slot);
         suspendUntil=end;
     }
     private static void restoreJournal(){
@@ -91,9 +99,7 @@ final class GF3HomePredator {
         if(target<0)return;
         int[] old=suspended;
         if(!active(old[0]) && (!a.h(old[0]) || old[2]==3)){
-            a.f(old[1],target,false);
-            a.cb[target]=old[2];a.bI[target]=old[3];a.bN[target]=old[4];a.bS[target]=old[5];
-            a.done1[target]=(old[6]&1)!=0;a.done2[target]=(old[6]&2)!=0;a.done3[target]=(old[6]&4)!=0;
+            installJournal(old,target);
             a.refreshJournal(false);
         }
         suspended=null;suspendUntil=0;
@@ -104,13 +110,15 @@ final class GF3HomePredator {
         // hk and the quest-claim handler call VA(row,0,true) for these chapters.
         if(row==297 || (row>=300 && row<=302)){
             if(!a.O(0))return 0;
-            if(special(a.bD[0]))return -1;
-            if(suspended==null)suspend(0,row==297?9299:9304);
-            else {
-                // An older save can already hold a displaced quest. Preserve
-                // both objectives until the first slot becomes available.
-                return -1;
+            if(special(a.bD[0]) || suspended!=null) {
+                // The native reward handler compacts the diary. Move its
+                // first card to the free slot, keeping the APK's bee chapter
+                // at slot zero and preserving the originally displaced card.
+                if(row==297 || target<0 || a.bE[0]<0)return -1;
+                installJournal(journalState(0),target);
+                return 0;
             }
+            suspend(0,row==297?9299:9304);
             return 0;
         }
         return target;
@@ -131,13 +139,12 @@ final class GF3HomePredator {
     private static void automatic(){
         if(a.C!=-1 || a.af!=-1 || a.F!=0 || a.bD==null || a.cb==null)return;
         restoreJournal();
-        // A queued native journal entry is status 1. Guided APK chapters
-        // begin on the farm, without requiring the player to open the diary.
+        // Dog guides retain their existing automatic flow. The three bee
+        // chapters register as New and the native journal handles acceptance.
         for(int i=0;i<a.k;i++)if(guided(a.bD[i])){
             if(a.cb[i]==1){
                 int id=a.bD[i];
-                if(id>=9302 && id<=9304 && (!a.h(9299) || active(9299) || accepted(9301)))continue;
-                a.cb[i]=2;announce(id);
+                if(id<9302 || id>9304)a.cb[i]=2;
             }
             return;
         }
@@ -146,17 +153,10 @@ final class GF3HomePredator {
         int target=slotFor(next);
         if(target<0)return;
         a.f(next,target,true);
-        if(guided(a.bD[target])){a.cb[target]=2;a.fE=target;announce(a.bD[target]);}
-    }
-    private static void announce(int id){
-        // Use the original LATAM introduction for the two construction
-        // chapters. The later honey tutorial has its own scripted dialogue.
-        if(id==9302 || id==9303){
-            // The modal has not taken control yet, but its transition has.
-            deferRaid(true);
-            int title=id==9302?2400:2405,body=id==9302?2402:2407;
-            a.a(GF3HomeData.line(title),GF3HomeData.line(body),15,0);
-            redrawMap=true;
+        int id=a.bD[target];
+        if(guided(id)){
+            if(id<9302 || id>9304)a.cb[target]=2;
+            a.fE=target;
         }
     }
 
@@ -188,9 +188,9 @@ final class GF3HomePredator {
                 a.placing.q==50 && a.placing.y==28))return true;
         if(a.bD!=null && a.cb!=null) for(int i=0;i<a.bD.length;i++){
             int id=a.bD[i], status=a.cb[i];
-            // Guard the construction handoff, not the whole waiting period
-            // while the player saves up for an apiary or extractor.
-            if(status==1 && id>=9302 && id<=9304 || status==2 && id==9304)return true;
+            // An unread journal card may sit for days. Protect only the
+            // actual collection lesson or the building placement above.
+            if(status==2 && id==9304)return true;
         }
         return false;
     }
@@ -561,6 +561,7 @@ final class GF3HomePredator {
             redrawMap=false;
         }
         if(event!=2 || a.F!=0 || a.a()!=17 || a.af!=-1 || a.c==null) return handled;
+        if(GF3PetLevel.open())return handled;
         automatic();
         deferRaid(false);
         if(a.a()!=17 || a.af!=-1)return handled;

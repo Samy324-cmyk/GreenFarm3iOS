@@ -41,6 +41,22 @@ def align_tabs(rows,android_rows):
             rows[index]=bytes(row)
 
 
+def align_wallet(rows, android_rows):
+    # The APK shows one resource button on the right of the bills. Preserve
+    # the offline MIDP button event, but use that visible Android position.
+    for target, source in ((2,2),(3,3),(4,8),(5,5),(6,6),(7,7),(8,8),(9,9)):
+        row=bytearray(rows[target])
+        reference=android_rows[source]
+        if row[0]!=reference[0]:
+            raise ValueError('Unexpected market wallet control')
+        row[3:7]=reference[3:7]
+        if target in (5,9):
+            # Keep the MIDP font atlas but center in the Android amount box.
+            row[8:12]=reference[8:12]
+            row[14]=reference[14]
+        rows[target]=bytes(row)
+
+
 def align_card_controls(rows,android_rows):
     """Copy corresponding APK card origins without importing new input handlers."""
     # The APK has 26 controls per card; this port uses 14. The extra
@@ -178,6 +194,7 @@ def patch_marketfront(classes,apk,locale):
     panels=entries(classes['6']); old=_controls(panels[2],False)
     mobile=_controls(entries(apk.read(prefix+'10'))[2],True)
     if len(old)!=122 or len(mobile)!=213:raise ValueError('Unexpected shop panel')
+    align_wallet(old,mobile)
     align_tabs(old,mobile)
     align_card_controls(old,mobile)
     for idx in (14,20,26):
@@ -211,6 +228,10 @@ def patch_marketfront(classes,apk,locale):
         (1218,stat,b'\xb8'+u2(game.ref('GF3MarketFront','expandedValue','()I'))),
         (1235,b'\xb8'+u2(game.ref('g','a',format_signature)),
          b'\xb8'+u2(game.ref('GF3MarketFront','expandedText',format_signature)))])
+    tally='(Ljava/lang/String;IIII)V'
+    patch_code(game,'gf3HomeShop','(I)Z',[
+        (1307,b'\xb8'+u2(game.ref('a','a',tally)),
+         b'\xb8'+u2(game.ref('GF3MarketFront','drawPlotTally',tally)))])
     entry(game,'o','(I)Z','gf3MarketScreen','screen','(I)Z',b'\x1a','GF3MarketFront')
     _wrap(game,'r','(II)V','gf3MarketPopulate','populate',b'\x1a\x1b',2)
     # Draw offer previews without modifying the shared native control array.

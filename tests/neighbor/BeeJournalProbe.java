@@ -49,27 +49,39 @@ final class BeeJournalProbe {
         for(int i=1;i<=16;i++){Thread.sleep(25);MobilePlatform.pointerDragged(175,710-i*34);}
         MobilePlatform.pointerReleased(175,166);Thread.sleep(470);
     }
+    private static void hit(int... ids)throws Exception{
+        for(int id:ids)for(int[] row:(int[][])field(game,null,"i",int[][].class))
+            if(row[5]==id && row[2]>0 && row[3]>0){
+                // Last row partly overlaps the diary toggle in a full log.
+                int across=id>=65575 && id<=65578?Math.max(6,row[3]/5):row[3]/2;
+                tap(479-row[1]-across,row[0]+row[2]/2);
+                return;
+            }
+        throw new AssertionError("No journal touch control "+Arrays.toString(ids)+" in "+number("a"));
+    }
     private static void accept(int row)throws Exception {
         int id=9302+row-300;
-        int slot=index(ints("bD"),id);
-        if(slot<0) {
-            // Make room in the four-entry log of the lower-level fixture.
-            // Exercise the live quest scheduler with all prerequisites met.
-            ints("bD")[0]=-1;ints("bE")[0]=-1;
-            method(game,"u",boolean.class).invoke(null);
-            slot=index(ints("bD"),id);
+        long end=System.currentTimeMillis()+10000L;
+        int slot;
+        while((slot=index(ints("bD"),id))<0 && System.currentTimeMillis()<end)Thread.sleep(80);
+        if(slot<0)throw new AssertionError("Farm did not register "+id+" "+Arrays.toString(ints("bD")));
+        screen(17);
+        if(ints("cb")[slot]!=1)throw new AssertionError("Quest "+id+" was accepted without a tap");
+        short[][][] controls=(short[][][])field(game,null,"a",short[][][].class);
+        for(int attempt=0;attempt<3 && number("a")==17;attempt++){
+            if(controls[1][38][10]!=1)hit(65580);
+            Thread.sleep(650); // native journal disclosure slides the live hitboxes
+            if(ints("cb")[slot]!=1)throw new AssertionError("Opening the list accepted "+id);
+            hit(65575+slot);
+            Thread.sleep(400);
         }
-        if(slot<0)throw new AssertionError("Scheduler did not offer "+id+" "+Arrays.toString(ints("bD")));
-        if(ints("cb")[slot]==1) {
-            Class<?> scheduler=Class.forName("GF3HomePredator",true,game.getClassLoader());
-            screen(17);
-            method(scheduler,"automatic",void.class).invoke(null);
-            if(ints("cb")[slot]!=2)throw new AssertionError("Farm did not auto-accept "+id);
-        }
-        if(id==9302 || id==9303){
-            Thread.sleep(500);
-            if(number("a")==19){tap(145,450);screen(17);}
-        }
+        System.out.println("BEE diary tap state menu="+number("a")+" index="+n("fE")+" pending="+n("eJ")+" transition="+n("af"));
+        if(number("a")==19)hit(262148,262155);
+        screen(26);
+        if(ints("cb")[slot]!=2)throw new AssertionError("Journal selection did not accept "+id);
+        System.out.println("BEE_JOURNAL_TAP_OK id="+id);
+        hit(327737);
+        screen(17);
         System.out.println("BEE accepted "+id+" "+((String[])field(game,null,"i",String[].class))[slot]);
     }
     private static int index(int[] a,int v) {for(int i=0;i<a.length;i++)if(a[i]==v)return i;return -1;}

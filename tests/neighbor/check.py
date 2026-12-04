@@ -23,10 +23,11 @@ def main():
     modes.add_argument('--raid-reload',type=Path,metavar='PROFILE')
     modes.add_argument('--home-save',action='store_true')
     modes.add_argument('--home-reload',type=Path,metavar='PROFILE')
+    modes.add_argument('--pet-level-reload',type=Path,metavar='PROFILE')
     args=p.parse_args()
     out,api=args.out.resolve(),args.api.resolve()
     out.mkdir(parents=True,exist_ok=False)
-    seed=args.home_reload or args.raid_reload or HERE.parent/'emulator/fixtures/level3'
+    seed=args.pet_level_reload or args.home_reload or args.raid_reload or HERE.parent/'emulator/fixtures/level3'
     shutil.copytree(seed/'rms',out/'rms')
     harness=(HERE.parent/'emulator/TouchBench.java').read_text('utf8')
     harness=harness.replace('case "quit":','case "home": HomeProbe.run(t[1]); break;\n'
@@ -57,7 +58,10 @@ def main():
         markers=['HOME_ADOPTION_OFFER','HOME_ADOPTED']
         if full_adoption:
             markers+=['HOME_DOG_FEED_NORMAL_SECONDS=120','HOME_DOG_FEED_RECIPE_OK','HOME_DOG_FEED_GIFTS_OK',
-                      'HOME_DOG_FEED_QUEUE_OK','HOME_DOG_FEED_PICKUP_OK','HOME_PUPPY_GROWN','HOME_OK','HOME_REWARD_CLAIMED']
+                      'HOME_DOG_FEED_QUEUE_OK','HOME_DOG_FEED_PICKUP_OK','HOME_PET_LEVEL_OK','HOME_PUPPY_GROWN','HOME_OK','HOME_REWARD_CLAIMED']
+    elif args.pet_level_reload:
+        commands='wait 6500\nhome pet-level-reload\nquit\n'
+        markers=['HOME_PET_LEVEL_RELOAD_OK']
     elif args.home_reload:
         commands='wait 6500\nhome restore\nshot regreso\nhome done\nwait 900\nshot premio\nhome claim\nquit\n'
         markers=['HOME_RELOAD_OK','HOME_OK','HOME_REWARD_CLAIMED']

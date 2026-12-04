@@ -32,6 +32,7 @@ from tools.expansion.kitchen_queue import patch_kitchen_queue
 from tools.expansion.journal import patch_journal
 from tools.expansion.hives import patch_hives
 from tools.expansion.dogs import patch_dogs
+from tools.expansion.pet_level import patch_pet_level
 from tools.expansion.dog_toys import patch_toys
 from tools.expansion.neighbor import patch_neighbor
 from tools.expansion.home import link_home_save, patch_home
@@ -196,6 +197,7 @@ def build(args):
             renderer['e.class'] = patch_farm_decode_buffer(renderer['e.class'])
             classes.update(patch_house(classes['a.class'], renderer['e.class'], jar.read('6'), apk))
             classes.update(patch_home(classes['a.class'], classes['f.class'], classes['6'], apk))
+            classes.update(patch_pet_level(classes,apk,api))
             classes['a.class'] = patch_manor(classes['a.class'])
             classes.update(patch_dog_tutorial(classes,apk))
             classes.update(patch_visit_predators(classes,apk))

@@ -33,6 +33,20 @@ final class LessonProbe {
         throw new AssertionError("Lesson "+integer(lesson,"phase")+"/"+number("a")+
             " expected "+phase+"/"+menu);
     }
+    private static int[] rewardTotals() throws Exception {
+        synchronized(type("GF3Presentation")){
+            int cash=number("d"), xp=number("x");
+            Object[] layers=(Object[])field(actor,null,"a",Array.newInstance(actor,0).getClass());
+            for(Object pickup=layers[2];pickup!=null;pickup=field(actor,pickup,"a",actor)){
+                if((Integer)field(actor,pickup,"q",int.class)!=47)continue;
+                int icon=(Integer)field(actor,pickup,"X",int.class);
+                int value=Math.max(0,(Integer)field(actor,pickup,"aa",int.class));
+                if(icon==36)cash+=value;
+                else if(icon==37)xp+=value;
+            }
+            return new int[]{cash,xp};
+        }
+    }
     private static void tap(int x,int y)throws Exception {
         MobilePlatform.pointerPressed(x,y);Thread.sleep(105);
         MobilePlatform.pointerReleased(x,y);Thread.sleep(390);
@@ -75,19 +89,22 @@ final class LessonProbe {
             dogs=type("GF3Dogs");toys=type("GF3DogToys");
         }
         if(command.equals("seed")){
-            method(game,"X",void.class,int.class).invoke(null,10);
-            ((int[])field(game,null,"cc",int[].class))[297]=9297;
-            dog=method(game,"a",actor,int.class,int.class).invoke(null,0,70);
-            method(game,"a",void.class,actor,boolean.class).invoke(null,dog,false);
-            method(game,"fI",void.class).invoke(null);
-            method(dogs,"setStats",void.class,actor,int.class,int.class,int.class).invoke(null,dog,15,0,1);
-            // The lesson starts with the just-adopted, grown beagle. Give the
-            // owned silo one feed so its normal hunger prompt can be satisfied.
-            method(game,"q",void.class,int.class,int.class).invoke(null,6,1);
-            method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,298,0,false);
-            ((int[])field(game,null,"cb",int[].class))[0]=2;
-            wallet=number("d");
-            balls=(Integer)method(toys,"quantity",int.class,int.class).invoke(null,0);
+            // Keep the synthetic level jump and insertion atomic against the native scheduler.
+            synchronized(type("GF3Presentation")){
+                method(game,"X",void.class,int.class).invoke(null,10);
+                ((int[])field(game,null,"cc",int[].class))[297]=9297;
+                dog=method(game,"a",actor,int.class,int.class).invoke(null,0,70);
+                method(game,"a",void.class,actor,boolean.class).invoke(null,dog,false);
+                method(game,"fI",void.class).invoke(null);
+                method(dogs,"setStats",void.class,actor,int.class,int.class,int.class).invoke(null,dog,15,0,1);
+                // The lesson starts with the just-adopted, grown beagle. Give the
+                // owned silo one feed so its normal hunger prompt can be satisfied.
+                method(game,"q",void.class,int.class,int.class).invoke(null,6,1);
+                method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,298,0,false);
+                ((int[])field(game,null,"cb",int[].class))[0]=2;
+                wallet=number("d");
+                balls=(Integer)method(toys,"quantity",int.class,int.class).invoke(null,0);
+            }
         }else if(command.equals("house")){
             // Let the farm open the guided market; a second push can skip a dialogue.
             dialog(1027);dialog(1028);dialog(1029);waitFor(1029,7);
@@ -152,18 +169,27 @@ final class LessonProbe {
             int xp=(Integer)method(dogs,"xp",int.class,actor).invoke(null,dog);
             long day=(Long)field(type("GF3ThiefClock"),null,"day",long.class);
             if(xp!=prev+3 || day<=0)throw new AssertionError("Play reward "+prev+" -> "+xp+" day="+day);
-            int cash=number("d"),score=number("x");
             int[] active=(int[])field(game,null,"bD",int[].class);
+            int[] ledger=(int[])field(game,null,"cc",int[].class);
             int slot=integer(game,"fE");
+            int count=0;
+            for(int id:active)if(id==9299)count++;
+            if(count!=1)throw new AssertionError("Expected one active dog lesson, got "+count);
             if(active[slot]!=9299)throw new AssertionError("Reward popup for "+active[slot]+", expected 9299");
             Thread.sleep(650);
-            for(int i=0;i<3 && active[slot]==9299;i++){tap(55,479);Thread.sleep(850);}
+            int[] before=rewardTotals();
+            for(int i=0;i<3 && number("a")==26 && active[slot]==9299;i++){
+                control(327733);Thread.sleep(850);
+            }
             end=System.currentTimeMillis()+12000;
-            while(number("d")==cash && System.currentTimeMillis()<end)Thread.sleep(90);
-            if(number("d")!=cash+200 || number("x")!=score+10
-                    || ((int[])field(game,null,"cc",int[].class))[298]!=9299)
-                throw new AssertionError("Wrong 9299 journal payout coins="+cash+"->"+number("d")+
-                        " xp="+score+"->"+number("x")+" menu="+number("a")+" slot="+active[slot]);
+            while(ledger[298]!=9299 && System.currentTimeMillis()<end)Thread.sleep(90);
+            // The fixture can surface another completed quest in the same
+            // modal, which pauses the newly spawned 9299 reward actors.
+            // Do not claim that unrelated quest or require actors to land.
+            int[] after=rewardTotals();
+            if(ledger[298]!=9299 || active[slot]==9299 || after[0]!=before[0]+200 || after[1]!=before[1]+10)
+                throw new AssertionError("Wrong 9299 journal payout delta "+(after[0]-before[0])+"/"+
+                        (after[1]-before[1])+" menu="+number("a")+" slot="+active[slot]);
             System.out.println("LESSON_REWARD_OK id=9299 dogXP=3 coins=200 xp=10");
         }
     }

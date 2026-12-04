@@ -61,8 +61,8 @@ def main():
         commands=[start,'shot partida','touch 44 745','wait 850','shot mercado']
         for category,sku,product in cases:
             commands.extend([f'shop product-{category}-{sku}-{product}',f'shot producto-{sku}'])
-        commands.extend(['shop expanded-animal','shot detalle-pollito','quit'])
-        markers=tuple(f'SHOP_PRODUCTION sku={sku} product={product}' for cat,sku,product in cases)+('SHOP_EXPANDED',)
+        commands.extend(['shop expanded-animal','shot detalle-pollito','shop wallet-button','shot recursos','quit'])
+        markers=tuple(f'SHOP_PRODUCTION sku={sku} product={product}' for cat,sku,product in cases)+('SHOP_EXPANDED','SHOP_WALLET_BUTTON')
     else:
         commands=[start,'touch 44 745','wait 850','shot mercado']
         for i in (9,10,11,0,1,2,3,4,5,6,7,12,13,8):

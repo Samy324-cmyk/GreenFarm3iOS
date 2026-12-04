@@ -194,6 +194,19 @@ final class MarketFrontProbe {
         if(index<0 || local<0 || local>=6)throw new AssertionError("Product card not visible "+wantSku);
         int actual=(Integer)MarketProbe.method(front,"visibleProduct",int.class,int.class).invoke(null,local);
         if(actual!=wantProduct)throw new AssertionError(wantSku+" produces "+actual+", expected "+wantProduct);
+        if(local==0 && (wantSku==3000 || wantSku==3012 || wantSku==3022)) {
+            PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+            int matching=0;
+            synchronized(lcd){
+                // The native palette body font (dark purple) appears here
+                // under the plot card, but not under the apple tree or hive.
+                for(int x=103;x<151;x++)for(int y=324;y<342;y++)
+                    if((lcd.getDataBuffer()[x*480+479-y]&0xffffff)==0x482c50)matching++;
+            }
+            if(wantSku==3000?matching<50:matching>5)
+                throw new AssertionError("Incorrect plot capacity caption on "+wantSku+": "+matching);
+            System.out.println("SHOP_TALLY sku="+wantSku+" glyphPixels="+matching);
+        }
         if(wantProduct>0) {
             short[][] controls=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2];
             short[] card=controls[28+14*local],stat=controls[34+14*local],price=controls[31+14*local];
@@ -340,6 +353,29 @@ final class MarketFrontProbe {
                 throw new AssertionError("Purchasing a ball from the dedicated shelf failed");
             System.out.println("SHOP_BUY_OK item=7064 amount=1 coins=125");
         } else if(command.equals("expanded-animal"))expandedAnimal();
+        else if(command.equals("wallet-button")){
+            int[] plus=rect(4);
+            int x=plus[0]+plus[2]/2,y=plus[1]+plus[3]/2;
+            if(x<675 || x>710 || y<45 || y>78)
+                throw new AssertionError("Resource button outside the APK wallet position "+Arrays.toString(plus));
+            PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+            int green=0;
+            synchronized(lcd){
+                for(int cy=y-10;cy<=y+10;cy++)for(int cx=x-10;cx<=x+10;cx++){
+                    int c=lcd.getDataBuffer()[cx*480+479-cy];
+                    if((c>>8&255)>(c>>16&255)+20 && (c>>8&255)>(c&255)+20)green++;
+                }
+            }
+            if(green<100)throw new AssertionError("Resource button is covered by the bills plate: "+green);
+            int beforeGold=(Integer)MarketProbe.method(game,"d",int.class).invoke(null);
+            int beforeBills=(Integer)MarketProbe.method(game,"e",int.class).invoke(null);
+            hit(plus);Thread.sleep(650);
+            int menu=(Integer)MarketProbe.method(game,"a",int.class).invoke(null);
+            if((menu!=34 && menu!=51) || beforeGold!=(Integer)MarketProbe.method(game,"d",int.class).invoke(null)
+                    || beforeBills!=(Integer)MarketProbe.method(game,"e",int.class).invoke(null))
+                throw new AssertionError("Resource button did not open the shop without currency changes: "+menu);
+            System.out.println("SHOP_WALLET_BUTTON menu="+menu+" greenPixels="+green);
+        }
         else if(command.startsWith("product-"))product(command);
         else select(Integer.parseInt(command));
     }

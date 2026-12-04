@@ -40,7 +40,7 @@ def patch_honey_tutorial(classes,apk):
     with TemporaryDirectory() as tmp:
         root=Path(tmp)
         stub=root/'a.java'
-        stub.write_text('''class a {static int F,dW,transition;static int[] bD,cb;static String[][] captions;static boolean redrawActors;
+        stub.write_text('''class a {static int F,C,dW,transition;static int[] bD,cb;static String[][] captions;static boolean redrawActors;
           static f c,selected; static e[] assets; static int a(){return 0;}static boolean h(int id){return false;}
           static short[][][] controls; static void a(int gui,short[] item,int x,int y,int idx){}
           static boolean gf3HoneyInventory(int phase){return false;}

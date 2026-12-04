@@ -19,6 +19,25 @@ final class HomeProbe {
         return MarketProbe.method(c,name,result,args);
     }
 
+    private static void petLevelIcon(Class<?> popup,java.awt.image.BufferedImage screenshot,int i,int x,int y) throws Exception {
+        try(java.io.InputStream stream=popup.getResourceAsStream("/gf3-pet-level-"+i+".png")){
+            if(stream==null)throw new AssertionError("Missing original pet level icon "+i);
+            java.awt.image.BufferedImage icon=javax.imageio.ImageIO.read(stream);
+            int matching=0,opaque=0;
+            for(int py=0;py<icon.getHeight();py++)for(int px=0;px<icon.getWidth();px++){
+                int q=icon.getRGB(px,py),p=screenshot.getRGB(x+px,y+py);
+                if((q>>>24)!=255)continue;
+                opaque++;
+                if(Math.abs((q&255)-(p&255))<=2 &&
+                        Math.abs((q>>8&255)-(p>>8&255))<=2 &&
+                        Math.abs((q>>16&255)-(p>>16&255))<=2)matching++;
+            }
+            if(opaque==0 || matching*3<opaque*2)
+                throw new AssertionError("Original pet level icon "+i+" visible pixels "+matching+"/"+opaque);
+            System.out.println("HOME_PET_LEVEL_ICON index="+i+" pixels="+matching+"/"+opaque);
+        }
+    }
+
     private static int stage() throws Exception {return (Integer)get(home,null,"step",int.class);}
     private static int menu() throws Exception {return (Integer)call(game,"a",int.class).invoke(null);}
     private static void finishPrerequisite(int quest) throws Exception {
@@ -443,10 +462,41 @@ final class HomeProbe {
             Thread.sleep(800);
             int u=(Integer)get(actor,dog,"u",int.class),v=(Integer)get(actor,dog,"v",int.class);
             tap(480-v+20,u);
+            Class<?> popup=Class.forName("GF3PetLevel",false,game.getClassLoader());
+            long deadline=System.currentTimeMillis()+16000;
+            while((menu()!=19 || get(popup,null,"active",actor)==null ||
+                    !(Boolean)get(popup,null,"entered",boolean.class)) && System.currentTimeMillis()<deadline)Thread.sleep(40);
+            if(menu()!=19 || get(popup,null,"active",actor)!=dog ||
+                    !(Boolean)get(popup,null,"entered",boolean.class))
+                throw new AssertionError("Initial pet level-up did not appear");
+            Thread.sleep(240);
+            PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+            java.awt.image.BufferedImage img=new java.awt.image.BufferedImage(480,800,java.awt.image.BufferedImage.TYPE_INT_RGB);
+            synchronized(lcd){img.setRGB(0,0,480,800,lcd.getDataBuffer(),0,480);}
+            javax.imageio.ImageIO.write(img,"png",new java.io.File("mascota-sube-de-nivel.png"));
+            petLevelIcon(popup,img,0,249,561);
+            petLevelIcon(popup,img,1,217,535);
+            if((Integer)call(dogs,"level",int.class,actor).invoke(null,dog)!=1 ||
+                    (Integer)get(popup,null,"bills",int.class)!=1)
+                throw new AssertionError("Wrong first-pet level or currency");
+            // Native dialogue is dismissed with its own original continue hit.
+            Thread.sleep(550);
+            tap(68,563);
+            while(get(popup,null,"active",actor)!=null && System.currentTimeMillis()<deadline)Thread.sleep(40);
+            if(get(popup,null,"active",actor)!=null)throw new AssertionError("First-pet level-up did not close");
+            System.out.println("HOME_PET_LEVEL_OK level=1 bills=1");
             waitFor(14,19);
             Thread.sleep(950);tap(145,450);
             waitFor(5,19);
             System.out.println("HOME_PUPPY_GROWN id="+get(actor,dog,"J",int.class));
+        } else if(action.equals("pet-level-reload")) {
+            Class<?> popup=Class.forName("GF3PetLevel",false,game.getClassLoader());
+            dog=call(home,"ownedDog",actor).invoke(null);
+            if(dog==null || (Integer)call(dogs,"level",int.class,actor).invoke(null,dog)!=1 ||
+                    get(popup,null,"active",actor)!=null || get(popup,null,"pending",actor)!=null ||
+                    !(Boolean)call(game,"h",boolean.class,int.class).invoke(null,9297))
+                throw new AssertionError("First pet upgrade or 9297 claim changed on cold reload");
+            System.out.println("HOME_PET_LEVEL_RELOAD_OK level=1 quest=9297 replay=false");
         } else if(action.equals("restore")) {
             long until=System.currentTimeMillis()+21000;
             while(((stage()!=9 && stage()!=10) || menu()!=19) && System.currentTimeMillis()<until)Thread.sleep(50);

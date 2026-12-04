@@ -47,6 +47,13 @@ final class GF3MarketFront {
             return "X"+stats[2];
         return g.formatValue(value,format,suffix);
     }
+    static void drawPlotTally(String text,int gui,int row,int x,int y) {
+        // The 2D MIDP shop uses one legacy tray for all producers. On the
+        // Android shop only the Plot of Land card counts farm plots.
+        if((tab<0 && a.C!=-1) || (tab==0 && shelf==9 && a.ct==0 &&
+                a.marketCount>0 && a.marketSkus[0]==3000))
+            a.a(text,gui,row,x,y);
+    }
     private static boolean infoOpen(int local) {
         // The native blue i button uses the stock selection and visibility
         // state. In particular, merely scrolling or viewing a locked item
@@ -263,6 +270,16 @@ final class GF3MarketFront {
 
     static void drawControl(int gui,short[] control,int x,int y,int index) {
         if(GF3Doghouse.drawFixed(gui,control))return;
+        // Render the relocated resource button after the bills plate. Its
+        // original MIDP control still owns the click/focus rectangle.
+        if(gui==GUI && (index==4 || index==8)){
+            if(index==4)return;
+            short[] button=a.controls[GUI][4];
+            if(button[10]==1){
+                a.gf3DrawControl(gui,button,x,y,4);
+                return;
+            }
+        }
         if(gui==1 && index==9 && GF3HomePredator.markerState()!=0){
             if(GF3HomePredator.markerState()!=1)return;
             int mx=GF3HomePredator.markerX(),my=GF3HomePredator.markerY();

@@ -25,6 +25,26 @@ final class GF3HoneyTutorial {
         try{marker[10]=1;a.a(panel,marker,0,0,index);}finally{marker[10]=visible;}
     }
 
+    // Android bootstrap 1000/1001 directs the player to the journal and
+    // its first quest without changing New to Accepted behind their back.
+    private static void drawJournalGuide(){
+        if(stage!=0 || a.C!=-1 || a.bD==null || a.cb==null ||
+           a.controls==null || a.controls[1]==null || a.controls[1].length<=57)return;
+        for(int slot=0;slot<a.bD.length && slot<4;slot++){
+            if(a.bD[slot]!=9304 || a.cb[slot]!=1)continue;
+            if(a.controls[1][38][10]!=1)pointer(1,56);
+            else {
+                short[] marker=a.controls[1][57];
+                short y=marker[3];
+                try{
+                    marker[3]=(short)(a.controls[1][39+slot][3]+9);
+                    pointer(1,57);
+                }finally{marker[3]=y;}
+            }
+            return;
+        }
+    }
+
     static void drawPress() {
         if(stage==1077) pointer(22,192);
         else if(stage==1078) pointer(22,193);
@@ -111,6 +131,7 @@ final class GF3HoneyTutorial {
             a.redrawActors=true;redrawFrames--;
         }
         boolean handled=a.gf3HoneyFarm(event);
+        if(event==3 && a.F==0 && a.a()==17 && a.transition==-1)drawJournalGuide();
         if(event==1 && redraw && a.F==0 && a.a()==17) {k.f();redrawFrames=3;redraw=false;}
         if(event!=2 || a.F!=0 || a.a()!=17 || a.transition!=-1 || a.c==null) return handled;
         if(!active()) {

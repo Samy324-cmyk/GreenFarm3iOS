@@ -31,7 +31,7 @@ def android_data(apk):
     levels=','.join(str(r[12]) for r in special)
     prerequisites=','.join('{'+','.join(str(quest_rows[i][1]) for i in r[13:16] if i>=0)+'}' for r in special)
     lines=''.join('case '+str(i)+':return '+json.dumps(text[i],ensure_ascii=True)+';'
-                  for i in (955,956,957,958,959,964,965,975,979,12320,12321,12327,12331,12413,2400,2402,2405,2407))
+                  for i in (955,956,957,958,959,964,965,975,979,12320,12321,12327,12331,12413))
     return ('final class GF3HomeData {static final int HOME_X=%d,HOME_Y=%d;'%home
             +'static final int[][] rates={'+values+'};'
             +'static final int[] quests={'+quests+'}, levels={'+levels+'};'
@@ -127,7 +127,8 @@ def build_home_helpers(apk):
           class g {static int ab,ac,ad,K,N; static int c(int lo,int hi){return lo;}
             static String a(String source,String token,String value){return null;}} class e {void a(int[] bounds,int anim,int frame,int x,int y,int flags){}}
           class GF3PetNames {static String name(f pet){return null;}static boolean naming(f pet){return false;}}
-          class GF3FarmAudio {static void original(int cue){}}
+          class GF3PetLevel {static boolean open(){return false;}}
+        class GF3FarmAudio {static void original(int cue){}}
           class GF3HoneyTutorial {static int phase(){return 0;}}
           class GF3Hive {static boolean isHive(f x){return false;}static void stopTimer(f x){}}
           class GF3Doghouse {static f resident(f exclude){return null;} static int floor(){return 0;}}

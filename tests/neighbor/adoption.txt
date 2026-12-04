@@ -25,4 +25,6 @@ home fox
 shot defensa
 home done
 home claim
+close
+wait 700
 quit

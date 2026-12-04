@@ -37,6 +37,7 @@ def main():
     else:
         commands+=('honey seed-with-raid' if args.predator else 'honey seed')+'\nwait 1600\n'
         if args.predator: commands+='honey guard\n'
+        else: commands+='shot diario-cerrado\nhoney accept-from-journal\n'
         if not args.guard_only: commands+='shot apicultor\nhoney intro\nshot colmena\nhoney harvest\n'
     if args.timers: pass
     elif args.guard_only: commands+='honey clear-guidance\nhoney resume-raids\n'
@@ -58,6 +59,7 @@ def main():
     if args.predator:
         markers.append('HONEY_PREDATOR_OK')
         if not args.save: markers.append('HONEY_RAIDS_RESUME_OK' if args.guard_only else 'HONEY_PROTECTION_ENDED_OK')
+    if not (args.predator or args.reload_from or args.timers):markers.append("HONEY_JOURNAL_TAP_OK")
     if args.reload_from: markers.append('HONEY_RELOAD_OK')
     if r.returncode or not all(any(line.startswith(m) for line in lines) for m in markers):
         raise SystemExit(f'Incomplete beekeeping lesson: {out/"run.log"}')

@@ -110,8 +110,9 @@ final class HoneyProbe {
             if(n(colony,"J")!=3022) throw new AssertionError("Wrong hive");
             method(game,"a",boolean.class,int.class,int.class,int.class).invoke(null,0,119,-stock(119));
             method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,302,0,false);
-            statuses[0]=2;
-            if(action.equals("seed-with-raid")){
+            boolean raid=action.equals("seed-with-raid");
+            statuses[0]=raid?2:1;
+            if(raid){
                 // Recreate the state read from an older save: a prepared
                 // recurring fox, saved at phase READY, plus a paused colony.
                 MarketProbe.variable(clock,"count",int.class).setInt(null,1);
@@ -124,6 +125,24 @@ final class HoneyProbe {
             // and may load a stale first-fox announcement before this seed.
             if(screen()==19 && stage()==0)method(game,"t",void.class).invoke(null);
             System.out.println("HONEY seed pos="+n(colony,"r")+","+n(colony,"s")+" nativeState="+n(colony,"D"));
+        } else if(action.equals("accept-from-journal")) {
+            waitFor(0,17);
+            int[] statuses=(int[])field(game,null,"cb",int[].class);
+            if(statuses[0]!=1)throw new AssertionError("Honey was accepted without selecting the diary entry");
+            short[][][] controls=(short[][][])field(game,null,"a",short[][][].class);
+            for(int attempt=0;attempt<3 && screen()==17;attempt++){
+                if(controls[1][38][10]!=1)control(65580);
+                Thread.sleep(650);
+                if(statuses[0]!=1 || stage()!=0)throw new AssertionError("Opening the diary started honey early");
+                control(65575);
+                Thread.sleep(400);
+            }
+            if(screen()==19)control(262148,262155);
+            waitFor(0,26);
+            if(statuses[0]!=2)throw new AssertionError("Honey diary selection did not accept");
+            control(327737);
+            waitFor(1061,19);
+            System.out.println("HONEY_JOURNAL_TAP_OK id=9304");
         } else if(action.equals("clear-guidance")) {
             // This smoke test isolates the scheduler handoff. The full
             // --predator scenario plays the actual lesson to completion.

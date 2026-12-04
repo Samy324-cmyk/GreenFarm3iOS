@@ -207,6 +207,7 @@ final class GF3Dogs {
             x.gf3PetPrompt=0;
             normalize(x);
             rewardLevel(x,oldLevel,currentLevel);
+            if(oldLevel==0 && currentLevel==1 && a.F==0)GF3PetLevel.queue(x,LEVEL_BILLS[0]);
         }
         x.i(next);
     }
