@@ -188,9 +188,10 @@ PET_SOURCE_TO_SLOT = {64:119,65:120,69:121,70:122,71:123,68:124}
 EXTRACTOR_SOURCE_TO_SLOT = {80:125,81:126}
 COLLAR_KEY_SOUND = 135
 DISTANT_WOLF_SLOT = 163
+DISTANT_WOLF_GAIN = 0.12
 BRIGHT_HOWL_SLOT = 164
 BRIGHT_HOWL_SOURCE = 69
-BRIGHT_HOWL_GAIN = 0.065
+BRIGHT_HOWL_GAIN = 0.14
 AUDIO_SLOT_COUNT = BRIGHT_HOWL_SLOT + 1
 # Event-only tracks have no equivalent in the original touch dispatch. Keep
 # both editions' behavior addressable, including their unrelated cue numbers.
@@ -413,7 +414,7 @@ def build_audio(jar, apk, decoder):
                              "wavSha256": sha256(data).hexdigest()})
     # Separate environmental copies retain the Android samples without
     # borrowing the foreground threat players or relying on MMAPI gain.
-    for slot, source, gain in ((DISTANT_WOLF_SLOT, 71, 0.05),
+    for slot, source, gain in ((DISTANT_WOLF_SLOT, 71, DISTANT_WOLF_GAIN),
                                (BRIGHT_HOWL_SLOT, BRIGHT_HOWL_SOURCE, BRIGHT_HOWL_GAIN)):
         wav_data, frames = decoded[source]
         output = io.BytesIO()

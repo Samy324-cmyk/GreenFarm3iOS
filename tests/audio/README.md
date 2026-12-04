@@ -59,7 +59,7 @@ de Android que se compartió muestra otro patrón de voz, con el contorno grave
 de la fuente 71 alrededor de 1.45 s, 15.40 s y 30.22 s, sin aviso de ataque.
 Ese patrón no está en la grabación 24. El JAR reproduce el aullido lejano
 en el canal 13 de la granja a un ritmo de 14.4 segundos, aproximado de esa
-captura, con un 5% de la amplitud de la fuente y sin crear un depredador ni
+captura, con un 12% de la amplitud de la fuente y sin crear un depredador ni
 activar el sonido de ataque. Sale de ese ambiente al dejar la granja o
 desactivar los efectos; la llamada de primer plano conserva el original
 a volumen normal.
@@ -67,7 +67,7 @@ a volumen normal.
 En la misma grabación se distingue una llamada más corta y aguda: coincide
 con la curva de tono de la fuente 69 cerca de 7.15, 17.38 y 34.32 segundos,
 sin depredadores visibles en la granja. La segunda capa del JAR reproduce
-una copia con volumen de ambiente en el canal 14, con un ritmo aproximado de
+una copia al 14% de amplitud en el canal 14, con un ritmo aproximado de
 7.2 segundos y desfasada de la voz grave. Los recursos completos de los
 encuentros conservan su nivel y duración. `tests/manic/ambient_howl.py`
 guarda la mezcla real y verifica ambas cadencias, las aves y la ausencia de
@@ -88,3 +88,8 @@ ya activas. No es la prueba del estanque ni observa solo el corte del trigo
 y `f.x()` en J2ME: se dispara al terminar el rebote y el actor procede
 al cobro automático. Solo los objetos/coleccionables (59/60) usan la reserva;
 los símbolos de XP y monedas conservan el rango normal.
+
+El ajuste de mezcla solo modifica las copias ambientales 163 y 164.
+Las fuentes originales, incluido el aullido de un ataque, conservan su PCM,
+y también permanece la relación de duración y cadencia de las capas.
+La prueba de Manic comprueba las nuevas amplitudes de salida por separado.

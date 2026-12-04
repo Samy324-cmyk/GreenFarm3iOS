@@ -14,7 +14,7 @@ import wave
 from zipfile import ZipFile
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from tools.media import unpack, read_audio_bank, DISTANT_WOLF_SLOT, BRIGHT_HOWL_SLOT, BRIGHT_HOWL_SOURCE, BRIGHT_HOWL_GAIN
+from tools.media import unpack, read_audio_bank, DISTANT_WOLF_SLOT, DISTANT_WOLF_GAIN, BRIGHT_HOWL_SLOT, BRIGHT_HOWL_SOURCE, BRIGHT_HOWL_GAIN
 
 
 def aac_reference(path, source, decoder):
@@ -44,7 +44,7 @@ def verify(apk,game,decoder):
             raise AssertionError('Audio bank is not isolated into bounded single-cue shards')
     by_source={}
     derived={}
-    expected_layers={DISTANT_WOLF_SLOT:(71,0.05),BRIGHT_HOWL_SLOT:(BRIGHT_HOWL_SOURCE,BRIGHT_HOWL_GAIN)}
+    expected_layers={DISTANT_WOLF_SLOT:(71,DISTANT_WOLF_GAIN),BRIGHT_HOWL_SLOT:(BRIGHT_HOWL_SOURCE,BRIGHT_HOWL_GAIN)}
     for info in report['media']['apkAudio']:
         idx=info['apk']
         data=bank[info['j2me']]
