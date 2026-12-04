@@ -103,9 +103,17 @@ final class GF3Watermill {
         return true;
     }
 
+    private static boolean newSprite(f actor) {
+        return actor.E==184 && actor.q==50 && actor.y==27 && a.F==0 && restored();
+    }
+
+    static boolean originalUnderlay(f actor,int visibility) {
+        return !newSprite(actor) && actor.a(visibility);
+    }
+
     static boolean renderOriginal(f actor,int visibility) {
         boolean visible=actor.a(visibility);
-        if(!visible || actor.E!=184 || actor.q!=50 || actor.y!=27 || a.F!=0 || !restored())
+        if(!visible || !newSprite(actor))
             return visible;
         int size=a.B<75?1:0;
         int step=(int)((System.currentTimeMillis()/230L)%4);
