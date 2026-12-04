@@ -12,15 +12,41 @@ final class GF3DogToys {
     private static volatile boolean pointerCaptured;
     private static int pressX,pressY,pressedToy=-1;
     private static volatile int dragging=-1,dragX,dragY,armed=-1;
-    private static final int[] SLOT_X={245,320,400,480,555},SLOT_Y={443,420,405,420,443};
-    private static volatile int scrollPixels;
-    private static int wheel, startWheel;
-    static int slotX(int i){return SLOT_X[i]+scrollPixels;}
-    static int slotY(int i){return SLOT_Y[i];}
+    // APK 4.2.1 panel 1, controls 76..80. The toy icons travel along
+    // the circle of frame 116, not along five independently fixed rows.
+    static final int WHEEL_X=400,WHEEL_Y=689,WHEEL_RADIUS=295;
+    private static final int[] SLOT_X={200,290,400,510};
+    private static volatile int offset;
+    private static int startOffset;
+    private static long openedMs;
+    private static boolean turning;
+    static int slotX(int i){return SLOT_X[i]+offset;}
+    static int slotY(int i){
+        int dx=slotX(i)-WHEEL_X;
+        int height=WHEEL_RADIUS*WHEEL_RADIUS-dx*dx;
+        return height<0?WHEEL_Y:WHEEL_Y-(int)Math.sqrt(height);
+    }
+    static int slotScale(int x){return Math.max(50,100-Math.abs(x-WHEEL_X));}
     static int dragToy(){return dragging;}
     static int dragX(){return dragX;}
     static int dragY(){return dragY;}
-    static int visibleToy(int i){return (wheel+i+2)%4;}
+    static int statusShift(){
+        long elapsed=System.currentTimeMillis()-openedMs;
+        return elapsed>=500?0:265-(int)Math.max(0,elapsed)*265/500;
+    }
+    static int heartCount(){
+        f dog=selected;
+        if(dog==null)return 0;
+        if(dog.J==2068)return 6;
+        if(dog.J==2075)return 7;
+        return dog.J==2071 || dog.J==2072?4:3;
+    }
+    static int heartFrame(int index){
+        f dog=selected;
+        int mood=dog==null?0:GF3Dogs.happiness(dog);
+        return 58+Math.max(0,Math.min(3,mood-index*3));
+    }
+    static int visibleToy(int i){return i>=0 && i<SLOT_X.length?i:-1;}
     static boolean ribbonActive(){return selected!=null && a.screen()==17 && a.F==0;}
     static void wheelSound(int cue){if(selected==null)a.sound(cue);}
     private static f sounding;
@@ -39,13 +65,42 @@ final class GF3DogToys {
     // Touch coordinates have already been rotated into the logical canvas.
     // Consume the entire gesture while the pet ribbon is open: the crop
     // handler must never receive a stray release from a pet selection.
-    private static int slotAt(int x,int y){
-        int best=-1,dist=52;
+    private static int centerOffset(int slot){return WHEEL_X-SLOT_X[slot];}
+    private static int firstToy(){
+        // Native starts at the green bone when owned; otherwise the first
+        // usable toy, or the green bone if the inventory has no toy.
+        if(canUse(2))return 2;
+        for(int i=0;i<SLOT_X.length;i++)if(canUse(i))return i;
+        return 2;
+    }
+    private static boolean canUse(int toy){
+        return STOCK[toy]>0 && h.a[4].rows[64+toy][8]<=a.f();
+    }
+    private static int clampOffset(int n){
+        return Math.max(centerOffset(SLOT_X.length-1),Math.min(centerOffset(0),n));
+    }
+    private static int nearestToy(){
+        int best=0,dist=Integer.MAX_VALUE;
         for(int i=0;i<SLOT_X.length;i++){
-            int d=Math.abs(x-slotX(i))+Math.abs(y-SLOT_Y[i]);
+            int dx=Math.abs(slotX(i)-WHEEL_X);
+            if(dx<dist){best=i;dist=dx;}
+        }
+        return best;
+    }
+    private static int slotAt(int x,int y){
+        int best=-1,dist=Integer.MAX_VALUE;
+        for(int i=0;i<SLOT_X.length;i++){
+            int sx=slotX(i),dx=x-sx,dy=y-slotY(i);
+            int scale=slotScale(sx);
+            if(Math.abs(dx)>43*scale/100+7 || Math.abs(dy)>36*scale/100+7)continue;
+            int d=dx*dx+dy*dy;
             if(d<dist){dist=d;best=i;}
         }
         return best;
+    }
+    private static boolean onRibbon(int x,int y){
+        int dx=x-WHEEL_X,dy=y-WHEEL_Y;
+        return y<=479 && dx*dx+dy*dy<=WHEEL_RADIUS*WHEEL_RADIUS;
     }
     private static boolean onDog(int x,int y){
         f pet=selected;
@@ -56,45 +111,47 @@ final class GF3DogToys {
         if(phase==0){
             pointerCaptured=ribbonActive();
             if(pointerCaptured){
-                startWheel=wheel;pressX=x;pressY=y;dragX=x;dragY=y;scrollPixels=0;
-                int slot=slotAt(x,y);
-                pressedToy=dragging=slot<0?-1:visibleToy(slot);
+                startOffset=offset;pressX=x;pressY=y;dragX=x;dragY=y;
+                pressedToy=slotAt(x,y);turning=false;dragging=-1;
             }
         }
         if(!pointerCaptured)return false;
+        if(!ribbonActive()){if(phase==1)pointerCaptured=false;return true;}
         dragX=x;dragY=y;
-        if(phase==2){
-            if(pressY>=365 && y>=365 && Math.abs(x-pressX)>20){
-                dragging=-1;
-                int delta=x-pressX, steps=delta/78;
-                wheel=(startWheel-steps%4+4)%4;scrollPixels=delta%78;
-            }else{
-                // A diagonal drag can start like a swipe before climbing out
-                // of the ribbon. Recover the originally pressed toy, not
-                // whichever one has scrolled underneath the pointer.
-                wheel=startWheel;scrollPixels=0;dragging=pressedToy;
+        boolean moved=Math.abs(x-pressX)>12 || Math.abs(y-pressY)>12;
+        boolean overWheel=y>=354;
+        if(phase==2 && moved){
+            if(pressedToy>=0 && canUse(pressedToy) && !overWheel){
+                // The same press can climb out of the strip after a short
+                // diagonal slide: keep the toy actually pressed.
+                offset=startOffset;turning=false;dragging=pressedToy;
+            }else if(overWheel && (pressedToy>=0 || onRibbon(pressX,pressY)) && dragging<0){
+                turning=true;offset=clampOffset(startOffset+x-pressX);
             }
         }
         if(phase==1){
-            scrollPixels=0;
-            int item=y<365?pressedToy:dragging;
-            if(y<365)wheel=startWheel;
-            pressedToy=-1;
-            dragging=-1;
-            if(item>=0 && onDog(x,y))gesture=item;
-            else if(item>=0 && Math.abs(x-pressX)<20 && Math.abs(y-pressY)<20)armed=item;
-            else if(pressY>=365 && y>=365 && Math.abs(x-pressX)>20){
-                int delta=x-pressX;int steps=(delta+(delta<0?-39:39))/78;
-                wheel=(startWheel-steps%4+4)%4;armed=-1;
+            if(dragging>=0 || pressedToy>=0 && !overWheel && moved){
+                int item=pressedToy;
+                offset=startOffset;
+                if(item>=0 && canUse(item) && onDog(x,y))gesture=item;
+                else if(!overWheel)gesture=100;
+            }else if(turning || moved && overWheel && (pressedToy>=0 || onRibbon(pressX,pressY))){
+                offset=clampOffset(startOffset+x-pressX);
+                offset=centerOffset(nearestToy());armed=-1;
+            }else if(!moved && pressedToy>=0){
+                offset=centerOffset(pressedToy);
+                armed=canUse(pressedToy)?pressedToy:-1;
+            }else if(armed>=0 && onDog(x,y)){
+                gesture=armed;
+            }else if(!onRibbon(x,y)){
+                gesture=100;
             }
-            else if(armed>=0 && onDog(x,y))gesture=armed;
-            else if(y<365 || x<190 || x>610)gesture=100;
-            pointerCaptured=false;
+            pressedToy=dragging=-1;turning=false;pointerCaptured=false;
         }
         return true;
     }
     private static void dismiss(){
-        f old=selected;selected=null;gesture=-1;armed=dragging=-1;scrollPixels=0;
+        f old=selected;selected=null;gesture=-1;armed=dragging=-1;turning=false;
         if(old!=null && old.a!=null && old.D==15)old.i(0);
     }
     static void closeForFight(f pet){if(selected!=null)dismiss();}
@@ -103,7 +160,7 @@ final class GF3DogToys {
         if(action<0 || !ribbonActive())return;
         if(action==100){dismiss();return;}
 
-        if(action<4){wheel=action;play(action);}
+        if(action<4)play(action);
     }
     private GF3DogToys() {}
 
@@ -138,8 +195,9 @@ final class GF3DogToys {
         // Close the native crop/tool menu; the pet ribbon owns no crop state.
         a.clearTool(-1);
         a.a(false,(f)null);
+        offset=centerOffset(firstToy());
+        openedMs=System.currentTimeMillis();
         selected=pet;
-        scrollPixels=0;
         armed=dragging=-1;
         pet.i(0);
     }
@@ -167,7 +225,9 @@ final class GF3DogToys {
     }
     static void control(int event) {
         if(ribbonActive() && event>=65601 && event<=65606){
-            play(visibleToy((event-65601)%4));return;
+            int toy=visibleToy(event-65601);
+            if(toy>=0)play(toy);
+            return;
         }
         if(ribbonActive())dismiss();
         a.gf3PreviousControl(event);

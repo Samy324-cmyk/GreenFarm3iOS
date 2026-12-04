@@ -68,6 +68,10 @@ def patch(data, entry):
                     if ref==cf.ref('a','c','(I)V'):
                         if (name,desc) in {('B','()V'),('a','(I)Lf;')} and pc in (7,40):
                             code[pc+1:pc+3]=u2(cf.ref('GF3FarmAudio','wildlife','(I)V'));changed=True
+                        elif (name,desc,pc)==('a','()V',1720) and ins[pc-2:pc]==b'\x10\x1e':
+                            # Visible type-17 flyover actor in the world loop,
+                            # not the credits flyover above or a livestock call.
+                            code[pc+1:pc+3]=u2(cf.ref('GF3FarmAudio','wildlife','(I)V'));changed=True
                         elif pc>=2 and ins[pc-2:pc]==b'\x10\x24':
                             code[pc+1:pc+3]=u2(cf.ref('GF3FarmAudio','feeding','(I)V'));changed=True
                 if ins[pc]==0xb8:

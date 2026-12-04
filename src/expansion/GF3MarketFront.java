@@ -12,7 +12,7 @@ final class GF3MarketFront {
     private static boolean installing;
     private static int drawingOwnedDogs;
     private static final short[] priceVisibility=new short[6];
-    private static Image billPreview,offerClock,cardPlate,pricePlate;
+    private static Image billPreview,offerClock,cardPlate,pricePlate,petStatusPlate;
     private static final Image[] productImages=new Image[141];
     private static final boolean[] productAttempted=new boolean[141];
 
@@ -273,16 +273,32 @@ final class GF3MarketFront {
     }
     // Do not write offer-specific frame, animation or cache indices into the
     // native controls. Those very same objects are reused by all six tabs.
-    private static void petFrame(Graphics gr,int sheet,int frame,int x,int y,int maxSize){
+    private static void petFrame(Graphics gr,int sheet,int frame,int x,int y,int scale){
         e[] bank=sheet>=1000?a.worldAssets:a.assets;
         int index=sheet>=1000?sheet-1000:sheet;
         if(bank==null || index<0 || index>=bank.length || bank[index]==null)return;
         e art=bank[index];
         if(frame<0 || frame>=art.frames())return;
-        int w=art.d(frame),h=art.e(frame);
-        if(w<=0 || h<=0)return;
-        int scale=Math.min(100,100*maxSize/Math.max(w,h));
-        art.paintScaled(gr,frame,x-(art.f(frame)+w/2)*scale/100,y-(art.g(frame)+h/2)*scale/100,scale);
+        // Sprite frames already carry their native bearing from the arc's
+        // anchor. Centering their bounds again would shift the triangle,
+        // bones and duck relative to the original hit positions.
+        art.paintScaled(gr,frame,x,y,scale);
+    }
+    private static final int[] HEART_X={635,675,716,757,635,675,717};
+    private static void drawPetStatus(Graphics gr){
+        int hearts=GF3DogToys.heartCount();
+        if(hearts==0)return;
+        int xShift=GF3DogToys.statusShift();
+        try{
+            if(petStatusPlate==null)petStatusPlate=Image.createImage("/gf3-pet-status.png");
+            gr.drawImage(petStatusPlate,177,535+xShift,0);
+        }catch(IOException missing){
+            return;
+        }
+        int inset=hearts<6?(4-hearts)*20:0;
+        for(int i=0;i<hearts;i++)
+            petFrame(gr,1,GF3DogToys.heartFrame(i),HEART_X[i]+inset+xShift,
+                     hearts<6?257:i<4?243:271,100);
     }
     static void drawPetRibbon(){
         if(!GF3DogToys.ribbonActive() || g.graphics==null)return;
@@ -290,20 +306,22 @@ final class GF3MarketFront {
         int cx=gr.getClipX(),cy=gr.getClipY(),cw=gr.getClipWidth(),ch=gr.getClipHeight();
         try{
             gr.setClip(0,0,480,800);
-            // Frame 116 is the original curved blue action background.
-            petFrame(gr,20,116,400,437,416);
-            for(int slot=0;slot<5;slot++){
-                int toy=GF3DogToys.visibleToy(slot);
+            petFrame(gr,20,116,400,689,100);
+            for(int toy=0;toy<4;toy++){
+                int y=GF3DogToys.slotY(toy);
+                if(y>515)continue;
                 int[] row=h.tables[4].rows[64+toy];
-                int x=GF3DogToys.slotX(slot),y=GF3DogToys.slotY(slot);
-                int qty=GF3DogToys.quantity(toy);
-                if(row[8]>a.f())petFrame(gr,20,136,x,y,50);
-                else petFrame(gr,row[3],row[4]+(qty==0?1:0),x,y,62);
+                int x=GF3DogToys.slotX(toy);
+                int qty=GF3DogToys.quantity(toy),scale=GF3DogToys.slotScale(x);
+                if(row[8]>a.f())petFrame(gr,20,136,x,y,scale);
+                else petFrame(gr,row[3],row[4]+(qty==0?1:0),x,y,scale);
             }
+            petFrame(gr,20,131,355,453,100);
+            drawPetStatus(gr);
             int toy=GF3DogToys.dragToy();
             if(toy>=0 && toy<4){
                 int[] row=h.tables[4].rows[64+toy];
-                petFrame(gr,row[3],row[4],GF3DogToys.dragX(),GF3DogToys.dragY(),62);
+                petFrame(gr,row[3],row[4],GF3DogToys.dragX(),GF3DogToys.dragY(),100);
             }
         }finally{gr.setClip(cx,cy,cw,ch);}
     }

@@ -165,7 +165,9 @@ final class PondProbe {
         }
         throw new AssertionError("No coin prize for rod "+rod);
     }
-    private static void cast(int rod)throws Exception {
+    interface ObserveCatch { void before(int ripple)throws Exception; }
+    private static void cast(int rod)throws Exception {cast(rod,null);}
+    private static void cast(int rod,ObserveCatch observer)throws Exception {
         int bills=amount("e"),coins=amount("d");
         button(24,new int[]{19,23,21}[rod]);
         long end=System.currentTimeMillis()+5500;
@@ -188,6 +190,7 @@ final class PondProbe {
             int point=0;while(used[point])point++;
             // Select a repeatable cash prize in the native weighted draw.
             // The actual touch, catch handler and balance mutation run in the MIDlet.
+            if(observer!=null)observer.before(i);
             random.setSeed(seed);
             tap(479-values("bs")[point],values("br")[point]);
             if(number("ft")!=i+1)throw new AssertionError("Ripple "+i+" accepted="+number("ft"));
@@ -211,9 +214,18 @@ final class PondProbe {
             if(number("fL")!=0)throw new AssertionError("Free pole reset early");
         }
     }
-    static void check(ClassLoader loader,boolean reload)throws Exception {
+    private static void types(ClassLoader loader)throws Exception{
         game=Class.forName("a",true,loader);actor=Class.forName("f",true,loader);
         sprite=Class.forName("e",true,loader);base=Class.forName("g",true,loader);
+    }
+    static void checkAudio(ClassLoader loader,ObserveCatch observer)throws Exception{
+        types(loader);
+        synchronized(Class.forName("GF3Presentation",false,loader)){deed();}
+        settleDeed();open();cast(0,observer);
+        System.out.println("POND_AUDIO_REWARD_OK");
+    }
+    static void check(ClassLoader loader,boolean reload)throws Exception {
+        types(loader);
         if(reload){
             if(!((boolean[])MarketProbe.field(game,null,"a",boolean[].class))[3])
                 throw new AssertionError("Quiet Acre was lost after reopening");

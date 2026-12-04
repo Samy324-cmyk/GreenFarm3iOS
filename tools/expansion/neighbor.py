@@ -54,7 +54,7 @@ def patch_neighbor(game_data, actor_data, apk):
           void L(){} void d(int x,int y){} boolean gf3PetTouch(){return false;} void i(int s){}
           static int a(int l,int t,int r,f[] out,int max){return 0;}
           void a(int x,int y,int duration){} void l(int flag){} void k(int flag){}}
-        class GF3FarmAudio {static void original(int cue){}}
+        class GF3FarmAudio {static void original(int cue){}static void predatorArrival(int species){}}
         class GF3VisitPredators {static f companion(){return null;}static void parkCompanion(f dog){}}
         class n {int a(){return 0;} int a(int i){return 0;} int b(int i){return 0;}}
         class g {static int N;} class e {} class k {k(e sheet,int u,int v){} void b(int animation,int repeats){} void a(int x,int y){}void d(int zoom){}void c(int ms){}boolean a(){return false;}}""", encoding='ascii')

@@ -81,7 +81,7 @@ async def check(jar, out, engine, report):
                                          arg=[cue,minimum], timeout=timeout)
 
         try:
-            await heard(59, timeout=90000)
+            await heard(57, timeout=90000)
             for confirmation in (1, 2):
                 await page.wait_for_timeout(1250)
                 await tap(92, 604)
@@ -115,7 +115,7 @@ async def check(jar, out, engine, report):
         if not any(0<b-a<1 for a,b in zip(starts,starts[1:])):
             raise AssertionError('No audible harvest repeat within one second')
         refs = {p['id'] for p in audible}
-        if not {12,24,37,39,53,59,60} <= refs:
+        if not {12,24,37,39,53,57,60} <= refs:
             raise AssertionError(f'Tutorial sounds missing: {refs}')
         print(f'{len(audible)} audible Web Audio starts, including a repeated harvest and the ambient loop.')
 

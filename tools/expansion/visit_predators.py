@@ -93,7 +93,7 @@ def patch_visit_predators(classes,apk):
                              static void approach(f pet,f target){}static boolean advance(f pet,f target){return false;}
                              static k startFight(f pet,f target){return null;}}
           class GF3Dogs {static int level(f pet){return 0;}}
-          class GF3FarmAudio {static void original(int cue){}}
+          class GF3FarmAudio {static void original(int cue){}static void predatorArrival(int species){}}
           class GF3DogToys {static byte[] read(String s)throws java.io.IOException{return null;}
                              static void write(String s,byte[] b)throws java.io.IOException{}}""",encoding='ascii')
         subprocess.run(['javac','--release','8','-g:none','-d',str(work),str(stub),str(strings),str(source)],

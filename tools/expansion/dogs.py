@@ -47,6 +47,14 @@ def patch_dogs(f_class, javac='javac'):
         (3306,bytes.fromhex('b6017c'),call('finishedEating','(Lf;I)V')),
         (3252,bytes.fromhex('b6017c'),call('finishedCleaning','(Lf;I)V')),
         (4301,bytes.fromhex('b6017f'),call('productionDue','(Lf;I)V'))])
+    # The stock render pass draws the ground pile even on canine idle clips
+    # 2/7. Preserve the livestock condition but gate dog piles by real care.
+    patch_code(actor,'b','()V',[
+        (1612,bytes.fromhex('1904b4009ab601a3593605049f0017150510069f00101505'
+                            '059f000a15051007a00059'),
+         b'\x19\x04'+call('groundFeedFrame','(Lf;)I')+bytes.fromhex('5936059b0071')),
+        (1697,bytes.fromhex('1022'),bytes.fromhex('1505')),
+        (1721,bytes.fromhex('1022'),bytes.fromhex('1505'))])
     patch_code(actor,'J','()V',[(284,bytes.fromhex('b80122'),call('growthEvent','(III)I'))])
 
     source = Path(__file__).resolve().parents[2] / 'src/expansion/GF3Dogs.java'

@@ -143,10 +143,41 @@ final class LessonProbe {
             }
             if(field(toys,null,"selected",actor)==null)throw new AssertionError("Dog's toy wheel did not open");
             Method visible=method(toys,"visibleToy",int.class,int.class);
-            int offset=(Integer)visible.invoke(null,2);
-            drag(63,349,63,469);
-            int afterScroll=(Integer)visible.invoke(null,2);
-            if(afterScroll!=(offset+2)%4)throw new AssertionError("Pet ribbon did not snap to the expected toy");
+            Method slotX=method(toys,"slotX",int.class,int.class);
+            Method slotY=method(toys,"slotY",int.class,int.class);
+            int bx=(Integer)slotX.invoke(null,0),by=(Integer)slotY.invoke(null,0);
+            if(bx!=400 || by!=394 || (Integer)visible.invoke(null,4)!=-1)
+                throw new AssertionError("Expected four original toy icons, starting on the free ball: "+bx+","+by);
+            Method heart=method(toys,"heartFrame",int.class,int.class);
+            if((Integer)method(toys,"heartCount",int.class).invoke(null)!=3 || (Integer)heart.invoke(null,0)!=58)
+                throw new AssertionError("Expected three empty hearts for the beagle fixture");
+            synchronized(type("GF3Presentation")){
+                Method stats=method(dogs,"setStats",void.class,actor,int.class,int.class,int.class);
+                int xp=(Integer)method(dogs,"xp",int.class,actor).invoke(null,dog);
+                int lv=(Integer)method(dogs,"level",int.class,actor).invoke(null,dog);
+                stats.invoke(null,dog,xp,4,lv);
+                if((Integer)heart.invoke(null,0)!=61 || (Integer)heart.invoke(null,1)!=59 ||
+                        (Integer)heart.invoke(null,2)!=58)
+                    throw new AssertionError("Expected full, partial and empty stamina hearts");
+                stats.invoke(null,dog,xp,0,lv);
+            }
+            MobilePlatform.pointerPressed(479-by,bx);
+            Thread.sleep(100);
+            MobilePlatform.pointerDragged(479-by,bx-45);
+            Thread.sleep(180);
+            int mx=(Integer)slotX.invoke(null,0),my=(Integer)slotY.invoke(null,0);
+            if(mx!=355 || my!=398)
+                throw new AssertionError("Ball should follow the native arc while pressed: "+mx+","+my);
+            MobilePlatform.pointerDragged(479-by,bx-100);
+            Thread.sleep(100);
+            MobilePlatform.pointerReleased(479-by,bx-100);
+            Thread.sleep(390);
+            if((Integer)slotX.invoke(null,1)!=400 || (Integer)slotY.invoke(null,1)!=394)
+                throw new AssertionError("Pet ribbon did not snap to the rubber duck");
+            drag(42,400,42,680);
+            if((Integer)slotX.invoke(null,0)!=400)
+                throw new AssertionError("Ribbon should stop at first toy without wrapping");
+            System.out.println("LESSON_WHEEL_ARC_OK start=400,394 held=355,398 duckCentered=true wrap=false");
             tap(300,400);
             if(field(toys,null,"selected",actor)!=null)throw new AssertionError("Outside touch did not dismiss pet ribbon");
             for(int i=0;i<3 && field(toys,null,"selected",actor)==null;i++)dogTap();

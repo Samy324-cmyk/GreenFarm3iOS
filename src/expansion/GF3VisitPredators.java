@@ -188,6 +188,7 @@ final class GF3VisitPredators {
         if(enemy==null || dog==null || a.c==null) {parkCompanion(dog);reset();return;}
         enemy.A=enemy.r;enemy.B=enemy.s;
         enemy.k(8|512);
+        GF3FarmAudio.predatorArrival(enemy.J);
         GF3FarmAudio.original(62);
         GF3Neighbor.hold(enemy,0,-1);
         a.c.a(enemy.r,enemy.s,0);

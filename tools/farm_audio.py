@@ -32,7 +32,7 @@ def patch_farm_audio(game_data,sound_data):
                     header,code,ex,extras=code_parts(body)
                     if code[5:9]!=bytes.fromhex('04b3006c') or ex!=u2(0) or extras:
                         raise ValueError('Unknown sound channel initialization')
-                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x0a'+code[6:],ex,extras)
+                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x0c'+code[6:],ex,extras)
     # k.a(String,int,boolean) originally opens the global g resource reader.
     # Load only the requested audio shard using an independent stream instead.
     def field(owner,name,desc):
@@ -79,6 +79,11 @@ def patch_farm_audio(game_data,sound_data):
     # Both Android outro handlers (cg.oJ / cGame.fn) finish the quest
     # claim with source 56, not the ordinary confirmation cue 60.
     patch_code(game,'ax','()V',[(401,b'\x10\x3d'+effect,b'\x10\x39'+effect)])
+    # Android cg.jY and cg.jW keep the pond sounds tied to the weighted
+    # reward and the end presentation. Empty catches keep the ordinary pool.
+    treasure=b'\xb8'+u2(game.ref('GF3FarmAudio','treasure','(I)V'))
+    patch_code(game,'aR','(I)V',[(62,effect,treasure)])
+    patch_code(game,'L','(I)Z',[(1101,effect,treasure)])
     # Android's music toggle confirms by playing original track 11.
     for _,n,desc,atts in game.methods:
         if game.string(n)=='dT' and game.string(desc)=='()V':

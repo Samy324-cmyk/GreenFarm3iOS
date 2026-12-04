@@ -1,17 +1,17 @@
 /** Play the 4.4.4 farm music and ambience alongside the native MIDP effects. */
 final class GF3FarmAudio {
-    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9;
+    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11;
     private static final int[] tracks=new int[9];
     private static long musicStarted,ambientRequested;
     private static int next,previous=-1,effectChannel=FIRST_EFFECT;
     private static boolean ambient;
-    // f.B() selects native slots 26..29 at the wildlife animation boundary.
-    // Prepare the corresponding short APK clips ahead of that event.
-    private static final int[] farmCues={26,27,28,29,137};
+    // The farm actor uses 30 for the visible duck flyover; 26..29 belong
+    // to the credits' bird animation. Prepare the live farm sounds first.
+    private static final int[] farmCues={30,121,123,137,46,38};
     private static int warmCursor;
     private static long warmAt;
     private static final long[] lastCue=new long[163];
-    private static final long[] reservedUntil=new long[10];
+    private static final long[] reservedUntil=new long[PICKUP+1];
 
     private static void loadSlot(int cue) {
         if(!k.loaded(cue)) {
@@ -54,8 +54,20 @@ final class GF3FarmAudio {
         k.a(channel,cue,1,a.at,2);
     }
     static void wildlife(int cue) {
-        if(cue>=26 && cue<=29)farmEffect(WILDLIFE,cue);
+        if(cue>=26 && cue<=30)farmEffect(WILDLIFE,cue);
         else effect(cue);
+    }
+    // Android cf.kF plays a species-specific call when the predator
+    // emerges, independently of the arrival music (62). Reserve it so
+    // neither the flock nor the livestock can suppress it.
+    static void predatorArrival(int species) {
+        if(species==2073 || species==2074)
+            farmEffect(THREATS,GF3AudioIds.slots[species==2074?71:69]);
+    }
+    // Pond reward ripple (APK 45) and the final treasure reveal (APK 37).
+    // Only these verified event sites use this voice, not shared cue IDs.
+    static void treasure(int cue) {
+        farmEffect(PICKUP,cue);
     }
     static void feeding(int unused) {
         farmEffect(FEEDING,137);
@@ -116,7 +128,7 @@ final class GF3FarmAudio {
         if(a.R) {
             a.gf3StopSound();
             if(k.loaded(0) || k.loaded(13) || k.loaded(FARM_LOOP)) {
-                for(int channel=MUSIC;channel<=FEEDING;channel++) k.a(channel,true);
+                for(int channel=MUSIC;channel<=PICKUP;channel++) k.a(channel,true);
             }
         }
         for(int i=0;i<reservedUntil.length;i++)reservedUntil[i]=0;

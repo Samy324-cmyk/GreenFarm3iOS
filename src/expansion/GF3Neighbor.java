@@ -161,6 +161,7 @@ final class GF3Neighbor {
             if (!pending()) return handled;
             fox = animal(73);
             if (fox == null || a.c == null) return handled;
+            GF3FarmAudio.predatorArrival(fox.J);
             GF3FarmAudio.original(63);
             fox.k(8|512);
             fox.A = fox.r;

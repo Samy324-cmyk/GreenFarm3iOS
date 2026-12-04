@@ -194,6 +194,15 @@ final class GF3Dogs {
         rewardLevel(x,oldLevel,newLevel);
     }
 
+    static int groundFeedFrame(f x) {
+        // The livestock renderer assumes every clip 2/7 uses the grain pile.
+        // Dogs reuse those clips for idle actions while no meal is in progress.
+        int clip=x.a.clip();
+        // Android 4.2.1 cf.kI uses frame 75 for pet meals, not frame 34.
+        if(dog(x))return x.D==3 && (clip==1 || clip==6)?75:-1;
+        return clip==1 || clip==6 || clip==2 || clip==7?34:-1;
+    }
+
     static void finishedEating(f x, int next) {
         if (dog(x)) {
             int oldLevel=level(x);

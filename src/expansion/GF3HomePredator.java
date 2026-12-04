@@ -598,7 +598,10 @@ final class GF3HomePredator {
             }
             if(resume==NEED_LIVESTOCK || resume==PLACE_CHICKEN) resume=0;
             if(!placeThief(row)) return handled;
-            if(resume==0) GF3FarmAudio.original(62);
+            if(resume==0) {
+                GF3FarmAudio.predatorArrival(fox.J);
+                GF3FarmAudio.original(62);
+            }
             if(appeared==0) appeared=System.currentTimeMillis();
             focus(fox);
             int previous=resume; resume=0;

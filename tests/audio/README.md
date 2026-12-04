@@ -38,3 +38,24 @@ Los 82 audios empaquetados son idénticos byte por byte en los APK 4.2.1 y
 tipos de diálogo con retrato; `cg.io` usa 33 al abrir la subida de nivel;
 `cg.oJ` usa 56 al cobrar una misión. `cGame.ic`, `cGame.OJ` y `cGame.fn` conservan
 las mismas decisiones de diálogo, nivel y recompensa en 4.4.4.
+
+`check_wildlife.py juego.jar freej2me_plus-lr.jar salida` reinicia el vuelo
+desde el actor de la granja y adelanta la aparición de cada depredador en una
+copia de una partida. Mantiene las cinco voces normales de ganado ocupadas y
+reconoce las muestras que llegan a Java Sound: patos (fuente 29), zorro (69)
+y lobo (71). El vuelo y las llamadas del depredador tienen canales separados.
+El control con efectos desactivados comprueba que no comienza otro sonido.
+
+En Android 4.2.1, los actores de granja de tipo 17 llaman a la fuente 29
+solo al iniciar la animación cerca de la cámara. No son los efectos 25–28
+del vuelo que se muestra en los créditos. Los avisos 69 y 71 se disparan al
+aparecer el zorro o el lobo, respectivamente, en `cf.kF`, mientras que la
+música de aparición usa la fuente 62. El ambiente continuo de campo conserva
+la grabación 24; las llamadas no se repiten con un reloj inventado.
+
+Para reproducir la pérdida al pescar, añade `--pond` a `check_wildlife.py`.
+La prueba abre el estanque desde una partida temporal, toca las cinco ondas,
+obtiene tres premios reales y verifica sus muestras junto a las cinco voces
+ocupadas. Solo los premios y la presentación final usan el canal de tesoros.
+Los lances vacíos siguen usando su ruta anterior. En Android 4.2.1 se oyen las
+fuentes 45 (`cg.jY`) y 37 (`cg.jW`), conservadas en las entradas 46 y 38.

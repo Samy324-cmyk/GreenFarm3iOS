@@ -46,6 +46,150 @@ final class CareProbe {
         set(animal,8);set(animal,512);
         return animal;
     }
+    private static void frame(Object pet,int value)throws Exception {
+        method(animation,"b",void.class,int.class,int.class).invoke(get(pet,"a",animation),value,25);
+    }
+    private static void state(Object pet,int value)throws Exception {
+        method(actor,"i",void.class,int.class).invoke(pet,value);
+    }
+    private static void camera(Object pet)throws Exception {
+        Object camera=MarketProbe.field(game,null,"c",actor);
+        method(actor,"a",void.class,int.class,int.class,int.class).invoke(camera,stat(pet,"r"),stat(pet,"s"),0);
+    }
+    private static void tap(int x,int y)throws Exception {
+        MobilePlatform.pointerPressed(x,y);Thread.sleep(100);
+        MobilePlatform.pointerReleased(x,y);Thread.sleep(160);
+    }
+    private static void tapPet(Object pet)throws Exception {
+        Class<?> sheet=Class.forName("e",true,Mobile.getPlatform().loader);
+        Object pose=get(pet,"a",animation);
+        Object[] art=(Object[])MarketProbe.field(game,null,"b",Array.newInstance(sheet,0).getClass());
+        int[] rect=new int[4];
+        method(sheet,"a",void.class,int[].class,int.class,int.class,int.class,int.class,int.class)
+            .invoke(art[stat(pet,"E")],rect,clip(pet),
+                    method(animation,"b",int.class).invoke(pose),0,0,
+                    MarketProbe.field(animation,pose,"a",int.class));
+        int zoom=(Integer)MarketProbe.field(game,null,"B",int.class);
+        int x=479-stat(pet,"v")-(rect[1]+rect[3])*zoom/200,y=stat(pet,"u")+(rect[0]+rect[2])*zoom/200;
+        System.out.println("CARE ground tap "+x+","+y+" D="+stat(pet,"D")+" state="+clip(pet)+" hunger="+flag(pet,4)+" dirty="+flag(pet,256));
+        tap(x,y);
+    }
+    private static java.awt.image.BufferedImage capture(String label)throws Exception {
+        PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+        java.awt.image.BufferedImage frame=new java.awt.image.BufferedImage(480,800,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        synchronized(lcd){frame.setRGB(0,0,480,800,lcd.getDataBuffer(),0,480);}
+        javax.imageio.ImageIO.write(frame,"png",new java.io.File(label+".png"));
+        return frame;
+    }
+    private static int[] foodPixels(Object pet,String label)throws Exception {
+        Class<?> sprite=Class.forName("e",false,Mobile.getPlatform().loader);
+        javax.microedition.lcdui.Image ref=javax.microedition.lcdui.Image.createImage(480,800);
+        javax.microedition.lcdui.Graphics g=ref.getGraphics();
+        Object bank=Array.get(MarketProbe.field(game,null,"a",Array.newInstance(sprite,0).getClass()),1);
+        Method draw=method(sprite,"a",void.class,javax.microedition.lcdui.Graphics.class,
+                           int.class,int.class,int.class,int.class);
+        if(!MarketProbe.field(game,null,"B",int.class).equals(100))throw new AssertionError("Need 100% zoom");
+        int px=stat(pet,"u")+stat(pet,"h"),py=stat(pet,"v")+stat(pet,"i");
+        java.awt.image.BufferedImage actual=capture(label);
+        int[] scores=new int[2];
+        for(int n=0;n<2;n++) {
+            g.setColor(0xFF00FF);g.fillRect(0,0,480,800);
+            draw.invoke(bank,g,n==0?34:75,px,py,0);
+            int[] mask=new int[480*800];
+            ref.getRGB(mask,0,480,0,0,480,800);
+            int seen=0,matches=0;
+            for(int i=0;i<mask.length;i++){
+                int col=mask[i]&0xffffff;
+                if(col==0xff00ff)continue;
+                seen++;
+                int pixel=actual.getRGB(i%480,i/480)&0xffffff;
+                if(Math.abs((pixel&255)-(col&255))<=2 && Math.abs((pixel>>8&255)-(col>>8&255))<=2 &&
+                   Math.abs((pixel>>16)-(col>>16))<=2)matches++;
+            }
+            if(seen<30)throw new AssertionError("No reference food pixels at "+px+","+py);
+            scores[n]=matches*100/seen;
+        }
+        System.out.println("CARE food "+label+" grain="+scores[0]+" chow="+scores[1]);
+        return scores;
+    }
+    private static Object nearby(int row,int x,int y)throws Exception {
+        Object animal=method(game,"a",actor,int.class,int.class).invoke(null,0,row);
+        if(!(Boolean)method(game,"a",boolean.class,actor,int[].class,int.class,int.class)
+                .invoke(null,animal,new int[2],x,y))throw new AssertionError("No fixture tile: "+row);
+        set(animal,8);set(animal,512);return animal;
+    }
+    private static void ground(String stage,ClassLoader loader)throws Exception {
+        Class<?> presentation=Class.forName("GF3Presentation",false,loader);
+        Class<?> toys=Class.forName("GF3DogToys",false,loader);
+        Method visible=method(toys,"ribbonActive",boolean.class);
+        if(stage.equals("ground-setup")) {
+            synchronized(presentation) {
+                dog=place(70);camera(dog);
+                method(dogs,"setStats",void.class,actor,int.class,int.class,int.class)
+                      .invoke(null,dog,initialXp,4,0);
+            }
+            Thread.sleep(420);
+        } else if(stage.equals("ground-wheel")) {
+            capture("before-tap");
+            for(int i=0;i<3 && !(Boolean)visible.invoke(null);i++){tapPet(dog);Thread.sleep(700);}
+            if(!(Boolean)visible.invoke(null))throw new AssertionError("Live dog tap did not open wheel");
+            synchronized(presentation) {frame(dog,2);}
+            Thread.sleep(180);
+            if(clip(dog)!=2 || stat(dog,"D")!=0)throw new AssertionError("Not idle clip 2");
+            int[] food=foodPixels(dog,"wheel-dog-idle");
+            if(food[0]>25 || food[1]>25)throw new AssertionError("Ground pile on adult idle while toy wheel is open");
+            tap(70,760);
+            if((Boolean)visible.invoke(null))throw new AssertionError("Tap outside did not close the wheel");
+            System.out.println("CARE_GROUND_WHEEL_OK liveTap=yes groundPile=no");
+        } else if(stage.equals("ground-puppy")) {
+            Object puppy;
+            synchronized(presentation) {
+                puppy=nearby(69,2100,680);camera(puppy);
+                if(!flag(puppy,32))throw new AssertionError("Not a puppy");
+                state(puppy,0);frame(puppy,7);
+            }
+            Thread.sleep(310);
+            if(clip(puppy)!=7 || stat(puppy,"D")!=0)throw new AssertionError("Not idle clip 7");
+            int[] food=foodPixels(puppy,"puppy-idle");
+            if(food[0]>25 || food[1]>25)throw new AssertionError("Ground pile on idle puppy");
+            System.out.println("CARE_GROUND_PUPPY_OK groundPile=no");
+        } else if(stage.equals("ground-meal")) {
+            synchronized(presentation) {
+                camera(dog);
+                method(dogs,"productionDue",void.class,actor,int.class).invoke(null,dog,16);
+                feedType=((Short)get(dog,"a",short.class)).intValue();
+                cost=stat(dog,"f");
+                remove(feedType,count(feedType));put(feedType,cost);
+            }
+            Thread.sleep(380);
+            tapPet(dog);
+            long end=System.currentTimeMillis()+12000;
+            while(stat(dog,"D")!=3 && System.currentTimeMillis()<end)Thread.sleep(35);
+            if(stat(dog,"D")!=3 || count(feedType)!=0)throw new AssertionError("Real meal was not triggered by tap");
+            Thread.sleep(160);
+            int[] food=foodPixels(dog,"dog-meal");
+            if(food[0]>25 || food[1]<65)throw new AssertionError("Real dog meal does not draw native chow");
+            System.out.println("CARE_GROUND_MEAL_OK liveTap=yes originalChow=yes siloDebit="+cost);
+        } else if(stage.equals("ground-grain")) {
+            Object chicken;
+            synchronized(presentation) {
+                chicken=nearby(5,2190,730);camera(chicken);
+                method(actor,"j",void.class,int.class).invoke(chicken,4);
+                int type=((Short)get(chicken,"a",short.class)).intValue(),amount=stat(chicken,"f");
+                put(type,amount);
+            }
+            Thread.sleep(410);
+            tapPet(chicken);
+            long end=System.currentTimeMillis()+12000;
+            while(stat(chicken,"D")!=3 && System.currentTimeMillis()<end)Thread.sleep(35);
+            if(stat(chicken,"D")!=3)throw new AssertionError("Normal feeding was not triggered by tap");
+            Thread.sleep(160);
+            int[] food=foodPixels(chicken,"livestock-meal");
+            if(food[0]<65 || food[1]>25)throw new AssertionError("Normal meal changed");
+            System.out.println("CARE_GROUND_GRAIN_OK liveTap=yes originalGrain=yes");
+        }
+    }
+
     private static void petLevelIcon(Class<?> popup,java.awt.image.BufferedImage screenshot,int i,int x,int y) throws Exception {
         try(java.io.InputStream stream=popup.getResourceAsStream("/gf3-pet-level-"+i+".png")){
             if(stream==null)throw new AssertionError("Missing original pet level icon "+i);
@@ -69,6 +213,7 @@ final class CareProbe {
         ClassLoader loader=Mobile.getPlatform().loader;
         game=Class.forName("a",true,loader);actor=Class.forName("f",true,loader);
         dogs=Class.forName("GF3Dogs",true,loader);animation=Class.forName("k",true,loader);
+        if(stage.startsWith("ground-")) {ground(stage,loader);return;}
         if(stage.equals("tired")) {
             synchronized(Class.forName("GF3Presentation",false,loader)) {
                 dog=place(70);
