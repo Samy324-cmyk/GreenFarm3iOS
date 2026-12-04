@@ -70,6 +70,7 @@ final class GF3KitchenQueue {
     }
 
     static void newSession() {
+        resumeWatermill=false;
         usingHoney = false;
         generation = 0;
         normal = null;
@@ -77,6 +78,38 @@ final class GF3KitchenQueue {
         GF3HoneyKitchen.leave();
         GF3ExtractorUI.reset();
         a.gd();
+    }
+
+    static boolean watermillAvailable() {
+        return a.h(9001) || a.f() >= 10;
+    }
+
+    private static final int[] watermillButton=new int[4];
+    private static boolean resumeWatermill;
+
+    static boolean resumeWatermill() {
+        boolean plain=resumeWatermill;
+        resumeWatermill=false;
+        return plain;
+    }
+
+    // A leftover tutorial marker can suppress ordinary dialog input even
+    // after the farm is playable. The notice's own arrow must still close it.
+    static boolean dismissWatermill(int event) {
+        if(event!=2 || g.ab!=2 || a.C==-1 || a.a()!=19 ||
+                !g.c(GF3WatermillText.TITLE).equals(a.o))return false;
+        short[] arrow=a.controls[4][11];
+        if(arrow[10]==0 || arrow[18]==0 || arrow[5]<0)return false;
+        e art=a.uiArt[arrow[5]];
+        if(art==null)return false;
+        art.a(arrow[6],0,watermillButton,0);
+        int x=arrow[2]+watermillButton[0],y=arrow[3]+watermillButton[1];
+        if(g.ac<x || g.ac>=x+watermillButton[2] || g.ad<y || g.ad>=y+watermillButton[3])
+            return false;
+        a.c(61);
+        resumeWatermill=true;
+        a.q(17);
+        return true;
     }
 
     static boolean openBuilding(int row) {
@@ -87,9 +120,9 @@ final class GF3KitchenQueue {
         if (row == 27) {
             // APK cg.iB / cGame.tJ gates this notice on quest 9001.
             // Older J2ME saves can retain advanced levels but lack that
-            // completed-quest entry. Keep the gate during the opening
-            // tutorial, but don't hide a read-only notice on those farms.
-            if (!a.h(9001) && (a.C != -1 || a.f() < 10)) return false;
+            // completed-quest entry. Keep the opening gate for new farms;
+            // a stale tutorial marker must not block an advanced save.
+            if (!watermillAvailable()) return false;
             a.e(GF3WatermillText.TITLE, GF3WatermillText.MESSAGE, 7, 0);
             return true;
         }

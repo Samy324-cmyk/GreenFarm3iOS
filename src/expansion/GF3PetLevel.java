@@ -54,6 +54,7 @@ final class GF3PetLevel {
     }
 
     static boolean dialogue(int event) {
+        if(active==null && GF3KitchenQueue.dismissWatermill(event))return true;
         if(active==null)return a.gf3PriorPetLevelDialog(event);
         if(event==1) {
             boolean result=a.gf3PriorPetLevelDialog(event);

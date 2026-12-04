@@ -14,7 +14,7 @@ final class WatermillProbe {
         MobilePlatform.pointerPressed(x,y); Thread.sleep(110);
         MobilePlatform.pointerReleased(x,y); Thread.sleep(300);
     }
-    static void run(boolean migrated)throws Exception {
+    static void run(boolean migrated, boolean scenery)throws Exception {
         ClassLoader loader=Mobile.getPlatform().loader;
         Class<?> game=Class.forName("a",true,loader),actor=Class.forName("f",true,loader);
         Class<?> lock=Class.forName("GF3Presentation",true,loader);
@@ -48,13 +48,30 @@ final class WatermillProbe {
                     // every quest flag. Suppress unrelated expansion guides.
                     for(int i=297;i<=301;i++)ledger[i]=9000+i;
                     MarketProbe.method(game,"X",void.class,int.class).invoke(null,13);
+                    if(scenery) {
+                        // Some old imports render the ruin but the picker
+                        // drops it. Leave the actual building and art intact.
+                        MarketProbe.method(actor,"l",void.class,int.class).invoke(mill,512);
+                        MarketProbe.variable(game,"C",int.class).setInt(null,23);
+                    }
                 }else ledger[1]=9001;
             }
             Thread.sleep(800);
             if(screen(game)!=17)throw new AssertionError("Unrelated dialogue: "+
                 MarketProbe.field(game,null,"p",String.class));
-            for(int offset:new int[]{25,45,5,65,90}){
-                tap(x+offset,y);
+            if(scenery) {
+                MobilePlatform.pointerPressed(x+50,y-40);
+                Thread.sleep(110);
+                MobilePlatform.pointerDragged(x+65,y-70);
+                Thread.sleep(110);
+                MobilePlatform.pointerDragged(x+82,y-120);
+                MobilePlatform.pointerReleased(x+82,y-120);
+                Thread.sleep(650);
+                if(screen(game)!=17)throw new AssertionError("Dragging over ruins opened notice");
+                x=479-field(actor,mill,"v");y=field(actor,mill,"u");
+            }
+            for(int offset:new int[]{45,25,65,90,5}){
+                tap(x+offset,y-35);
                 if(screen(game)==19)break;
             }
             if(screen(game)!=19)throw new AssertionError("Watermill popup did not open");
@@ -65,7 +82,7 @@ final class WatermillProbe {
                 throw new AssertionError(title+" / "+text);
             short[][][] controls=(short[][][])MarketProbe.field(game,null,"a",short[][][].class);
             if(controls[4][30][10]!=0)throw new AssertionError("Market button shown in a plain notice");
-            System.out.println("WATERMILL_DIALOG_OK originalLATAM=true migrated="+migrated);
+            System.out.println("WATERMILL_DIALOG_OK originalLATAM=true migrated="+migrated+" scenery="+scenery);
         } finally {synchronized(lock){ledger[1]=original;}}
     }
     static void dismiss()throws Exception {
@@ -78,7 +95,9 @@ final class WatermillProbe {
         MarketProbe.method(sprite,"a",void.class,int.class,int.class,int[].class,int.class)
             .invoke(sheets[row[5]],(int)row[6],0,bounds,0);
         tap(479-row[3]-bounds[1]-bounds[3]/2,row[2]+bounds[0]+bounds[2]/2);
-        if(screen(game)!=17)throw new AssertionError("Watermill notice did not return to farm");
+        Thread.sleep(550);
+        if(screen(game)!=17)throw new AssertionError("Watermill notice did not return to farm: screen="+screen(game)+
+            " body="+MarketProbe.field(game,null,"p",String.class));
         System.out.println("WATERMILL_DISMISS_OK");
     }
 }

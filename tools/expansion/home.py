@@ -100,7 +100,7 @@ def build_home_helpers(apk):
         stub=folder/'a.java'
         stub.write_text('''class a {
             static int F,C,fE,B,dp,dr,af,millRecipe; static int[] millRecipes; static boolean redrawObjects; static char k;
-            static int[] bD,cb,bH,bE,bI,bN,bS,M,Q,R;static boolean[] done1,done2,done3;static void refreshJournal(boolean visible){} static int[][] scroll; static f c,placing; static e[] art;
+            static int[] bD,cb,bH,bE,bI,bN,bS,M,Q,R;static boolean[] done1,done2,done3;static void refreshJournal(boolean visible){} static int[][] scroll,hits; static f c,placing; static e[] art;
             static short[][][] controls; static void showControl(int panel,int index,boolean visible){}
             static int f(){return 0;} static boolean h(int id){return false;} static boolean i(int row){return false;}
             static void f(int q,int slot,boolean intro){} static boolean O(int s){return false;}
@@ -117,7 +117,7 @@ def build_home_helpers(apk):
             static boolean owned(int zone){return false;} static int region(int x,int y){return 0;}
             static f gf3CreateAnimal(int tab,int row){return null;} static int b(int x,int y,int z){return 0;}
             static void c(){} static void aI(int n){} }
-          class f {int J,r,s,A,B,D,E,u,v,q,w,x,y; static f[] heads; f next; long gf3ScaredAt,treeStart,birth,feedStart;
+          class f {int J,r,s,A,B,D,E,F,u,v,q,w,x,y; static f[] heads; f next; long gf3ScaredAt,treeStart,birth,feedStart;
             k a; boolean a(int flag){return false;} void k(int flag){} boolean gf3OtherTreeTouch(){return false;}
             void l(int flag){} void j(int flag){} void H(){} void i(int state){} void L(){} boolean gf3OtherTouch(){return false;}
             static int a(int l,int t,int r,f[] out,int max){return 0;}
@@ -125,8 +125,9 @@ def build_home_helpers(apk):
             void a(int x,int y,int type,int delay,boolean collect,int n){} }
           class k {int flags; boolean a(){return false;} static void f(){} int animation(){return 0;} int frame(){return 0;}}
           class g {static int ab,ac,ad,K,N; static int c(int lo,int hi){return lo;}
-            static String a(String source,String token,String value){return null;}} class e {void a(int[] bounds,int anim,int frame,int x,int y,int flags){}}
+            static String a(String source,String token,String value){return null;}} class e {void a(int[] bounds,int anim,int frame,int x,int y,int flags){} void a(int frame,int flags,int[] bounds,int offset){}}
           class GF3PetNames {static String name(f pet){return null;}static boolean naming(f pet){return false;}}
+          class GF3KitchenQueue {static boolean watermillAvailable(){return false;} static boolean resumeWatermill(){return false;} static boolean openBuilding(int row){return false;}}
           class GF3PetLevel {static boolean open(){return false;}}
         class GF3FarmAudio {static void original(int cue){}static void predatorArrival(int species){}}
           class GF3HoneyTutorial {static int phase(){return 0;}}
@@ -149,7 +150,7 @@ def build_home_helpers(apk):
             clock.pool[clock.utf(alias)]=clock.pool[clock.utf('a')]
         helper=ClassFile((folder/'GF3HomePredator.class').read_bytes())
         for alias,real in (('gf3CreateAnimal','a'),('placing','a'),('redrawObjects','l'),
-                           ('art','b'),('scroll','b'),('flags','a'),('animation','a'),
+                           ('art','b'),('scroll','b'),('hits','i'),('flags','a'),('animation','a'),
                            ('frame','b'),('treeStart','c'),('birth','e'),('feedStart','d'),
                            ('heads','a'),('next','a'),('owned','b'),('region','a'),
                            ('showControl','a'),('controls','a'),('millStock','g'),('millRecipe','dD'),('millRecipes','ap'),('done1','j'),('done2','k'),('done3','l'),('refreshJournal','d')):

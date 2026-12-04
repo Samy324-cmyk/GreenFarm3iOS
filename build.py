@@ -21,7 +21,7 @@ from tools.ground_art import ground_tiles, patch_horizon
 from tools.loading_screen import restore_loading_screen
 from tools.farm_hud_text import patch_farm_hud_text
 from tools.zoom_input import build_zoom
-from tools.farm_audio import patch_farm_audio, patch_audio_boot
+from tools.farm_audio import patch_farm_audio, patch_audio_boot, patch_harvest_audio
 from tools.sprites import build_sprites
 from tools.sprite_runtime import patch_renderer
 from tools.offline import disconnect, verify_offline
@@ -186,6 +186,7 @@ def build(args):
             classes.update(patch_kitchen_queue(classes['a.class'], classes['GF3CatalogSave.class'], watermill_ids))
             classes['a.class'] = patch_unlocks(patch_journal(classes['a.class']))
             classes.update(patch_hives(classes['a.class'], jar.read('f.class')))
+            classes['f.class'] = patch_harvest_audio(classes['f.class'])
             classes['f.class'] = patch_decor_factory(classes['f.class'])
             classes.update(patch_dogs(classes['f.class']))
             classes.update(patch_toys(classes['a.class'],classes['f.class'],classes['GF3CatalogSave.class']))

@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 /** Track source duration on providers that leave completed WAV players started. */
 final class GF3AudioDevice {
     // Sized with the native channel count in tools/farm_audio.py.
+    private static final int FARM_AMBIENCE=2;
     private static final Player[] players=new Player[13];
     private static final int[] durations=new int[players.length];
     private static final boolean[] looping=new boolean[players.length];
@@ -118,7 +119,7 @@ final class GF3AudioDevice {
         long now=System.currentTimeMillis();
         for(int i=0;i<players.length;i++) {
             Player p=players[i];
-            if(p==null || now<ends[i] || (looping[i] && !missedEnd)) continue;
+            if(p==null || now<ends[i] || (looping[i] && i!=FARM_AMBIENCE && !missedEnd)) continue;
             try {
                 if(p.getState()!=Player.STARTED) players[i]=null;
                 else if(!looping[i]) {
@@ -133,6 +134,22 @@ final class GF3AudioDevice {
                     // provider, never on a working native MMAPI loop.
                     missedEnd=true;
                 } else {
+                    if(i==FARM_AMBIENCE) {
+                        // Manic's WAV provider ignores setLoopCount(-1) and
+                        // returns absolute AudioContext time. Check the farm
+                        // recording even when no unrelated cue has ended.
+                        // A real loop wraps its media time; never interrupt it.
+                        if(now-ends[i]<120L) continue;
+                        long position=p.getMediaTime();
+                        if(position>=0 && position<durations[i]*1000L) {
+                            ends[i]=now+Math.max(1L,durations[i]-position/1000L);
+                            continue;
+                        }
+                        if(position<0 && !missedEnd) {
+                            ends[i]=now+120L;
+                            continue;
+                        }
+                    }
                     p.stop();
                     try {p.setMediaTime(0L);}catch(Exception unsupported){}
                     p.start();

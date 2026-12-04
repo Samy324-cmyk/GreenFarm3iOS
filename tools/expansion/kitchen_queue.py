@@ -40,7 +40,7 @@ def compile_helper(watermill_ids):
         stub.write_text('import javax.microedition.lcdui.Graphics; class a {' + '\n'.join(declarations) +
                         'static void gd() {} static void C() {} static void a(int m) {} '
                         'static boolean gf3QueueScreen(int p){return false;} '
-                        'static boolean h(int quest){return false;} static int C; static int f(){return 0;} static void e(int title,int text,int portrait,int button){} '
+                        'static boolean h(int quest){return false;} static int f(){return 0;} static int C; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} '
                         'static int g(int t,int i){return 0;} static void c(int s) {} '
                         'static void d(int t,int s) {} static boolean changeStock(int t,int p,int n){return false;} '
                         'static int objective(int r,int n,int t,boolean h){return 0;} '
@@ -49,7 +49,7 @@ def compile_helper(watermill_ids):
                         'static void p(int m) {}} '
                         'class GF3ExtractorUI {static boolean screen(int phase,boolean honey,boolean drawer){return false;}static void reset(){}} '
                         'class GF3HoneyTutorial {static void extracted(){}} '
-                        'class h {static h[] tables; int[][] rows;} '
+                        'class h {static h[] tables; int[][] rows;} class e {void a(int frame,int flags,int[] bounds,int offset){}} '
                         'class f {static int a(int g,int t,int r,f[] out,int n){return 0;}} '
                         'class g {static void a(String n,byte[] b) {} '
                         'static int K,L,ac,ad,ab; static Graphics graphics; '
@@ -63,7 +63,7 @@ def compile_helper(watermill_ids):
         cf = ClassFile((directory/'GF3KitchenQueue.class').read_bytes())
     remap = {('a', alias): actual for alias,(actual,_) in FIELDS.items()}
     remap.update({('h','tables'):'a', ('h','rows'):'a',
-                  ('a','changeStock'):'a', ('a','objective'):'a', ('a','order'):'a'})
+                  ('a','changeStock'):'a', ('a','objective'):'a', ('a','order'):'a', ('a','controls'):'a', ('a','uiArt'):'a'})
     for i, entry in enumerate(list(cf.pool)):
         if not entry or entry[0] not in (9,10):
             continue
@@ -107,7 +107,7 @@ def patch_kitchen_queue(engine, catalog_save, watermill_ids):
     for pc, alias, getter in serial:
         name, desc = FIELDS[alias]
         edits['c(Z)V'].append((pc,b'\xb2'+u2(field(cf,name,desc)),call(helper,'normal'+getter,'()'+desc)))
-    expose = set(FIELDS.values())
+    expose = set(FIELDS.values()) | {("o","Ljava/lang/String;")}
     for i,(flags, n, d, attrs) in enumerate(cf.fields):
         key = cf.string(n), cf.string(d)
         if key in expose:
@@ -117,7 +117,7 @@ def patch_kitchen_queue(engine, catalog_save, watermill_ids):
         raise ValueError(f'Missing native queue fields: {expose}')
     for i,(flags,n,d,attrs) in enumerate(cf.methods):
         key = cf.string(n) + cf.string(d)
-        if key in ('gd()V','C()V','p(I)V','g(II)I','d(II)V','c(I)V','e(IIII)V'):
+        if key in ('gd()V','C()V','p(I)V','g(II)I','d(II)V','c(I)V','e(IIII)V','q(I)V'):
             cf.methods[i] = flags & ~2,n,d,attrs
         if key == 'q(I)Z':
             cf.methods[i] = flags & ~2,cf.utf('gf3QueueScreen'),d,attrs

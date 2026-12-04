@@ -76,6 +76,7 @@ def patch_pet_level(classes, apk, api):
           static void showControl(int panel,int row,boolean on){}
           static void enableControl(int panel,int row,boolean on){}
         }
+        class GF3KitchenQueue {static boolean dismissWatermill(int event){return false;}}
         class f {int E;}
         class g {static javax.microedition.lcdui.Graphics graphics;static int N;static void gf3Open(String path){}static void l(){}}
         class e {}

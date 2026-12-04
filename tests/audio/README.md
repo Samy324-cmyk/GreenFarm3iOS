@@ -63,3 +63,12 @@ obtiene tres premios reales y verifica sus muestras junto a las cinco voces
 ocupadas. Solo los premios y la presentación final usan el canal de tesoros.
 Los lances vacíos siguen usando su ruta anterior. En Android 4.2.1 se oyen las
 fuentes 45 (`cg.jY`) y 37 (`cg.jW`), conservadas en las entradas 46 y 38.
+
+`check_harvest.py juego.jar freej2me_plus-lr.jar salida` toca el trigo en
+el tutorial y comprueba que el premio físico aparece y aterriza con el audio
+de Android (fuente 37, entrada 38), sin interrumpir las cinco voces de ganado
+ya activas. No es la prueba del estanque ni observa solo el corte del trigo
+(fuente 39). El efecto del premio parte de `cf.kX` en Android 4.2.1
+y `f.x()` en J2ME: se dispara al terminar el rebote y el actor procede
+al cobro automático. Solo los objetos/coleccionables (59/60) usan la reserva;
+los símbolos de XP y monedas conservan el rango normal.

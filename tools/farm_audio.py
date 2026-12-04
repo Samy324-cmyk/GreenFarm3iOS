@@ -21,6 +21,17 @@ def patch_audio_boot(data):
     raise ValueError('Missing MIDlet startup')
 
 
+
+def patch_harvest_audio(actor_data):
+    actor=ClassFile(actor_data)
+    reveal=b'\xb8'+u2(actor.ref('GF3FarmAudio','harvestReward','(Lf;)V'))
+    effect=b'\xb8'+u2(actor.ref('a','c','(I)V'))
+    # f.x runs the collectible's bounce. This is the original landing cue,
+    # before the later auto-collection credits the item to the player.
+    patch_code(actor,'x','()V',[(183,b'\x10\x26'+effect,b'\x2a'+reveal+b'\x00')])
+    expose(actor,actor.fields,{('X','I')})
+    return actor.bytes()
+
 def patch_farm_audio(game_data,sound_data):
     game=ClassFile(game_data)
     sound=ClassFile(sound_data)
@@ -116,7 +127,7 @@ def patch_farm_audio(game_data,sound_data):
             class k {static boolean loaded(int cue){return false;} static boolean playing(int ch){return false;}
             static void tick(){} static void a(int ch,int cue,int loops,int volume,int priority){} static void a(int ch,boolean stop){}}
             class GF3AnimalMarket {static int alternate(int id){return 0;}}
-            class f {int y,E,r,s;}
+            class f {int y,E,r,s,X;}
             class g {static int K,L;static String packName;static void open(String name){}static int c(int lo,int hi){return 0;}}''',encoding='ascii')
         slots={src:dst for dst,src in (MUSIC|EFFECTS|GAMEPLAY_SOUNDS|ANIMAL_SOUNDS|ORIGINAL_EMPTY_SLOTS).items()}
         slots.update(PET_SOURCE_TO_SLOT|EXTRACTOR_SOURCE_TO_SLOT|ADDITIONAL_SOUNDS|{73:COLLAR_KEY_SOUND})

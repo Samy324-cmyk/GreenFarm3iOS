@@ -523,7 +523,56 @@ final class GF3HomePredator {
         step=FEED_PUPPY;
     }
 
+    private static f millPressed;
+    private static int millPressX,millPressY;
+    private static final int[] millBounds=new int[4];
+
+    private static boolean overHud(int x,int y) {
+        if(a.hits!=null)for(int i=0;i<a.hits.length;i++) {
+            int[] control=a.hits[i];
+            if(control!=null && control[5]>0 && control[2]>0 && control[3]>0 &&
+                    x>=control[0] && x<control[0]+control[2] &&
+                    y>=control[1] && y<control[1]+control[3])return true;
+        }
+        return false;
+    }
+
+    private static boolean overWatermill(f mill,int x,int y) {
+        if(mill.q!=50 || mill.y!=27 || mill.E!=184 || mill.F<0 ||
+                a.art==null || mill.E>=a.art.length || a.art[mill.E]==null)return false;
+        a.art[mill.E].a(mill.F,0,millBounds,0);
+        int dx=x-mill.u,dy=y-mill.v,zoom=a.B;
+        return millBounds[2]>0 && millBounds[3]>0 &&
+            dx>=millBounds[0]*zoom/100 && dx<(millBounds[0]+millBounds[2])*zoom/100 &&
+            dy>=millBounds[1]*zoom/100 && dy<(millBounds[1]+millBounds[3])*zoom/100;
+    }
+
+    // Match the drawn scenery, not the legacy selectable/buildable flag.
+    // Observe the press without swallowing it so a drag still pans normally.
+    private static boolean watermillInput() {
+        if(a.F!=0 || a.a()!=17 || a.af!=-1 || a.placing!=null ||
+                !GF3KitchenQueue.watermillAvailable()) {
+            millPressed=null;
+            return false;
+        }
+        int x=g.ac,y=g.ad;
+        if(g.ab==1) {
+            millPressed=null;
+            if(!overHud(x,y) && f.heads!=null)for(f m=f.heads[0];m!=null;m=m.next)
+                if(overWatermill(m,x,y)){millPressed=m;millPressX=x;millPressY=y;break;}
+        } else if(millPressed!=null) {
+            if(Math.abs(x-millPressX)>12 || Math.abs(y-millPressY)>12)millPressed=null;
+            if(g.ab==2) {
+                f m=millPressed;millPressed=null;
+                if(m!=null && !overHud(x,y) && overWatermill(m,x,y))
+                    return GF3KitchenQueue.openBuilding(27);
+            }
+        }
+        return false;
+    }
+
     static boolean farm(int event) {
+        if(event==2 && watermillInput())return true;
         if(event==2 || event==3) showAlert();
         if(event==3 && markerState()==1 && a.controls!=null && a.controls[1]!=null && a.controls[1][9][10]==0)a.a(fox,0,-100);
         if(event==3 && redrawFrames>0 && a.F==0) {
@@ -550,7 +599,16 @@ final class GF3HomePredator {
         }
         if(target==null) pressed=false;
         if(event==2 && a.F==0 && pressed) return true;
-        boolean handled=a.gf3OwnFarm(event);
+        boolean handled;
+        // Returning from this informational popup isn't a tutorial step.
+        // Suppress only the native farm-entry cinematic for this transition;
+        // restore the exact saved marker before the next game tick.
+        if(event==1 && GF3KitchenQueue.resumeWatermill()) {
+            int savedStage=a.C;
+            a.C=-1;
+            try {handled=a.gf3OwnFarm(event);}
+            finally {a.C=savedStage;}
+        } else handled=a.gf3OwnFarm(event);
         if(event==3 && a.F==0)GF3MarketFront.drawPetRibbon();
         // The dialogue renders with its own clip. A camera jump made while
         // opening it can leave the circular tile cache only partially drawn.

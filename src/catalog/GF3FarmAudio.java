@@ -82,6 +82,14 @@ final class GF3FarmAudio {
     static void treasure(int cue) {
         farmEffect(PICKUP,cue);
     }
+    // Physical items (59) and collection pieces (60) land with APK cue 37.
+    // Use the reward voice; XP, coins and other ordinary payout markers
+    // retain their original effect scheduling and never steal that voice.
+    static void harvestReward(f actor) {
+        if(actor.X==59 || actor.X==60)farmEffect(PICKUP,38);
+        else effect(38);
+    }
+
     static void feeding(int unused) {
         farmEffect(FEEDING,137);
     }
