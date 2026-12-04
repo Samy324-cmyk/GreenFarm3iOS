@@ -188,7 +188,10 @@ PET_SOURCE_TO_SLOT = {64:119,65:120,69:121,70:122,71:123,68:124}
 EXTRACTOR_SOURCE_TO_SLOT = {80:125,81:126}
 COLLAR_KEY_SOUND = 135
 DISTANT_WOLF_SLOT = 163
-AUDIO_SLOT_COUNT = DISTANT_WOLF_SLOT + 1
+BRIGHT_HOWL_SLOT = 164
+BRIGHT_HOWL_SOURCE = 69
+BRIGHT_HOWL_GAIN = 0.065
+AUDIO_SLOT_COUNT = BRIGHT_HOWL_SLOT + 1
 # Event-only tracks have no equivalent in the original touch dispatch. Keep
 # both editions' behavior addressable, including their unrelated cue numbers.
 ADDITIONAL_SOUNDS = {source:137+i for i,source in enumerate((35,57,62,63,66,67,72,74,75,76,77,78,79))}
@@ -408,26 +411,25 @@ def build_audio(jar, apk, decoder):
                              "sampleRate": rate, "channels": channels,
                              "sourceSha256": sha256(payload).hexdigest(),
                              "wavSha256": sha256(data).hexdigest()})
-    # The Android capture has a distant wolf layer underneath the birds:
-    # roughly 5% of the normal sample relative to the bird bed. Keep a
-    # separately decoded slot so MMAPI volume quirks and a close wolf using
-    # the original slot cannot turn the ambient call into an attack cue.
-    source = 71
-    wav_data, frames = decoded[source]
-    distant = io.BytesIO()
-    with wave.open(io.BytesIO(wav_data)) as wolf, wave.open(distant, "wb") as writer:
-        writer.setparams(wolf.getparams())
-        rate, channels = wolf.getframerate(), wolf.getnchannels()
-        pcm = struct.unpack(f"<{frames * channels}h", wolf.readframes(frames))
-        writer.writeframes(struct.pack(f"<{len(pcm)}h", *(round(v * 0.05) for v in pcm)))
-    data = distant.getvalue()
-    if len(result) != DISTANT_WOLF_SLOT:
-        raise ValueError("Unexpected distant wolf slot")
-    result.append(b"\x01" + data)
-    metadata.append({"j2me": DISTANT_WOLF_SLOT, "apk": source, "frames": frames,
-                     "sampleRate": rate, "channels": channels, "gain": 0.05,
-                     "sourceSha256": sha256(android[source][1:]).hexdigest(),
-                     "wavSha256": sha256(data).hexdigest()})
+    # Separate environmental copies retain the Android samples without
+    # borrowing the foreground threat players or relying on MMAPI gain.
+    for slot, source, gain in ((DISTANT_WOLF_SLOT, 71, 0.05),
+                               (BRIGHT_HOWL_SLOT, BRIGHT_HOWL_SOURCE, BRIGHT_HOWL_GAIN)):
+        wav_data, frames = decoded[source]
+        output = io.BytesIO()
+        with wave.open(io.BytesIO(wav_data)) as sample, wave.open(output, "wb") as writer:
+            writer.setparams(sample.getparams())
+            rate, channels = sample.getframerate(), sample.getnchannels()
+            pcm = struct.unpack(f"<{frames * channels}h", sample.readframes(frames))
+            writer.writeframes(struct.pack(f"<{len(pcm)}h", *(round(v * gain) for v in pcm)))
+        data = output.getvalue()
+        if len(result) != slot:
+            raise ValueError("Unexpected environmental call slot")
+        result.append(b"\x01" + data)
+        metadata.append({"j2me": slot, "apk": source, "frames": frames,
+                         "sampleRate": rate, "channels": channels, "gain": gain,
+                         "sourceSha256": sha256(android[source][1:]).hexdigest(),
+                         "wavSha256": sha256(data).hexdigest()})
     data = pack(result)
     if unpack(data) != result:
         raise ValueError("Audio pack round-trip failed")

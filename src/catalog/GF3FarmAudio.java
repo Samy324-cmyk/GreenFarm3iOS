@@ -1,12 +1,13 @@
 /** Play the 4.4.4 farm music and ambience alongside the native MIDP effects. */
 final class GF3FarmAudio {
-    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12,DISTANT_WOLF=13;
+    private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12,DISTANT_WOLF=13,BRIGHT_HOWL=14;
     private static final long HOWL_INTERVAL=14400L, HOWL_FIRST=2000L;
+    private static final long BRIGHT_INTERVAL=7200L, BRIGHT_FIRST=5500L;
     private static final int[] tracks=new int[9];
     private static long musicStarted,ambientRequested;
     private static int next,previous=-1,effectChannel=FIRST_EFFECT;
-    private static boolean ambient,howlLive;
-    private static long nextHowl;
+    private static boolean ambient,howlLive,brightLive;
+    private static long nextHowl,nextBright;
     // Slot 22 is the actual five-duck flock (world actor 34, row 2).
     // Slot 30 belongs to a jumping fish, and 26..29 to fireworks.
     private static final int[] farmCues={22,30,121,123,137,46,38};
@@ -14,7 +15,7 @@ final class GF3FarmAudio {
     private static int warmCursor;
     private static long warmAt;
     private static final long[] lastCue=new long[163];
-    private static final long[] reservedUntil=new long[DISTANT_WOLF+1];
+    private static final long[] reservedUntil=new long[BRIGHT_HOWL+1];
 
     private static void loadSlot(int cue) {
         if(!k.loaded(cue)) {
@@ -77,32 +78,46 @@ final class GF3FarmAudio {
     // neither the flock nor the livestock can suppress it.
     static void predatorArrival(int species) {
         if(species==2073 || species==2074) {
-            stopDistantHowl();
+            stopAmbientCalls();
             nextHowl=System.currentTimeMillis()+HOWL_INTERVAL;
+            nextBright=nextHowl+BRIGHT_FIRST-HOWL_FIRST;
             farmEffect(THREATS,GF3AudioIds.slots[species==2074?71:69]);
         }
     }
-    private static void stopDistantHowl() {
+    private static void stopAmbientCalls() {
         if(howlLive) {
             k.a(DISTANT_WOLF,true);
             howlLive=false;
         }
+        if(brightLive) {
+            k.a(BRIGHT_HOWL,true);
+            brightLive=false;
+        }
     }
 
-    private static void updateDistantHowl(long now) {
+    private static boolean startAmbientCall(int channel,int cue) {
+        loadSlot(cue);
+        if(!k.loaded(cue))return false;
+        k.a(channel,cue,1,a.at,2);
+        return true;
+    }
+
+    private static void updateAmbientCalls(long now) {
         if(!a.S || a.W || a.a()!=17 || a.F!=0 || a.f()<3) {
-            stopDistantHowl();
-            nextHowl=0L;
+            stopAmbientCalls();
+            nextHowl=0L;nextBright=0L;
             return;
         }
         if(nextHowl==0L)nextHowl=now+HOWL_FIRST;
-        if(now<nextHowl || k.playing(THREATS))return;
-        int cue=GF3AudioIds.distantWolf;
-        loadSlot(cue);
-        nextHowl=now+(k.loaded(cue)?HOWL_INTERVAL:1000L);
-        if(k.loaded(cue)) {
-            k.a(DISTANT_WOLF,cue,1,a.at,2);
-            howlLive=true;
+        if(nextBright==0L)nextBright=now+BRIGHT_FIRST;
+        if(k.playing(THREATS))return;
+        if(now>=nextHowl) {
+            howlLive=startAmbientCall(DISTANT_WOLF,GF3AudioIds.distantWolf);
+            nextHowl=now+(howlLive?HOWL_INTERVAL:1000L);
+        }
+        if(now>=nextBright) {
+            brightLive=startAmbientCall(BRIGHT_HOWL,GF3AudioIds.brightHowl);
+            nextBright=now+(brightLive?BRIGHT_INTERVAL:1000L);
         }
     }
 
@@ -178,13 +193,13 @@ final class GF3FarmAudio {
         if(a.R) {
             a.gf3StopSound();
             if(k.loaded(0) || k.loaded(13) || k.loaded(FARM_LOOP)) {
-                for(int channel=MUSIC;channel<=DISTANT_WOLF;channel++) k.a(channel,true);
+                for(int channel=MUSIC;channel<=BRIGHT_HOWL;channel++) k.a(channel,true);
             }
         }
         for(int i=0;i<reservedUntil.length;i++)reservedUntil[i]=0;
         for(int i=0;i<lastCue.length;i++)lastCue[i]=0;
         ambient=false;
-        howlLive=false;nextHowl=0L;
+        howlLive=false;brightLive=false;nextHowl=0L;nextBright=0L;
         warmCursor=0;warmAt=0;
         musicStarted=0;
     }
@@ -192,7 +207,7 @@ final class GF3FarmAudio {
     static void update() {
         if(!a.R) return;
         long now=System.currentTimeMillis();
-        updateDistantHowl(now);
+        updateAmbientCalls(now);
         // No backlog is drained after the action has finished.
         if(!a.intro && a.C!=-1) {
             music(13,false);

@@ -62,8 +62,16 @@ en el canal 13 de la granja a un ritmo de 14.4 segundos, aproximado de esa
 captura, con un 5% de la amplitud de la fuente y sin crear un depredador ni
 activar el sonido de ataque. Sale de ese ambiente al dejar la granja o
 desactivar los efectos; la llamada de primer plano conserva el original
-a volumen normal. `tests/manic/ambient_howl.py` guarda la mezcla real y
-verifica dos vueltas y la ausencia de llamadas de depredador cercano.
+a volumen normal.
+
+En la misma grabación se distingue una llamada más corta y aguda: coincide
+con la curva de tono de la fuente 69 cerca de 7.15, 17.38 y 34.32 segundos,
+sin depredadores visibles en la granja. La segunda capa del JAR reproduce
+una copia con volumen de ambiente en el canal 14, con un ritmo aproximado de
+7.2 segundos y desfasada de la voz grave. Los recursos completos de los
+encuentros conservan su nivel y duración. `tests/manic/ambient_howl.py`
+guarda la mezcla real y verifica ambas cadencias, las aves y la ausencia de
+sonidos de encuentro en una partida tranquila.
 
 Para reproducir la pérdida al pescar, añade `--pond` a `check_wildlife.py`.
 La prueba abre el estanque desde una partida temporal, toca las cinco ondas,

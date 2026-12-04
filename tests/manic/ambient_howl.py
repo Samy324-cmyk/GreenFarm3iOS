@@ -35,7 +35,8 @@ RECORDING = """() => new Promise(resolve => {
 async def check(jar, out, engine):
     out.mkdir(parents=True, exist_ok=True)
     report = json.loads(jar.with_name('build.json').read_text('utf8'))
-    hashes = {r['wavSha256']: 'distant' if r.get('gain') else r['apk']
+    layers = {163:'distant',164:'brighter'}
+    hashes = {r['wavSha256']: layers.get(r['j2me'],r['apk'])
               for r in report['media']['apkAudio']}
 
     async def prepare(page):
@@ -49,17 +50,23 @@ async def check(jar, out, engine):
             await page.wait_for_function('gf3Scenes.matches({screen:17,button:65595})',timeout=90000)
             await page.wait_for_function(
                 "played.filter(p=>p.id==='distant' && p.finished).length>=2",timeout=32000)
+            await page.wait_for_function(
+                "played.filter(p=>p.id==='brighter' && p.finished).length>=2",timeout=16000)
             results = await page.evaluate('played')
             (out/'ambiente.json').write_text(json.dumps(results,indent=2)+'\n')
             calls = [p for p in results if p['id']=='distant']
             interval = calls[1]['start'] - calls[0]['start']
             assert 13.7 <= interval <= 15.3, (interval, calls)
             assert all(.001 < p['peak'] < .03 for p in calls[:2]), calls
+            stronger = [p for p in results if p['id']=='brighter' and p['finished']]
+            bright_step=stronger[1]['start']-stronger[0]['start']
+            assert 6.5 <= bright_step <= 8.0, stronger
+            assert all(calls[0]['peak'] < p['peak'] < .06 for p in stronger[:2]), (calls,stronger)
             assert any(p['id']==24 and p['peak']>.005 for p in results), results
             assert not any(p['id'] in (69,71) for p in results), results
             (out/'farm-audio.webm').write_bytes(base64.b64decode(await page.evaluate(RECORDING)))
             await page.screenshot(path=out/'granja.png')
-            print(f'MANIC_DISTANT_HOWL_OK interval={interval:.2f}s birds=true encounterCues=0',flush=True)
+            print(f'MANIC_AMBIENT_CALLS_OK distant={interval:.2f}s brighter={bright_step:.2f}s birds=true encounterCues=0',flush=True)
         finally:
             (out/'run.log').write_text('\n'.join(logs))
 

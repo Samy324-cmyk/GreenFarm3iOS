@@ -10,7 +10,7 @@ import java.io.ByteArrayInputStream;
 final class GF3AudioDevice {
     // Sized with the native channel count in tools/farm_audio.py.
     private static final int FARM_AMBIENCE=2;
-    private static final Player[] players=new Player[14];
+    private static final Player[] players=new Player[15];
     private static final int[] durations=new int[players.length];
     private static final boolean[] looping=new boolean[players.length];
     private static final long[] ends=new long[players.length];

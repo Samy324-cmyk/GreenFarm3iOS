@@ -14,7 +14,7 @@ import wave
 from zipfile import ZipFile
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from tools.media import unpack, read_audio_bank, DISTANT_WOLF_SLOT
+from tools.media import unpack, read_audio_bank, DISTANT_WOLF_SLOT, BRIGHT_HOWL_SLOT, BRIGHT_HOWL_SOURCE, BRIGHT_HOWL_GAIN
 
 
 def aac_reference(path, source, decoder):
@@ -43,16 +43,18 @@ def verify(apk,game,decoder):
         if parts!=len(bank) or any(port.getinfo('3' if i==0 else f'3.{i}').file_size>4*1024*1024 for i in range(parts)):
             raise AssertionError('Audio bank is not isolated into bounded single-cue shards')
     by_source={}
-    distant=None
+    derived={}
+    expected_layers={DISTANT_WOLF_SLOT:(71,0.05),BRIGHT_HOWL_SLOT:(BRIGHT_HOWL_SOURCE,BRIGHT_HOWL_GAIN)}
     for info in report['media']['apkAudio']:
         idx=info['apk']
         data=bank[info['j2me']]
         if data[0]!=1 or info['wavSha256']!=sha256(data[1:]).hexdigest():
             raise AssertionError(f'Invalid WAV at MIDP {info["j2me"]}')
         if info.get('gain') is not None:
-            if distant is not None or (idx,info['j2me'],info['gain'])!=(71,DISTANT_WOLF_SLOT,0.05):
+            slot=info['j2me']
+            if slot in derived or (idx,info['gain'])!=expected_layers.get(slot):
                 raise AssertionError('Unexpected derived audio')
-            distant=data[1:]
+            derived[slot]=data[1:]
             continue
         if idx in by_source and by_source[idx]!=data[1:]:
             raise AssertionError(f'Playback banks disagree for Android {idx}')
@@ -62,16 +64,17 @@ def verify(apk,game,decoder):
         raise AssertionError('A legacy recording survived the original-only audio bank')
     if set(by_source)!=set(range(82)) or len(originals)!=82:
         raise AssertionError('Incomplete Android audio library')
-    if distant is None:
-        raise AssertionError('Distant wolf recording missing')
-    with wave.open(io.BytesIO(by_source[71])) as src, wave.open(io.BytesIO(distant)) as quiet:
-        if src.getparams()!=quiet.getparams():
-            raise AssertionError('The distant mix changed wolf duration or format')
-        samples=src.getnframes()*src.getnchannels()
-        master=struct.unpack(f'<{samples}h',src.readframes(src.getnframes()))
-        background=struct.unpack(f'<{samples}h',quiet.readframes(quiet.getnframes()))
-        if not any(background) or any(round(x*.05)!=y for x,y in zip(master,background)):
-            raise AssertionError('The distant recording is not the verified low-gain wolf')
+    if derived.keys()!=expected_layers.keys():
+        raise AssertionError('An ambient call is missing')
+    for slot,(source,gain) in expected_layers.items():
+        with wave.open(io.BytesIO(by_source[source])) as src, wave.open(io.BytesIO(derived[slot])) as layer:
+            if src.getparams()!=layer.getparams():
+                raise AssertionError('The ambience changed the original format')
+            samples=src.getnframes()*src.getnchannels()
+            master=struct.unpack(f'<{samples}h',src.readframes(src.getnframes()))
+            quiet=struct.unpack(f'<{samples}h',layer.readframes(layer.getnframes()))
+            if not any(quiet) or any(round(x*gain)!=y for x,y in zip(master,quiet)):
+                raise AssertionError('The ambience does not match its original recording')
     checked=0
     with TemporaryDirectory() as temp:
         for idx,data in sorted(by_source.items()):
