@@ -19,3 +19,19 @@ La ruta `bee_journal.py --route limits` prueba los topes de colmenas para los ni
 ## El buzón de los vecinos
 
 Con `visits.py juego.jar emulador.jar carpeta --mailbox`, el emulador pide un huevo a Harold, le entrega mermelada de manzana y regala un pastel de manzana a Edwina. Después recoge la respuesta de Harold y cobra las 350 monedas y los 40 XP de «Un vecindario amistoso» (9047). La partida de prueba prepara los dos regalos y la amistad de Edwina a un punto del primer corazón. Los toques realizan las entregas, consumen ambos artículos y suben la amistad de 299 a 336. La prueba fija la semilla del sorteo de Harold para reproducir una respuesta favorable. [Recorrido del buzón](MailboxProbe.java)
+
+### Depredadores durante una guía de producción
+
+La primera defensa contra el zorro de la misión 9297 es parte del guion y sigue activa.
+Los encuentros recurrentes se posponen durante los tutoriales nativos, la guía de
+extracción de miel (9304) y las transiciones guiadas de los edificios de miel. No
+se bloquean durante la espera normal de la compra de un edificio ni durante
+misiones de producción ordinarias. Una partida anterior con un ataque recurrente
+ya pendiente recupera la producción al entrar en la guía; ese ataque no consume
+la cuota del día.
+
+`honey.py juego.jar emulador.jar carpeta --guard-only` recrea un ataque guardado
+y una colmena asustada en una partida controlada. Comprueba que la guía lo
+retira, libera la colmena, no permite un nuevo ataque aun cuando vence el reloj,
+y que el siguiente encuentro se programa tras el fin de la guía. La opción
+`--predator` añade el recorrido táctil completo de la lección.

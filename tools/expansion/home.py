@@ -123,6 +123,7 @@ def build_home_helpers(apk):
             static String a(String source,String token,String value){return null;}} class e {void a(int[] bounds,int anim,int frame,int x,int y,int flags){}}
           class GF3PetNames {static String name(f pet){return null;}static boolean naming(f pet){return false;}}
           class GF3FarmAudio {static void original(int cue){}}
+          class GF3HoneyTutorial {static int phase(){return 0;}}
           class GF3Hive {static boolean isHive(f x){return false;}}
           class GF3Doghouse {static f resident(f exclude){return null;} static int floor(){return 0;}}
           class GF3DogToys {static int tick(f x){return 0;}static void closeForFight(f x){}} class GF3MarketFront {static void drawPetRibbon(){}}

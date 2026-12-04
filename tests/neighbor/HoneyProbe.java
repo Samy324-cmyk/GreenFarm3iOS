@@ -27,9 +27,18 @@ final class HoneyProbe {
         System.out.println("HONEY tap="+x+","+y);
         MobilePlatform.pointerPressed(x,y);Thread.sleep(105);MobilePlatform.pointerReleased(x,y);Thread.sleep(370);
     }
+    private static void acknowledge()throws Exception{
+        int[][] hits=(int[][])field(game,null,"i",int[][].class);
+        for(int id:new int[]{262148,262155})for(int[] hit:hits)
+            if(hit[5]==id && hit[2]>0 && hit[3]>0){
+                tap(479-hit[1]-hit[3]/2,hit[0]+hit[2]/2);
+                return;
+            }
+        throw new AssertionError("No acknowledgement button on dialogue");
+    }
     private static void dialog(int state)throws Exception {
-        waitFor(state,19);Thread.sleep(700);tap(145,450);
-        if(screen()==19 && stage()==state) tap(145,450);
+        waitFor(state,19);Thread.sleep(700);acknowledge();
+        if(screen()==19 && stage()==state) acknowledge();
     }
     private static void actorTap(Object target)throws Exception {
         tap(480-n(target,"v")+32,n(target,"u"));
@@ -48,23 +57,84 @@ final class HoneyProbe {
             game=Class.forName("a",true,loader);actor=Class.forName("f",true,loader);
             sprite=Class.forName("e",true,loader);lesson=Class.forName("GF3HoneyTutorial",true,loader);
         }
-        if(action.equals("seed")) {
+        if(action.equals("seed") || action.equals("seed-with-raid")) {
+            ClassLoader loader=game.getClassLoader();
+            Class<?> home=Class.forName("GF3HomePredator",true,loader);
+            Class<?> clock=Class.forName("GF3ThiefClock",true,loader);
             method(game,"X",void.class,int.class).invoke(null,15);
+            int[] completed=(int[])field(game,null,"cc",int[].class);
+            completed[297]=9297;completed[298]=9299;completed[300]=9302;completed[301]=9303;
+            int[] ids=(int[])field(game,null,"bD",int[].class);
+            int[] statuses=(int[])field(game,null,"cb",int[].class);
+            for(int i=0;i<ids.length;i++)if(ids[i]>=9297 && ids[i]<=9304){ids[i]=-1;statuses[i]=0;}
+            method(home,"reset",void.class).invoke(null);
+            method(clock,"startDay",void.class).invoke(null);
             colony=method(game,"a",actor,int.class,int.class).invoke(null,2,22);
             method(game,"a",void.class,actor,boolean.class).invoke(null,colony,false);
             method(game,"fI",void.class).invoke(null);
             if(n(colony,"J")!=3022) throw new AssertionError("Wrong hive");
             method(game,"a",boolean.class,int.class,int.class,int.class).invoke(null,0,119,-stock(119));
             method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,302,0,false);
-            ((int[])field(game,null,"cb",int[].class))[0]=2;
+            statuses[0]=2;
+            if(action.equals("seed-with-raid")){
+                // Recreate the state read from an older save: a prepared
+                // recurring fox, saved at phase READY, plus a paused colony.
+                MarketProbe.variable(clock,"count",int.class).setInt(null,1);
+                MarketProbe.variable(clock,"row",int.class).setInt(null,73);
+                MarketProbe.variable(home,"resume",int.class).setInt(null,5);
+                MarketProbe.variable(home,"appeared",long.class).setLong(null,System.currentTimeMillis()-1000);
+                MarketProbe.variable(actor,"gf3ScaredAt",long.class).setLong(colony,System.currentTimeMillis()-1000);
+            }
+            // The stock level-15 fixture reached this level artificially
+            // and may load a stale first-fox announcement before this seed.
+            if(screen()==19 && stage()==0)method(game,"t",void.class).invoke(null);
             System.out.println("HONEY seed pos="+n(colony,"r")+","+n(colony,"s")+" nativeState="+n(colony,"D"));
+        } else if(action.equals("clear-guidance")) {
+            // This smoke test isolates the scheduler handoff. The full
+            // --predator scenario plays the actual lesson to completion.
+            if(screen()==19)method(game,"t",void.class).invoke(null);
+            int[] ids=(int[])field(game,null,"bD",int[].class);
+            int[] states=(int[])field(game,null,"cb",int[].class);
+            for(int i=0;i<ids.length;i++)if(ids[i]==9304)states[i]=3;
+        } else if(action.equals("guard") || action.equals("resume-raids")) {
+            ClassLoader loader=game.getClassLoader();
+            Class<?> home=Class.forName("GF3HomePredator",true,loader);
+            Class<?> clock=Class.forName("GF3ThiefClock",true,loader);
+            if(action.equals("guard")){
+                waitFor(1061,19);
+                if(!(Boolean)method(home,"protectsProduction",boolean.class).invoke(null))
+                    throw new AssertionError("Honey did not protect production");
+                int row=(Integer)field(clock,null,"row",int.class);
+                int visible=(Integer)method(home,"thief",int.class).invoke(null);
+                int quota=(Integer)field(clock,null,"count",int.class);
+                if(row!=0 || visible!=0 || quota!=0)
+                    throw new AssertionError("Pre-existing raid or quota survived: row="+row+
+                         " visible="+visible+" quota="+quota+" screen="+screen()+" honeyStage="+stage());
+                if((Long)field(actor,colony,"gf3ScaredAt",long.class)!=0L)
+                    throw new AssertionError("Colony still paused after the raid was cleared");
+                MarketProbe.variable(clock,"elapsed",int.class).setInt(null,300000);
+                if((Boolean)method(clock,"ready",boolean.class).invoke(null) ||
+                   (Integer)field(clock,null,"elapsed",int.class)!=300000)
+                    throw new AssertionError("Due recurring raid must not interrupt honey");
+                System.out.println("HONEY_PREDATOR_OK due=true preexistingCleared=true");
+            } else {
+                // The completed chapter can still be in the diary awaiting reward claim.
+                long end=System.currentTimeMillis()+3000;
+                while((stage()!=0 || (Boolean)method(home,"protectsProduction",boolean.class).invoke(null))
+                        && System.currentTimeMillis()<end)Thread.sleep(50);
+                if(stage()!=0 || (Boolean)method(home,"protectsProduction",boolean.class).invoke(null))
+                    throw new AssertionError("A completed lesson still protects the farm");
+                MarketProbe.variable(clock,"elapsed",int.class).setInt(null,300000);
+                end=System.currentTimeMillis()+3000;
+                while((Integer)field(clock,null,"row",int.class)==0 && System.currentTimeMillis()<end)
+                    Thread.sleep(50);
+                if((Integer)field(clock,null,"row",int.class)==0 ||
+                    (Integer)field(clock,null,"count",int.class)!=1)
+                    throw new AssertionError("The next timed raid did not resume normally");
+                System.out.println("HONEY_RAIDS_RESUME_OK");
+            }
         } else if(action.equals("intro")) {
             dialog(1061);
-            if(stage()==1062) {
-                dialog(1062);waitFor(1064,17);
-                HomeProbe.run("raid-win");dialog(1065);
-                System.out.println("HONEY_PREDATOR_OK");
-            }
             waitFor(1066,17);Thread.sleep(1100);
             actorTap(colony);
             waitFor(1067,17);ui(1,3);

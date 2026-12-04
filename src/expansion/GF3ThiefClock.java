@@ -19,6 +19,12 @@ final class GF3ThiefClock {
         row=0; x=0; y=0; elapsed=0;positioned=false;
     }
 
+    static void deferEncounter() {
+        // A queued encounter cancelled by a lesson isn't a completed raid.
+        if(row!=0 && count>0)count--;
+        clearEncounter();
+    }
+
     private static f victim() {
         int count=0;
         f choice=null, hive=null;
@@ -36,12 +42,13 @@ final class GF3ThiefClock {
     }
 
     static boolean ready() {
+        if(GF3HomePredator.protectsProduction())return false;
         if(row!=0) {
             long now=System.currentTimeMillis()/1000;
             if(now-day>=86400) {day=now;count=1;}
             return true;
         }
-        if(a.f()<10 || !a.h(9299) || a.i(302)) return false;
+        if(a.f()<10 || !a.h(9299)) return false;
         long now=System.currentTimeMillis(), seconds=now/1000;
         if(day==0 || seconds-day>=86400) {day=seconds; count=0;}
         // The APK accumulates GLLib.h0, the game-frame delta capped at one second.

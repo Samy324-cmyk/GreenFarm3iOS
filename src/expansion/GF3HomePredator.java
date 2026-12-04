@@ -152,6 +152,8 @@ final class GF3HomePredator {
         // Use the original LATAM introduction for the two construction
         // chapters. The later honey tutorial has its own scripted dialogue.
         if(id==9302 || id==9303){
+            // The modal has not taken control yet, but its transition has.
+            deferRaid(true);
             int title=id==9302?2400:2405,body=id==9302?2402:2407;
             a.a(GF3HomeData.line(title),GF3HomeData.line(body),15,0);
             redrawMap=true;
@@ -179,8 +181,36 @@ final class GF3HomePredator {
                actor.q==54 && !GF3Dogs.dog(actor) && actor.J!=2073 && actor.J!=2074);
     }
 
+    static boolean protectsProduction() {
+        if(a.F!=0) return false;
+        if(a.C!=-1 || GF3HoneyTutorial.phase()!=0) return true;
+        if(a.placing!=null && (GF3Hive.isHive(a.placing) ||
+                a.placing.q==50 && a.placing.y==28))return true;
+        if(a.bD!=null && a.cb!=null) for(int i=0;i<a.bD.length;i++){
+            int id=a.bD[i], status=a.cb[i];
+            // Guard the construction handoff, not the whole waiting period
+            // while the player saves up for an apiary or extractor.
+            if(status==1 && id>=9302 && id<=9304 || status==2 && id==9304)return true;
+        }
+        return false;
+    }
+
+    private static void deferRaid(boolean protectedHandoff) {
+        if(GF3ThiefClock.row==0 || (!protectedHandoff && !protectsProduction()))return;
+        if(fox!=null){
+            fox.r=fox.A=fox.s=fox.B=0;
+            if(fox.a(8))fox.l(8);
+        }
+        reset();resume=0;appeared=0;
+        GF3ThiefClock.deferEncounter();
+        long now=System.currentTimeMillis();
+        if(f.heads!=null)for(int layer=0;layer<2 && layer<f.heads.length;layer++)
+            for(f actor=f.heads[layer];actor!=null;actor=actor.next)resumeProduction(actor,now);
+        showAlert();
+    }
+
     private static boolean danger() {
-        return a.F==0 && ((step>0 && step<=FIGHT) || (step>=OPEN_MILL && step<=GROWN));
+        return a.F==0 && (GF3ThiefClock.row==0 || !protectsProduction()) && ((step>0 && step<=FIGHT) || (step>=OPEN_MILL && step<=GROWN));
     }
 
     private static boolean livestockOnFarm() {
@@ -223,6 +253,20 @@ final class GF3HomePredator {
         return start+Math.max(0L,now-Math.max(start,paused));
     }
 
+    private static void resumeProduction(f actor,long now) {
+        long since=actor.gf3ScaredAt;
+        if(since==0)return;
+        if(GF3Hive.isHive(actor)) actor.treeStart=postpone(actor.treeStart,since,now);
+        else if(actor.a(32)) actor.birth=postpone(actor.birth,since/1000,now/1000);
+        else actor.feedStart=postpone(actor.feedStart,since,now);
+        actor.gf3ScaredAt=0;
+        actor.H();
+        if(GF3Hive.isHive(actor)){if(actor.D==5)GF3Dogs.bubble(actor,12);}
+        else if(actor.a(4))actor.j(4);
+        else if(actor.a(16))actor.j(16);
+        else if(actor.a(256))actor.j(256);
+    }
+
     static int update(f actor) {
         // The stock switch follows the native animation tick. Its livestock AI
         // would replace the fox's retreat clip as soon as the clip finishes.
@@ -247,16 +291,7 @@ final class GF3HomePredator {
                 }
                 return 55;
             }
-            long now=System.currentTimeMillis(), since=actor.gf3ScaredAt;
-            if(GF3Hive.isHive(actor)) actor.treeStart=postpone(actor.treeStart,since,now);
-            else if(actor.a(32)) actor.birth=postpone(actor.birth,since/1000,now/1000);
-            else actor.feedStart=postpone(actor.feedStart,since,now);
-            actor.gf3ScaredAt=0;
-            actor.H();
-            if(GF3Hive.isHive(actor)){if(actor.D==5)GF3Dogs.bubble(actor,12);}
-            else if(actor.a(4))actor.j(4);
-            else if(actor.a(16))actor.j(16);
-            else if(actor.a(256))actor.j(256);
+            resumeProduction(actor,System.currentTimeMillis());
         }
         return GF3DogToys.tick(actor);
     }
@@ -459,6 +494,7 @@ final class GF3HomePredator {
         }
         // The home screen's livestock selection skips unowned animals.
         // Use the animator's current frame bounds, including flips and zoom.
+        if(event==2 && a.F==0)deferRaid(false);
         f target=step==READY?fox:step==FEED_PUPPY || step==COOKING?dog:null;
         if(event==2 && a.F==0 && target!=null && g.ab!=0) {
             boolean inside=hit(target);
@@ -488,6 +524,7 @@ final class GF3HomePredator {
         }
         if(event!=2 || a.F!=0 || a.a()!=17 || a.af!=-1 || a.c==null) return handled;
         automatic();
+        deferRaid(false);
         if(a.a()!=17 || a.af!=-1)return handled;
         boolean chapter=slot()>=0;
         if(!chapter && !GF3ThiefClock.ready()) {

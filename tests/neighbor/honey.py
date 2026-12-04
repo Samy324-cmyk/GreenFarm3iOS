@@ -16,24 +16,31 @@ def main():
     mode.add_argument('--save',action='store_true')
     mode.add_argument('--reload-from',type=Path)
     p.add_argument('--predator',action='store_true')
+    mode.add_argument('--guard-only',action='store_true',help='Test raid protection and recovery using a controlled lesson checkpoint')
+
     args=p.parse_args()
+    if args.guard_only: args.predator=True
+    if args.predator and args.reload_from: p.error('--predator tests begin with a new controlled farm')
     api,out=args.api.resolve(),args.out.resolve()
     out.mkdir(parents=True,exist_ok=False)
     shutil.copytree((args.reload_from or HERE.parent/'emulator/fixtures/level15')/'rms',out/'rms')
     source=(HERE.parent/'emulator/TouchBench.java').read_text('utf8')
     (out/'TouchBench.java').write_text(source.replace('case "quit":','case "honey": HoneyProbe.run(t[1]);break;\n'
-                                                     '            case "home": HomeProbe.run(t[1]);break;\n'
                                                      '            case "quit":'),encoding='utf8')
     subprocess.run(['javac','--release','17','-cp',str(api),'-d',str(out),str(out/'TouchBench.java'),
-                    str(HERE/'HoneyProbe.java'),str(HERE/'HomeProbe.java'),str(HERE.parent/'catalog/MarketProbe.java'),
-                    str(HERE.parent/'catalog/SceneCacheProbe.java')],check=True)
+                    str(HERE/'HoneyProbe.java'),str(HERE.parent/'catalog/MarketProbe.java')],check=True)
     ready=(HERE.parent/'emulator/verify-extractor.txt').read_text().splitlines()[0]
     commands=ready+'\n'
-    if args.predator: commands+='home raid\n'
     if args.reload_from: commands+='honey restored\n'
-    else: commands+='honey seed\nwait 900\nshot apicultor\nhoney intro\nshot colmena\nhoney harvest\n'
-    if args.save: commands+='shot colmena-limpia\nhoney checkpoint\nclose\nwait 700\n'
-    else: commands+='shot extractor\nhoney press\nshot miel\n'
+    else:
+        commands+=('honey seed-with-raid' if args.predator else 'honey seed')+'\nwait 1600\n'
+        if args.predator: commands+='honey guard\n'
+        if not args.guard_only: commands+='shot apicultor\nhoney intro\nshot colmena\nhoney harvest\n'
+    if args.guard_only: commands+='honey clear-guidance\nhoney resume-raids\n'
+    elif args.save: commands+='shot colmena-limpia\nhoney checkpoint\nclose\nwait 700\n'
+    else:
+        commands+='shot extractor\nhoney press\nshot miel\n'
+        if args.predator: commands+='honey resume-raids\n'
     commands+='quit\n'
     with (out/'run.log').open('wb') as log:
         r=subprocess.run([args.java,'-Djava.security.manager=allow','-Djava.awt.headless=true',
@@ -43,8 +50,10 @@ def main():
                          stdout=log,stderr=subprocess.STDOUT,timeout=160)
     lines=(out/'run.log').read_text('latin1').splitlines()
     print('\n'.join(line for line in lines if line.startswith('HONEY')))
-    markers=['HONEY_SAVE_OK' if args.save else 'HONEY_OK']
-    if args.predator:markers.append('HONEY_PREDATOR_OK')
+    markers=[] if args.guard_only else ['HONEY_SAVE_OK' if args.save else 'HONEY_OK']
+    if args.predator:
+        markers.append('HONEY_PREDATOR_OK')
+        if not args.save: markers.append('HONEY_RAIDS_RESUME_OK')
     if args.reload_from: markers.append('HONEY_RELOAD_OK')
     if r.returncode or not all(any(line.startswith(m) for line in lines) for m in markers):
         raise SystemExit(f'Incomplete beekeeping lesson: {out/"run.log"}')
