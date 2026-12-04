@@ -41,33 +41,31 @@ final class GF3MarketFront {
         if(stats!=null && stats[2]>0)return stats[2];
         return a.marketLegacyValue[local+a.ct];
     }
+    private static boolean infoOpen(int local) {
+        // The native blue i button uses the stock selection and visibility
+        // state. In particular, merely scrolling or viewing a locked item
+        // must never put a production badge on its closed preview.
+        return local>=0 && local<6 && local==a.marketSelected
+            && a.controls[GUI][34+14*local][10]==1;
+    }
     private static boolean expandedAnimal(int local) {
-        if(local!=a.marketSelected || a.controls[GUI][34+14*local][10]!=1)return false;
         int[] stats=visibleStats(local);
-        return stats!=null && stats[2]>0;
+        return infoOpen(local) && stats!=null && stats[2]>0;
     }
     static int secondaryProduct(int card) {
         int[] stats=visibleStats(card);
         return stats==null?0:stats[3];
     }
-    private static void drawProduct(int local,int x,int y,int product,int depth,boolean expanded) {
+    private static void drawProduct(short[] anchor,int x,int y,int product,int across,int down) {
         if(product<=0 || product>=productImages.length || g.graphics==null)return;
-        short[] card=a.controls[GUI][28+14*local];
-        if(card[10]!=1)return;
         if(!productAttempted[product]) {
             productAttempted[product]=true;
             try {productImages[product]=Image.createImage("/gf3-market-product-"+product+".png");}
             catch(IOException missing){System.out.println("GF3 market product "+product+": "+missing);}
         }
         Image icon=productImages[product];
-        // Rotate the compact production pictogram into the portrait canvas,
-        // relative to its scrolling card (APK panel 2 places the resource
-        // marks next to the item's upper preview area).
-        if(icon!=null){
-            short[] position=expanded?a.controls[GUI][34+14*local]:card;
-            g.graphics.drawImage(icon,479-(position[3]+depth+y),
-                position[2]+(expanded?13:18)+x,Graphics.HCENTER|Graphics.VCENTER);
-        }
+        if(icon!=null)g.graphics.drawImage(icon,479-(anchor[3]+down+y),
+            anchor[2]+across+x,Graphics.HCENTER|Graphics.VCENTER);
     }
     private static String timer;
     private static long timerSecond=-1;
@@ -304,17 +302,36 @@ final class GF3MarketFront {
         }
         if(gui==GUI && index>=34 && index<=104 && (index-34)%14==0){
             int local=(index-34)/14;
-            if(expandedAnimal(local)){drawProduct(local,x,y,visibleProduct(local),13,true);return;}
+            if(infoOpen(local)) {
+                int[] stats=visibleStats(local);
+                if(stats!=null) {
+                    if(expandedAnimal(local)) {
+                        drawProduct(control,x,y,stats[1],13,13);
+                        if(stats[3]>0 && stats[4]>0) {
+                            // APK panel 2 controls 49/55 are separated by 90px
+                            // along the stat column; retain the native text style.
+                            drawProduct(control,x,y,stats[3],13,103);
+                            short[] label=a.controls[GUI][index+1];
+                            short oldY=label[3];
+                            try {
+                                // The stock caption renderer ignores its fourth
+                                // coordinate argument; move its layout origin
+                                // only during this extra, synchronous draw.
+                                label[3]=(short)(oldY+90);
+                                a.a(Integer.toString(stats[4]),GUI,index+1,x,y);
+                            } finally {label[3]=oldY;}
+                        }
+                        return;
+                    }
+                    // For crops/trees and buildings retain the native coin
+                    // statistic and show their catalog resource inside i.
+                    a.gf3DrawControl(gui,control,x,y,index);
+                    drawProduct(control,x,y,stats[1],82,13);
+                    return;
+                }
+            }
         }
         a.gf3DrawControl(gui,control,x,y,index);
-        if(gui==GUI && index>=30 && index<=100 && (index-30)%14==0){
-            int local=(index-30)/14;
-            boolean detail=expandedAnimal(local);
-            if(!detail)drawProduct(local,x,y,visibleProduct(local),45,false);
-            // Two compact originals fit alongside the title without touching
-            // the price bar or the native information button.
-            drawProduct(local,x,y,secondaryProduct(local),detail?45:75,false);
-        }
     }
 
     private static boolean offerHit(int row){
@@ -340,6 +357,22 @@ final class GF3MarketFront {
 
     private static boolean enabled() {
         return a.C==-1 && !a.i(297) && !a.i(298);
+    }
+
+    private static boolean restoreInfoButtons() {
+        if(!enabled() || first>=0 || (shelf<0 && tab!=5) || a.controls==null)return false;
+        boolean changed=false;
+        short[][] rows=a.controls[GUI];
+        for(int local=0;local<6;local++){
+            if(visibleProduct(local)>0 && rows[28+14*local][10]==1) {
+                int button=41+14*local;
+                if(rows[button][10]!=1 || rows[button][18]!=1) {
+                    show(button,true,true);
+                    changed=true;
+                }
+            }
+        }
+        return changed;
     }
 
     private static void nav() {
@@ -368,6 +401,7 @@ final class GF3MarketFront {
         rows[127][15]=(short)(tab==5?1:0);
         rows[127][2]=210;rows[127][3]=427;rows[127][5]=510;rows[127][6]=31;
         show(126,false,false);
+        restoreInfoButtons();
         a.gf();a.H(GUI);
     }
 
@@ -466,6 +500,7 @@ final class GF3MarketFront {
                 nav();
             }
         }
+        if(phase==2 && a.a()==7 && restoreInfoButtons()) {a.gf();a.H(GUI);}
         if(phase==3 && tab==5){
             if(offerCount==0)a.a(GF3MarketRows.empty,GUI,125,0,0);
             long second=System.currentTimeMillis()/1000L;

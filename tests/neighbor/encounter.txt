@@ -1,5 +1,6 @@
 neighbor seed
 neighbor mail
+shot buzon-guia
 neighbor harold
 neighbor status
 shot visita
@@ -26,4 +27,8 @@ touch 55 479
 wait 1500
 neighbor expect-claimed
 shot recompensa-recibida
+neighbor reopen
+shot buzon-sin-guia
+neighbor regular-edwina
+shot solicitudes-sin-guia
 quit

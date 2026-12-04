@@ -20,28 +20,53 @@ final class GF3Dogs {
         f prompt=f.a(33,0,new int[]{x.r,x.s,150,10,frame,-63,-117,0,1});
         x.gf3Link(prompt);
     }
+    private static final int HUNGER=4, TIRED=131072, MOOD_CLOUD=21, DOG_FOOD_CLOUD=19;
+
     static void clearMood(f x){
-        if(x.gf3PetPrompt!=0){
-            // A native hunger/care bubble may have replaced the toy cloud.
-            if(!x.a(4) && !x.a(256))x.H();
+        if(x.a(TIRED))x.l(TIRED);
+        if(x.gf3PetPrompt==MOOD_CLOUD){
+            // Never erase hunger or care prompts when removing a mood prompt.
+            if(!x.a(HUNGER) && !x.a(256))x.H();
             x.gf3PetPrompt=0;
-            if(x.D==0 && x.a!=null)x.i(0);
         }
     }
-    static void refreshMood(f x){
-        if(!dog(x) || puppy(x) || !x.a(512) || x.a(4096) || x.a==null || a.F!=0)return;
-        boolean wants=happiness(x)<=5 && !x.a(4) && !x.a(256) && pending(x)==0;
-        if(!wants){clearMood(x);return;}
-        if(x.D!=0 && x.D!=1)return;
-        if(x.gf3PetPrompt==0){bubble(x,21);x.gf3PetPrompt=21;}
-        // APK s1.t0 selects clip 24 for a tired adult with the toy flag.
 
+    static void refreshMood(f x){
+        if(!dog(x) || !x.a(512) || x.a(4096) || x.a==null || a.F!=0)return;
+        if(x.D!=0 && x.D!=1)return;
+        // Android s1.L0 requests flag 131072 when stamina is five or less;
+        // s1.t0 reads the flag to select the original idle clip 24.
+        boolean tired=!puppy(x) && happiness(x)<=5 && pending(x)==0;
+        boolean changed=tired!=x.a(TIRED);
+        if(tired)x.k(TIRED);
+        else clearMood(x);
+        if(tired && !x.a(HUNGER) && !x.a(256) && x.gf3PetPrompt!=MOOD_CLOUD){
+            bubble(x,MOOD_CLOUD);x.gf3PetPrompt=MOOD_CLOUD;
+        }
+        // A loaded or interrupted feeding pose must not leave the bowl/kibble
+        // from the chew animation on an idle dog.
+        int clip=x.a.clip();
+        if(x.D==0 && (changed || clip==1 || clip==6 || tired && clip!=24))
+            x.i(0);
     }
+
+    static void prompt(f x,int flag){
+        if(dog(x) && flag==HUNGER) {
+            if(a.F!=0)return;
+            // Original s1.X1(4) switches to frame 19 for a dog.
+            x.k(HUNGER);
+            x.gf3PetPrompt=0;
+            bubble(x,DOG_FOOD_CLOUD);
+        } else if(!dog(x) || flag!=16) {
+            x.gf3NativePrompt(flag);
+        }
+    }
+
     static void state(f x,int state){
         if(state!=0 || !dog(x) || x.a==null)return;
         int roll=g.c(1,100);
         int clip=puppy(x)?(roll<70?5:7):roll<40?0:roll<60?2:roll<80?22:23;
-        if(!puppy(x) && x.a(131072) && x.gf3PetPrompt!=0 && roll>=20)clip=24;
+        if(!puppy(x) && x.a(TIRED))clip=24;
         x.a.b(clip,clip==22 || clip==23?g.c(1,3):g.c(1,5));
     }
     static void normalize(f x){
@@ -55,7 +80,11 @@ final class GF3Dogs {
     }
 
     static void care(f x) {
-        if (dog(x) && x.a(4)) {
+        if (dog(x) && x.a(HUNGER)) {
+            // The player walks to the animal after checking food on tap.
+            // Recheck on arrival: the stock handler ignores failed debits
+            // and would still start the chew animation with no food left.
+            if(a.F==0 && a.stock(x.feedType)<x.f){a.c(56);return;}
             // The stock livestock handler increments its milestone counter when
             // feeding. Puppies use this interaction to mature after eating.
             int goal = x.c, count = x.d;
@@ -142,6 +171,7 @@ final class GF3Dogs {
             int currentLevel = 0;
             while (currentLevel < LEVEL_XP.length && exp >= LEVEL_XP[currentLevel]) currentLevel++;
             setStats(x,exp,happy,currentLevel);
+            x.H();
             x.gf3PetPrompt=0;
             normalize(x);
             rewardLevel(x,oldLevel,currentLevel);

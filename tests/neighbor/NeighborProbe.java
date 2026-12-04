@@ -61,6 +61,19 @@ final class NeighborProbe {
     static Object invoke(Class<?> c,String name,Class<?> result,Class<?>[] types,Object... args) throws Exception {
         return MarketProbe.method(c,name,result,types).invoke(null,args);
     }
+    private static void guidePixels(boolean shown,int left,int top,int right,int bottom) throws Exception {
+        Thread.sleep(230); // Capture the composited FreeJ2ME frame, not just the control flags.
+        org.recompile.mobile.PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+        int blue=0;
+        synchronized(lcd){
+            int[] pixels=lcd.getDataBuffer();
+            for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
+                int rgb=pixels[480*y+x]&0xffffff;
+                if(rgb==0x0065e2 || rgb==0x006bf1)blue++;
+            }
+        }
+        if((blue>25)!=shown)throw new AssertionError("Harold guide expected "+shown+", bluePixels="+blue);
+    }
     static void run(String op) throws Exception {
         Class<?> game=type("a"),actor=type("f"),enc=type("GF3Neighbor");
         if (op.equals("seed")) {
@@ -100,13 +113,38 @@ final class NeighborProbe {
             int u=(Integer)read(actor,box,"u",int.class),v=(Integer)read(actor,box,"v",int.class);
             tap(479-v+32,u);
             awaitScreen(game,38);
+            guidePixels(true,320,106,389,185);
             System.out.println("HAROLD_MAIL_OK");
+        } else if(op.equals("reopen")) {
+            if(screen(game)==19)control(game,262148,262155);
+            awaitScreen(game,17);
+            Object box=mailbox(actor);
+            int u=(Integer)read(actor,box,"u",int.class),v=(Integer)read(actor,box,"v",int.class);
+            tap(479-v+32,u);
+            awaitScreen(game,38);
+            guidePixels(false,320,106,389,185);
+            System.out.println("NEIGHBOR_NO_GUIDE_AFTER_REWARD");
+        } else if(op.equals("regular-edwina")) {
+            short[][][] panels=(short[][][])read(game,null,"a",short[][][].class);
+            short[] title=panels[9][24];
+            tap(479-249,title[2]+title[5]/2);
+            awaitScreen(game,37);
+            if((Integer)read(game,null,"eS",int.class)!=1)throw new AssertionError("Expected Edwina");
+            Class<?> visits=type("GF3VisitPredators");
+            if(!(Boolean)invoke(visits,"offered",boolean.class,new Class[]{int.class},1))
+                throw new AssertionError("Edwina's ordinary offer was hidden");
+            guidePixels(false,24,610,91,688);
+            tap(479-423,388);
+            awaitScreen(game,38); // Ordinary help requests still accept a real No tap.
+            guidePixels(false,320,106,389,185);
+            System.out.println("NEIGHBOR_ORDINARY_REQUEST_OK");
         } else if(op.equals("harold")){
             short[][][] panels=(short[][][])read(game,null,"a",short[][][].class);
             short[] title=panels[9][13];
             tap(479-249,title[2]+title[5]/2);
             awaitScreen(game,37);
             if((Integer)read(game,null,"eS",int.class)!=0)throw new AssertionError("Wrong neighbor");
+            guidePixels(true,24,610,91,688);
             tap(479-423,550);
             awaitScreen(game,36);
             Thread.sleep(450);

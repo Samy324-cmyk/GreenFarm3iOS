@@ -14,13 +14,15 @@ def patch_dogs(f_class, javac='javac'):
 
     for key,original,helper,desc,ret in [
         (('h','()Z'),'gf3AnimalTouch','touch','(Lf;)Z',b'\xac'),
-        (('gf3AnimalCare','()V'),'gf3NativeCare','care','(Lf;)V',b'\xb1')]:
+        (('gf3AnimalCare','()V'),'gf3NativeCare','care','(Lf;)V',b'\xb1'),
+        (('j','(I)V'),'gf3NativePrompt','prompt','(Lf;I)V',b'\xb1')]:
         for idx,(flags,n,d,attributes) in enumerate(actor.methods):
             if (actor.string(n),actor.string(d)) == key:
                 actor.methods[idx] = flags,actor.utf(original),d,attributes
-                body = b'\x2a' + call(helper,desc) + ret
+                argc=2 if key[1]=='(I)V' else 1
+                body = (b'\x2a\x1b' if argc==2 else b'\x2a') + call(helper,desc) + ret
                 actor.methods.append((flags,n,d,[(actor.utf('Code'),
-                    pack_code(u2(1)+u2(1),body,u2(0),[]))]))
+                    pack_code(u2(argc)+u2(argc),body,u2(0),[]))]))
                 break
         else:
             raise ValueError(f'Missing pet actor hook {key}')
@@ -48,13 +50,15 @@ def patch_dogs(f_class, javac='javac'):
     with tempfile.TemporaryDirectory() as temp:
         folder=Path(temp)
         stub=folder/'f.java'
-        stub.write_text("""class f {int q,J,f,c,d,r,s,D,gf3PetPrompt; k a; long e; boolean a(int flag){return false;}
+        stub.write_text("""class f {int q,J,f,c,d,r,s,D,gf3PetPrompt; short feedType; k a; long e; boolean a(int flag){return false;}
         static f a(int t,int l,int[] p){return null;} void a(int x,int y,int t,int d,boolean collect,int n){}
-        void i(int s){} void j(int flags){} void l(int flags){} void H(){} void r(){} boolean gf3AnimalTouch(){return false;}
-        void gf3Link(f prompt){} void gf3Mature(){} void gf3NativeCare(){} } class k {int clip(){return 0;}void b(int i,int n){}} class a {static int F;static int b(int i,int n,int action){return 0;}}
+        void i(int s){} void j(int flags){} void k(int flags){} void l(int flags){} void gf3NativePrompt(int flag){} void H(){} void r(){} boolean gf3AnimalTouch(){return false;}
+        void gf3Link(f prompt){} void gf3Mature(){} void gf3NativeCare(){} } class k {int clip(){return 0;}void b(int i,int n){}} class a {static int F;static int b(int i,int n,int action){return 0;}static int stock(int feed){return 0;}static void c(int sound){}}
         class g {static int c(int a,int b){return a;}} class GF3FarmAudio {static void original(int cue){}}""",encoding='ascii')
         subprocess.run([javac,'--release','8','-g:none','-d',str(folder),str(stub),str(source)],check=True)
         helper=ClassFile((folder/'GF3Dogs.class').read_bytes())
         helper.pool[helper.utf('clip')]=helper.pool[helper.utf('a')]
+        helper.pool[helper.utf('feedType')]=helper.pool[helper.utf('a')]
+        helper.pool[helper.utf('stock')]=helper.pool[helper.utf('c')]
         helper=convert_helper(helper.bytes())
     return {'f.class':actor.bytes(),'GF3Dogs.class':helper}

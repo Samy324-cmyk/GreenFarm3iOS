@@ -32,7 +32,7 @@ final class GF3Neighbor {
     }
 
     static boolean pending() {
-        if(a.bD==null || a.cb==null || a.j==null)return false;
+        if(a.bD==null || a.cb==null || a.j==null || a.h(9301))return false;
         for (int i = 0; i < a.bD.length; i++)
             if (a.bD[i] == 9301 && a.cb[i] == 2 && !a.j[i]) return true;
         return false;

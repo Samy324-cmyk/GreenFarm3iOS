@@ -177,17 +177,33 @@ final class MarketFrontProbe {
         int actual=(Integer)MarketProbe.method(front,"visibleProduct",int.class,int.class).invoke(null,local);
         if(actual!=wantProduct)throw new AssertionError(wantSku+" produces "+actual+", expected "+wantProduct);
         if(wantProduct>0) {
-            short[] card=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2][28+14*local];
+            short[][] controls=((short[][][])MarketProbe.field(game,null,"a",short[][][].class))[2];
+            short[] card=controls[28+14*local],stat=controls[34+14*local];
             int secondary=(Integer)MarketProbe.method(front,"secondaryProduct",int.class,int.class).invoke(null,local);
             int expectedSecondary=wantSku==2052?3:0;
             if(secondary!=expectedSecondary)throw new AssertionError("Bad secondary product "+secondary+" on "+wantSku);
-            assertArt(wantSku,wantProduct,479-(card[3]+45),card[2]+18);
-            if(secondary>0)assertArt(wantSku,secondary,479-(card[3]+75),card[2]+18);
+            boolean animal=category<=5;
+            for(int round=0;round<2;round++){
+                // The old code painted in these preview/title positions.
+                assertArt(wantSku,wantProduct,479-(card[3]+45),card[2]+18,false);
+                if(secondary>0)assertArt(wantSku,secondary,479-(card[3]+75),card[2]+18,false);
+                hit(rect(41+14*local));
+                if(integer(game,"cs")!=local || stat[10]!=1)
+                    throw new AssertionError("i did not open for "+wantSku+" cursor="+integer(game,"cs")+" local="+local);
+                assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+(animal?13:82),true);
+                if(secondary>0)assertArt(wantSku,secondary,479-(stat[3]+103),stat[2]+13,true);
+                hit(rect(41+14*local));
+                if(integer(game,"cs")==local && stat[10]==1)
+                    throw new AssertionError("i did not close for "+wantSku);
+                assertArt(wantSku,wantProduct,479-(stat[3]+13),stat[2]+(animal?13:82),false);
+                if(secondary>0)assertArt(wantSku,secondary,479-(stat[3]+103),stat[2]+13,false);
+            }
+            System.out.println("SHOP_INFO_TOGGLED sku="+wantSku+" count=2");
         }
         System.out.println("SHOP_PRODUCTION sku="+wantSku+" product="+actual);
     }
 
-    private static void assertArt(int sku,int product,int xCenter,int yCenter)throws Exception {
+    private static void assertArt(int sku,int product,int xCenter,int yCenter,boolean present)throws Exception {
         BufferedImage source;
         try(InputStream stream=front.getResourceAsStream("/gf3-market-product-"+product+".png")){
             source=ImageIO.read(stream);
@@ -198,6 +214,8 @@ final class MarketFrontProbe {
         int w=source.getWidth(),h=source.getHeight(),total=0,best=0;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++)if((source.getRGB(x,y)>>>24)==255)total++;
         int cx=xCenter-w/2,cy=yCenter-h/2;
+        if(cx<0 || cy<0 || cx+w>480 || cy+h>800)
+            throw new AssertionError("Art position outside the screen for "+sku+": "+cx+","+cy);
         for(int py=cy-5;py<=cy+5;py++)for(int px=cx-5;px<=cx+5;px++){
             int match=0;
             if(px<0 || py<0 || px+w>480 || py+h>800)continue;
@@ -207,10 +225,12 @@ final class MarketFrontProbe {
             }
             best=Math.max(best,match);
         }
-        if(total<30 || best*100<total*80)
-            throw new AssertionError("The original product art was not painted for "+sku+" at "+cx+","+cy+" ("+best+"/"+total+")");
-        System.out.println("SHOP_ART sku="+sku+" product="+product+" exactPixels="+best+"/"+total);
+        if(total<30 || (present?best*100<total*80:best*100>=total*25))
+            throw new AssertionError("Wrong art visibility for "+want(sku,product)+" at "+cx+","+cy+" ("+best+"/"+total+", visible "+present+")");
+        System.out.println("SHOP_ART "+want(sku,product)+" exactPixels="+best+"/"+total+" visible="+present);
     }
+
+    private static String want(int sku,int product){return "sku="+sku+" product="+product;}
 
     private static void expandedAnimal()throws Exception {
         select(1);
@@ -223,7 +243,7 @@ final class MarketFrontProbe {
         boolean display=(Boolean)MarketProbe.method(front,"expandedAnimal",boolean.class,int.class).invoke(null,0);
         if(quantity!=1 || !display || controls[34][10]!=1 || price!=200 || coinPrices[0]!=price)
             throw new AssertionError("Wrong Delaware detail or price: "+quantity+", "+price);
-        assertArt(2004,1,479-(controls[34][3]+13),controls[34][2]+13);
+        assertArt(2004,1,479-(controls[34][3]+13),controls[34][2]+13,true);
         System.out.println("SHOP_EXPANDED sku=2004 eggs="+quantity+" price="+price);
     }
 

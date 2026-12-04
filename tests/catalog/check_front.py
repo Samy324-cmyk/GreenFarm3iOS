@@ -19,7 +19,7 @@ def main():
     mode=p.add_mutually_exclusive_group()
     mode.add_argument('--doghouse',action='store_true',help='Open the guided doghouse shelf in quest 9299')
     mode.add_argument('--first-plot',action='store_true',help='Harvest in a fresh farm and exercise the guided crop purchase')
-    mode.add_argument('--production',action='store_true',help='Verify exact APK product icon pixels on live market cards')
+    mode.add_argument('--production',action='store_true',help='Assert APK production icons are drawn only while the live i control is open')
     a=p.parse_args()
     out=a.out.resolve();out.mkdir(exist_ok=False,parents=True)
     if not a.first_plot:
@@ -55,9 +55,9 @@ def main():
         markers=('SHOP_TRAINING_OK',)
     elif a.production:
         start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
-        cases=[(0,2001,110),(1,2004,1),(2,2016,2),(3,2028,5),(5,2052,2),
-               (9,3000,0),(9,3001,6),(10,3012,18),(11,3022,119),
-               (12,1003,1),(12,1018,120),(8,7064,0)]
+        cases=[(10,3012,18),(11,3022,119),(12,1003,1),(12,1018,120),
+               (0,2001,110),(1,2004,1),(2,2016,2),(3,2028,5),(5,2052,2),
+               (9,3000,0),(9,3001,6),(8,7064,0)]
         commands=[start,'shot partida','touch 44 745','wait 850','shot mercado']
         for category,sku,product in cases:
             commands.extend([f'shop product-{category}-{sku}-{product}',f'shot producto-{sku}'])

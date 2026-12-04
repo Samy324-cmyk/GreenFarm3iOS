@@ -37,6 +37,10 @@ def _mailbox(data,apk):
     arrow=bytearray(source[58])
     if arrow[0]!=205 or arrow[8]!=3 or arrow[10]!=0:raise ValueError('Unknown Harold guide arrow')
     del arrow[10]
+    # The Android arrow arrives with the base visibility bit set. MIDP's
+    # generic panel draw honors it independently of the Java quest hook.
+    if arrow[13]!=1:raise ValueError('Unknown guide visibility default')
+    arrow[13]=0
     local.append(arrow)
     panels[17]=panels[17][:1]+b''.join(local)
     arrow=bytearray(arrow)

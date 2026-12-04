@@ -47,7 +47,7 @@ def patch_neighbor(game_data, actor_data, apk):
         stubs = folder/'a.java'
         stubs.write_text("""class a {static int F,B; static int[] bD,cb; static boolean[] j; static e[] b;
           static f c; static int a(){return 0;} static void c(){} static void c(int sound){} static void aI(int n){}
-          static boolean gf3Visit(int e){return false;} static void a(f x,int y,int z){}
+          static boolean h(int id){return false;} static boolean gf3Visit(int e){return false;} static void a(f x,int y,int z){}
           static void a(String s,int p,int q){} static int b(int x,int y,int z){return 0;}
           static void d(int[] grid,int[] world){}}
         class f {int J,D,r,s,A,B,u,v,au,av,h,i,ao; k a,b; n gf3Path(){return null;} void i(int x,int y){}

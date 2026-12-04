@@ -54,20 +54,30 @@ final class GF3VisitPredators {
         return pet;
     }
 
-    private static void marker(int panel,int index,int x,int y){
-        if(a.controls[panel]==null || a.controls[panel].length<=index || a.assets[3]==null)return;
+    // The two blue triangles are instructions, not request badges. Keep
+    // their controls hidden from the ordinary panel renderer and input.
+    private static short[] hideGuide(int panel,int index){
+        if(a.controls==null || a.controls[panel]==null || a.controls[panel].length<=index)return null;
         short[] item=a.controls[panel][index];
-        short old=item[10];item[10]=1;
-        a.a(panel,item,x,y,index);
-        item[10]=old;
+        item[10]=0; item[18]=0;
+        return item;
+    }
+
+    private static void marker(int panel,int index){
+        short[] item=hideGuide(panel,index);
+        if(item==null || a.assets[3]==null)return;
+        item[10]=1;
+        try {a.a(panel,item,0,0,index);}
+        finally {item[10]=0;}
     }
 
     static boolean mailbox(int phase){
-        if(phase==0 && GF3Neighbor.pending() && a.F==0)a.c();
+        hideGuide(9,148);
+        boolean guided=a.F==0 && GF3Neighbor.pending();
+        if(phase==0 && guided)a.c();
         boolean result=a.gf3VisitMailbox(phase);
-        if(phase==3 && GF3Neighbor.pending() && a.F==0 && a.eM==0){
-            marker(9,148,0,0);
-        }
+        hideGuide(9,148);
+        if(phase==3 && guided && a.eM==0)marker(9,148);
         return result;
     }
 
@@ -103,9 +113,10 @@ final class GF3VisitPredators {
     }
 
     static boolean detail(int phase) {
+        hideGuide(17,58);
         int row=a.eS;
         if (phase==0) { pressed=0; requested=-1; capturePet(row); }
-        boolean guided=row==0 && GF3Neighbor.pending();
+        boolean guided=a.F==0 && row==0 && GF3Neighbor.pending();
         boolean offer=guided || offered(row);
         if (offer && phase==2) {
             int hit=button(g.ac,g.ad);
@@ -132,6 +143,7 @@ final class GF3VisitPredators {
                 return true;
         }
         boolean handled=a.gf3VisitDetail(phase);
+        hideGuide(17,58);
         if (phase==0 || phase==1) {
             for(int i=51;i<=57;i++) {
                 short[] item=a.controls[17][i];
@@ -140,7 +152,7 @@ final class GF3VisitPredators {
         }
         if (offer && phase==3) {
             displayOffer(guided);
-            if(guided)marker(17,58,0,0);
+            if(guided)marker(17,58);
         }
         return handled;
     }
