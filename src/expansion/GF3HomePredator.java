@@ -19,6 +19,21 @@ final class GF3HomePredator {
     private static long appeared;
     private static int[] suspended;
     private static int suspendUntil;
+    private static int pendingCard=-1;
+
+    // A second quest notification can overwrite fE while the introduction
+    // is visible. Keep the tapped quest by ID even if the list is compacted.
+    static void rememberCard(int screen){
+        pendingCard=a.bD[a.fE];
+        a.eJ=screen;
+    }
+    static int acceptedSlot(){
+        if(pendingCard>=0){
+            for(int i=0;i<a.k;i++)if(a.bD[i]==pendingCard){a.fE=i;break;}
+        }
+        pendingCard=-1;
+        return a.fE;
+    }
 
     private GF3HomePredator() {}
 
@@ -111,17 +126,17 @@ final class GF3HomePredator {
         int target=-1;
         for(int i=0;i<a.k;i++)if(!a.O(i)){target=i;break;}
         // hk and the quest-claim handler call VA(row,0,true) for these chapters.
-        if(row==297 || (row>=300 && row<=302)){
+        if(row==297 || row==298 || (row>=300 && row<=302)){
             if(!a.O(0))return 0;
             if(special(a.bD[0]) || suspended!=null) {
                 // The native reward handler compacts the diary. Move its
-                // first card to the free slot, keeping the APK's bee chapter
+                // first card to the free slot, keeping the guided chapter
                 // at slot zero and preserving the originally displaced card.
                 if(row==297 || target<0 || a.bE[0]<0)return -1;
                 installJournal(journalState(0),target);
                 return 0;
             }
-            suspend(0,row==297?9299:9304);
+            suspend(0,row<=298?9299:9304);
             return 0;
         }
         return target;
@@ -132,7 +147,7 @@ final class GF3HomePredator {
         // APK hk() triggers these rows on the farm, not in the ordinary
         // journal scheduler. Let automatic() perform the snapshot and
         // insertion so an empty slot cannot bypass the original transition.
-        if(next>=0 && next!=297 && (next<300 || next>302))for(int i=0;i<a.k;i++)if(!a.O(i)){
+        if(next>=0 && next!=297 && next!=298 && (next<300 || next>302))for(int i=0;i<a.k;i++)if(!a.O(i)){
             a.f(next,i,true);
             a.gf3Schedule();
             a.fE=i;
@@ -140,40 +155,34 @@ final class GF3HomePredator {
         }
         return a.gf3Schedule();
     }
-    private static void startDogGuide(int slot){
-        a.cb[slot]=2;
-        // The automatic first adoption skips the journal tap that plays
-        // the chapter theme on Android. The later toy lesson has no cue.
-        if(a.bD[slot]==9297)GF3FarmAudio.original(63);
-    }
     private static void automatic(){
         if(a.C!=-1 || a.af!=-1 || a.F!=0 || a.bD==null || a.cb==null)return;
         restoreJournal();
         GF3WatermillJournal.tick();
-        // Dog guides retain their existing automatic flow. The three bee
-        // chapters register as New and the native journal handles acceptance.
-        for(int i=0;i<a.k;i++)if(guided(a.bD[i])){
-            if(a.cb[i]==1){
-                int id=a.bD[i];
-                if(id<9302 || id>9304)startDogGuide(i);
-            }
-            return;
-        }
+        // Android 4.3.4 ci.uH and ci.pU announce a new card. Only the
+        // diary tap accepts it. Returning from another menu is not a tap.
+        for(int i=0;i<a.k;i++)if(guided(a.bD[i]))return;
         int next=due();
         if(next<0)return;
         int target=slotFor(next);
         if(target<0)return;
         a.f(next,target,true);
         int id=a.bD[target];
-        if(guided(id)){
-            if(id<9302 || id>9304)startDogGuide(target);
-            a.fE=target;
-        }
+        if(guided(id))a.fE=target;
+        if(id==9297)GF3FarmAudio.original(41);
     }
 
     private static void message(int text) {
         a.a(GF3HomeData.line(text),7,0);
         redrawMap=true;
+    }
+
+    // ci.nQ..nT reject all four diary buttons during the fight.
+    static boolean busyDog(){
+        if(a.F!=0 || step!=FIGHT)return false;
+        message(12334);
+        GF3FarmAudio.original(55);
+        return true;
     }
 
     private static void reset() {
@@ -194,14 +203,18 @@ final class GF3HomePredator {
 
     static boolean protectsProduction() {
         if(a.F!=0) return false;
-        if(a.C!=-1 || GF3HoneyTutorial.phase()!=0) return true;
+        if(a.C!=-1)return true;
+        // APK 4.3.4 ci.Ar, phases 1061..1065: resolve the predator already
+        // on this farm. A queued encounter with no actor must still wait.
+        int honey=GF3HoneyTutorial.phase();
+        if(honey!=0)return honey>1064 || !GF3ThiefClock.deployed();
         if(a.placing!=null && (GF3Hive.isHive(a.placing) ||
                 a.placing.q==50 && a.placing.y==28))return true;
         if(a.bD!=null && a.cb!=null) for(int i=0;i<a.bD.length;i++){
             int id=a.bD[i], status=a.cb[i];
             // An unread journal card may sit for days. Protect only the
             // actual collection lesson or the building placement above.
-            if(status==2 && id==9304)return true;
+            if(status==2 && id==9304)return !GF3ThiefClock.deployed();
         }
         return false;
     }
@@ -360,7 +373,7 @@ final class GF3HomePredator {
 
     static byte[] read(String name) throws IOException {
         byte[] saved=GF3VisitPredators.read(name);
-        reset(); resume=0; appeared=0;GF3WatermillJournal.reset();
+        reset(); resume=0; appeared=0;pendingCard=-1;GF3WatermillJournal.reset();
         if(saved==null || saved.length<13) return unpackJournal(GF3ThiefClock.load(saved));
         int n=saved.length-13;
         if(saved[n+9]!='F' || saved[n+10]!='O' || saved[n+11]!='X' || saved[n+12]!=1)
@@ -377,6 +390,10 @@ final class GF3HomePredator {
         a.c.a(actor.r,actor.s,0);
         a.a(actor,0,-100);
         k.f();redrawFrames=3;
+    }
+
+    static void focusThief() {
+        if(fox!=null && step==READY)focus(fox);
     }
 
     private static boolean hit(f actor) {
@@ -647,7 +664,24 @@ final class GF3HomePredator {
             GF3Neighbor.guideFarm();
             if(a.a()!=17 || a.af!=-1)return handled;
         }
-        boolean chapter=slot()>=0;
+        int adoption=slot();
+        boolean chapter=adoption>=0;
+        // A dog acquired before the diary tap did not emit a purchase while
+        // this card was active. Credit only its adoption goal, once, without
+        // replaying a purchase against other quests or a pending placement.
+        if(chapter && !a.done1[adoption]){
+            f resident=ownedDog();
+            if(resident!=null && resident!=a.placing && !GF3PetNames.naming(resident))
+                a.u(adoption,0);
+        }
+        // The toy lesson skips the shop if a kennel is already installed.
+        // Its first objective must follow that same branch on older saves.
+        if(!chapter)for(int i=0;i<a.k;i++){
+            if(a.bD[i]==9299 && a.cb[i]==2 && !a.done1[i] && GF3Doghouse.placed(null)!=null){
+                a.u(i,0);
+                break;
+            }
+        }
         if(!chapter && !GF3ThiefClock.ready()) {
             if(step!=0 || resume!=0) {reset();resume=0;appeared=0;}
             return handled;

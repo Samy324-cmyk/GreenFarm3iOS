@@ -47,6 +47,7 @@ final class LessonProbe {
             return new int[]{cash,xp};
         }
     }
+
     private static void tap(int x,int y)throws Exception {
         MobilePlatform.pointerPressed(x,y);Thread.sleep(105);
         MobilePlatform.pointerReleased(x,y);Thread.sleep(390);
@@ -60,13 +61,13 @@ final class LessonProbe {
         MobilePlatform.pointerReleased(x1,y1);
         Thread.sleep(390);
     }
-    private static void control(int id)throws Exception {
-        for(int[] h:(int[][])field(game,null,"i",int[][].class)){
+    private static void control(int... ids)throws Exception {
+        for(int id:ids)for(int[] h:(int[][])field(game,null,"i",int[][].class)){
             if(h[5]==id && h[2]>0 && h[3]>0){
                 tap(479-h[1]-h[3]/2,h[0]+h[2]/2);return;
             }
         }
-        throw new AssertionError("Missing touch target "+id+" screen "+number("a"));
+        throw new AssertionError("Missing touch target "+java.util.Arrays.toString(ids)+" screen "+number("a"));
     }
     private static void dialog(int phase)throws Exception {
         waitFor(phase,19);Thread.sleep(600);control(262148);
@@ -88,25 +89,50 @@ final class LessonProbe {
             game=type("a");actor=type("f");lesson=type("GF3DogTutorial");house=type("GF3Doghouse");
             dogs=type("GF3Dogs");toys=type("GF3DogToys");
         }
-        if(command.equals("seed")){
+        if(command.equals("seed") || command.equals("seed-owned")){
             // Keep the synthetic level jump and insertion atomic against the native scheduler.
             synchronized(type("GF3Presentation")){
                 method(game,"X",void.class,int.class).invoke(null,10);
                 ((int[])field(game,null,"cc",int[].class))[297]=9297;
                 dog=method(game,"a",actor,int.class,int.class).invoke(null,0,70);
-                method(game,"a",void.class,actor,boolean.class).invoke(null,dog,false);
-                method(game,"fI",void.class).invoke(null);
+                method(actor,"k",void.class,int.class).invoke(dog,512);
                 method(dogs,"setStats",void.class,actor,int.class,int.class,int.class).invoke(null,dog,15,0,1);
                 // The lesson starts with the just-adopted, grown beagle. Give the
                 // owned silo one feed so its normal hunger prompt can be satisfied.
                 method(game,"q",void.class,int.class,int.class).invoke(null,6,1);
-                method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,298,0,false);
-                ((int[])field(game,null,"cb",int[].class))[0]=2;
+                if(command.equals("seed-owned")){
+                    Object kennel=method(game,"a",actor,int.class,int.class).invoke(null,3,24);
+                    method(actor,"k",void.class,int.class).invoke(kennel,512);
+                }
+                method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,298,0,true);
                 wallet=number("d");
                 balls=(Integer)method(toys,"quantity",int.class,int.class).invoke(null,0);
             }
-        }else if(command.equals("house")){
-            // Let the farm open the guided market; a second push can skip a dialogue.
+        }else if(command.equals("house") || command.equals("owned")){
+            waitFor(0,17);
+            Thread.sleep(1200);
+            short[][][] hud=(short[][][])field(game,null,"a",short[][][].class);
+            int[] status=(int[])field(game,null,"cb",int[].class);
+            if(hud[1][38][10]!=1)control(65580);
+            Thread.sleep(600);
+            if(status[0]!=1 || integer(lesson,"phase")!=0)throw new AssertionError("House started before diary tap");
+            control(65575);
+            Thread.sleep(750);
+            if(number("a")==19)control(262148,262155);
+            waitFor(0,26);
+            Thread.sleep(900);
+            if(status[0]!=2)throw new AssertionError("House not accepted on tap "+java.util.Arrays.toString(status));
+            control(327737);
+            System.out.println("LESSON_JOURNAL_OK id=9299");
+            if(command.equals("owned")){
+                waitFor(1031,17);
+                boolean[] done=(boolean[])field(game,null,"j",boolean[].class);
+                if(!done[0] || status[0]!=2 || number("d")!=wallet)
+                    throw new AssertionError("Expect only the preexisting kennel goal, with no purchase");
+                System.out.println("LESSON_OWNED_OK");
+                return;
+            }
+            // The farm opens the guided market after closing the card.
             dialog(1027);dialog(1028);dialog(1029);waitFor(1029,7);
             int row=((int[])field(game,null,"M",int[].class))[0],price=((int[])field(game,null,"Q",int[].class))[0];
             if(row!=24 || price!=0)throw new AssertionError("Expected free house");

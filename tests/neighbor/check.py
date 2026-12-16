@@ -69,8 +69,8 @@ def main():
         commands=ready+'\n'+home_commands+'close\nwait 700\nquit\n'
         markers=['HOME step=9 menu=19','close']
     elif args.home:
-        commands=ready+'\n'+home_commands+'home done\nquit\n'
-        markers=['HOME_OK']
+        commands=ready+'\n'+home_commands.replace('home fox\n','home fox-journal\n')+'home done\nquit\n'
+        markers=['HOME_FIGHT_DIARY_OK','HOME_OK']
     else:
         commands=ready+'\n'+args.commands.read_text()
         markers=['NEIGHBOR_OK']

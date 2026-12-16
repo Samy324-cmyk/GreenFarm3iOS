@@ -52,10 +52,15 @@ final class GF3FarmAudio {
 
     static void plainDialogue() {original(57);}
 
-    // cGame.Oh/Ms checks the first quest row when the player opens its
-    // card. The introductory dialogue and the card share this one cue.
-    static void firstJournalCard() {
+    // Android 4.3.4 ci.nQ..nT confirm the card tap before building its
+    // panel. Only nQ also checks HN for the special first-row theme.
+    static void journalCard() {
+        original(60);
         a.hc();
+    }
+
+    static void firstJournalCard() {
+        journalCard();
         if(a.bE[0]==297 || a.bE[0]==302)original(63);
     }
 

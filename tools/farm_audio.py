@@ -76,10 +76,22 @@ def patch_farm_audio(game_data,sound_data):
     expose(game,game.fields,{('R','Z'),('T','Z'),('S','Z'),('V','Z'),('at','I'),('C','I'),
                              ('e','J'),('c','Z'),('aw','I'),('W','Z'),('F','I')})
     expose(game,game.methods,{('l','(I)Z'),('a','()I'),('f','()I'),('hc','()V')})
-    # First diary card, control 65575. Other calls to hc() refresh layout
-    # after a dialog or a redraw and must not start another piece of music.
-    patch_code(game,'I','(I)V',[(612,b'\xb8'+u2(game.ref('a','hc','()V')),
-                                b'\xb8'+u2(game.ref('GF3FarmAudio','firstJournalCard','()V')))])
+    # Android ci.nQ..nT use cue 60 on a tap, including a new card.
+    # MIDP instead emitted 59 only on reopening. Keep hc() calls in
+    # layout refreshes silent, and limit the theme to control 65575.
+    cards=[]
+    for index,pc in enumerate((612,653,694,735)):
+        hook='firstJournalCard' if index==0 else 'journalCard'
+        cards.append((pc,b'\xb8'+u2(game.ref('a','hc','()V')),
+                      b'\xb8'+u2(game.ref('GF3FarmAudio',hook,'()V'))))
+        cards.append((pc+22,b'\x10\x3c\xb8'+u2(game.ref('a','c','(I)V')),b''))
+    patch_code(game,'I','(I)V',cards)
+    # 4.3.4 ci.tT/tZ confirm both kinds of visit with APK 52 after the
+    # sound reset. The old MIDP visit always started the village theme.
+    patch_code(game,'cQ','()V',[(79,b'\x10\x3d',b'\x10\x35')])
+    village=b'\x10\x0e\x03\xb8'+u2(game.ref('a','c','(IZ)V'))
+    visit=b'\xb8'+u2(game.ref('GF3VisitPredators','visitMusic','()V'))
+    patch_code(game,'F','(I)Z',[(7,village,visit)])
     # The credits screen calls the private single-channel dispatcher
     # directly, bypassing the public sound-effect entry point.
     credit=bytes.fromhex('03102203b8')+u2(game.ref('a','c','(IIZ)V'))

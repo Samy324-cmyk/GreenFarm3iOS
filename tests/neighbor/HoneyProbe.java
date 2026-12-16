@@ -18,7 +18,8 @@ final class HoneyProbe {
     private static int stock(int n)throws Exception {return (Integer)method(game,"g",int.class,int.class,int.class).invoke(null,0,n);}
     private static int n(Object obj,String key)throws Exception {return (Integer)field(actor,obj,key,int.class);}
     private static void waitFor(int expected,int menu)throws Exception {
-        long end=System.currentTimeMillis()+10000;
+        // The pursuit and the complete fight play before the second beekeeper line.
+        long end=System.currentTimeMillis()+(expected==1065?22000:10000);
         while((stage()!=expected || screen()!=menu) && System.currentTimeMillis()<end) Thread.sleep(80);
         if(stage()!=expected || screen()!=menu) throw new AssertionError("Honey "+stage()+"/"+screen()+" expected "+expected+"/"+menu);
         System.out.println("HONEY phase="+expected+" menu="+menu);
@@ -105,8 +106,8 @@ final class HoneyProbe {
             method(home,"reset",void.class).invoke(null);
             method(clock,"startDay",void.class).invoke(null);
             colony=method(game,"a",actor,int.class,int.class).invoke(null,2,22);
-            method(game,"a",void.class,actor,boolean.class).invoke(null,colony,false);
-            method(game,"fI",void.class).invoke(null);
+            // This is an owned hive. Starting placement here can consume the diary tap.
+            method(actor,"k",void.class,int.class).invoke(colony,512);
             if(n(colony,"J")!=3022) throw new AssertionError("Wrong hive");
             method(game,"a",boolean.class,int.class,int.class,int.class).invoke(null,0,119,-stock(119));
             method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,302,0,false);
@@ -125,6 +126,34 @@ final class HoneyProbe {
             // and may load a stale first-fox announcement before this seed.
             if(screen()==19 && stage()==0)method(game,"t",void.class).invoke(null);
             System.out.println("HONEY seed pos="+n(colony,"r")+","+n(colony,"s")+" nativeState="+n(colony,"D"));
+        } else if(action.equals("live-fox") || action.equals("live-wolf")) {
+            waitFor(0,17);
+            boolean wolf=action.equals("live-wolf");
+            ClassLoader loader=game.getClassLoader();
+            Class<?> home=Class.forName("GF3HomePredator",true,loader);
+            Class<?> clock=Class.forName("GF3ThiefClock",true,loader);
+            Class<?> dogs=Class.forName("GF3Dogs",true,loader);
+            synchronized(Class.forName("GF3Presentation",false,loader)){
+                Object pet=method(game,"a",actor,int.class,int.class).invoke(null,0,70);
+                method(actor,"k",void.class,int.class).invoke(pet,512);
+                MarketProbe.variable(actor,"r",int.class).setInt(pet,n(colony,"r")-90);
+                MarketProbe.variable(actor,"s",int.class).setInt(pet,n(colony,"s")+45);
+                method(dogs,"setStats",void.class,actor,int.class,int.class,int.class)
+                    .invoke(null,pet,wolf?100:11,wolf?9:6,wolf?3:1);
+                MarketProbe.variable(clock,"elapsed",int.class).setInt(null,300000);
+                if(!(Boolean)method(clock,"ready",boolean.class).invoke(null))
+                    throw new AssertionError("An unread honey card blocked the normal predator clock");
+                // Keep the species deterministic. Placement and pursuit use the game loop.
+                MarketProbe.variable(clock,"row",int.class).setInt(null,wolf?74:73);
+            }
+            long end=System.currentTimeMillis()+5000;
+            while((Integer)method(home,"thief",int.class).invoke(null)==0 && System.currentTimeMillis()<end)
+                Thread.sleep(60);
+            if((Integer)method(home,"thief",int.class).invoke(null)!=(wolf?2:1) ||
+                !(Boolean)method(clock,"deployed",boolean.class).invoke(null))
+                throw new AssertionError("Predator did not arrive before journal acceptance");
+            Thread.sleep(850);
+            System.out.println("HONEY_ACTIVE_BEFORE_JOURNAL "+action);
         } else if(action.equals("accept-from-journal")) {
             waitFor(0,17);
             int[] statuses=(int[])field(game,null,"cb",int[].class);
@@ -193,8 +222,31 @@ final class HoneyProbe {
                                              " row="+row+" count="+count);
                 System.out.println("HONEY_RAIDS_RESUME_OK");
             }
-        } else if(action.equals("intro")) {
+        } else if(action.equals("warn")) {
             dialog(1061);
+            dialog(1062);
+            waitFor(1063,17);
+            Thread.sleep(900);
+            Class<?> home=Class.forName("GF3HomePredator",true,game.getClassLoader());
+            Object enemy=field(home,null,"fox",actor);
+            if(stage()!=1063 || enemy==null || field(game,null,"b",actor)!=enemy ||
+               (Integer)field(game,null,"aR",int.class)!=-100)
+                throw new AssertionError("The honey guide did not wait on the predator with the original arrow");
+        } else if(action.equals("defend")){
+            ClassLoader loader=game.getClassLoader();
+            Class<?> home=Class.forName("GF3HomePredator",true,loader);
+            Class<?> clock=Class.forName("GF3ThiefClock",true,loader);
+            Object enemy=field(home,null,"fox",actor);
+            int species=n(enemy,"J");
+            tap(480-n(enemy,"v")+20,n(enemy,"u"));
+            waitFor(1064,17);
+            dialog(1065);
+            if((Integer)field(clock,null,"row",int.class)!=0 || (Integer)field(clock,null,"count",int.class)!=1 ||
+                (Integer)method(home,"thief",int.class).invoke(null)!=0)
+                throw new AssertionError("Defense did not finish as exactly one encounter");
+            System.out.println("HONEY_DEFENSE_OK predator="+species+" steps=1062,1063,1064,1065");
+        } else if(action.equals("intro") || action.equals("after-defense")) {
+            if(action.equals("intro"))dialog(1061);
             waitFor(1066,17);Thread.sleep(1100);
             actorTap(colony);
             waitFor(1067,17);Thread.sleep(100);

@@ -235,6 +235,7 @@ final class GF3DogToys {
             return;
         }
         if(ribbonActive())dismiss();
+        if(event>=65575 && event<=65578 && GF3HomePredator.busyDog())return;
         a.gf3PreviousControl(event);
     }
 

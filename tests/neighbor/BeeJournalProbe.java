@@ -237,17 +237,17 @@ final class BeeJournalProbe {
         }
         if(command.equals("limits")){limits();return;}
         if(command.equals("seed") || command.equals("candy")){
-            method(game,"X",void.class,int.class).invoke(null,15);
-            method(game,"V",void.class,int.class).invoke(null,100000);
-            // Restore the prerequisite entries into their original indexed
-            // positions. Every per-test purchase, dose and reward is live.
-            int[] ledger=ints("cc");
-            ledger[2]=9002;ledger[297]=9297;ledger[298]=9299;ledger[299]=9301;
-            if(command.equals("candy")){
-                // The old level-15 fixture has an extractor, but loads into
-                // the first fox. Start the candy test on its own new card.
-                ClassLoader loader=game.getClassLoader();
-                synchronized(Class.forName("GF3Presentation",false,loader)){
+            // Apply the synthetic level and its prerequisite ledger in the
+            // same frame. A live tick between the two can queue adoption.
+            ClassLoader loader=game.getClassLoader();
+            synchronized(Class.forName("GF3Presentation",false,loader)){
+                method(game,"X",void.class,int.class).invoke(null,15);
+                method(game,"V",void.class,int.class).invoke(null,100000);
+                int[] ledger=ints("cc");
+                ledger[2]=9002;ledger[297]=9297;ledger[298]=9299;ledger[299]=9301;
+                if(command.equals("candy")){
+                    // The old level-15 fixture has an extractor, but loads into
+                    // the first fox. Start the candy test on its own new card.
                     int[] ids=ints("bD"),statuses=ints("cb");
                     for(int i=0;i<ids.length;i++)if(ids[i]>=9297 && ids[i]<=9304){
                         ids[i]=-1;statuses[i]=0;
@@ -258,8 +258,8 @@ final class BeeJournalProbe {
                     if(index(ids,9305)<0)
                         method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,303,0,true);
                 }
-                accept(303);
-            }else accept(300);
+            }
+            accept(command.equals("candy")?303:300);
         } else if(command.equals("open-press")){
             screen(17);
             Class<?> lesson=Class.forName("GF3HoneyTutorial",true,game.getClassLoader());

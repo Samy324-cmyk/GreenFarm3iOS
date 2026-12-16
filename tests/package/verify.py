@@ -27,16 +27,22 @@ def class_members(classes):
         superclass = declaration.u2()
         parents = [classname(cf, superclass)] if superclass else []
         parents.extend(classname(cf, declaration.u2()) for _ in range(declaration.u2()))
-        members = {(cf.string(n), cf.string(d)) for flags, n, d, attrs in cf.fields + cf.methods}
+        members = {(cf.string(n), cf.string(d)): flags for flags, n, d, attrs in cf.fields + cf.methods}
         result[name] = members, parents
     return result
 
 
-def resolves(registry, owner, key):
+def resolves(registry, owner, key, caller):
     if owner not in registry:
         return False
     members, parents = registry[owner]
-    return key in members or (key[0] != '<init>' and any(resolves(registry, p, key) for p in parents))
+    if key in members:
+        # ACC_PRIVATE is not accessible from the expansion helpers. Catch
+        # links that would otherwise fail only on a specific saved farm.
+        if owner != caller and members[key] & 0x0002:
+            raise ValueError(f'{caller} accesses private {owner}.{key[0]}{key[1]}')
+        return True
+    return key[0] != '<init>' and any(resolves(registry, p, key, caller) for p in parents)
 
 
 def check_code(cf, data):
@@ -101,7 +107,7 @@ def check(jar, jad, libraries):
             owner = classname(cf, int.from_bytes(ref[1:3], 'big'))
             signature = cf.pool[int.from_bytes(ref[3:5], 'big')]
             key = cf.string(int.from_bytes(signature[1:3], 'big')), cf.string(int.from_bytes(signature[3:5], 'big'))
-            if not resolves(registry, owner, key):
+            if not resolves(registry, owner, key, name):
                 raise ValueError(f'{name} calls unresolved {owner}.{key[0]}{key[1]}')
             count += 1
     fields = dict(line.split(': ', 1) for line in jad.read_text('utf-8').splitlines() if line)

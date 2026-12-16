@@ -31,7 +31,8 @@ final class GF3HoneyTutorial {
         if(stage!=0 || a.C!=-1 || a.bD==null || a.cb==null ||
            a.controls==null || a.controls[1]==null || a.controls[1].length<=57)return;
         for(int slot=0;slot<a.bD.length && slot<4;slot++){
-            if(a.bD[slot]!=9304 || a.cb[slot]!=1)continue;
+            int id=a.bD[slot];
+            if((id!=9297 && id!=9299 && id!=9304) || a.cb[slot]!=1)continue;
             if(a.controls[1][38][10]!=1)pointer(1,56);
             else {
                 short[] marker=a.controls[1][57];
@@ -146,10 +147,15 @@ final class GF3HoneyTutorial {
                 break;
             case 1062: if(line(12356)) go(1063);break;
             case 1063:
-                int predator=GF3HomePredator.thief();
-                if(predator!=0) focus(find(54,predator==1?73:74));
-                go(1064);break;
-            case 1064: if(GF3HomePredator.thief()==0) go(1065);break;
+                if(GF3HomePredator.thief()==0)go(1065);
+                else if(GF3HomePredator.markerState()==2)go(1064);
+                else if(!focused){GF3HomePredator.focusThief();focused=true;}
+                break;
+            case 1064:
+                if(GF3HomePredator.thief()==0)go(1065);
+                // A saved or interrupted pursuit returns to the touch prompt.
+                else if(GF3HomePredator.markerState()==1)go(1063);
+                break;
             case 1065: if(line(12357)) go(1066);break;
             case 1066: case 1067:
                 hive=colony();

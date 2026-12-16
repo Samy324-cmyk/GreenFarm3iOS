@@ -127,12 +127,13 @@ final class GF3VisitPredators {
                 int previous=pressed;
                 pressed=0;
                 if (hit==previous) {
-                    a.c(61);
                     if (hit==1) {
                         requested=row;
                         if(guided)a.c();
+                        // cQ resets the mixer, then plays the visit cue.
                         a.cQ();
                     } else {
+                        a.c(61);
                         last[row]=now();
                         a.c(true);
                         a.cO();
@@ -171,6 +172,12 @@ final class GF3VisitPredators {
         fight=null;
     }
 
+    static void visitMusic() {
+        // ci.je in 4.3.4 checks the accepted request (adB) on entry.
+        // This runs before enter() consumes the request, even for Harold.
+        GF3FarmAudio.original(requested>=0 && requested==a.F-1?62:13);
+    }
+
     private static void enter() {
         reset();
         int row=a.F-1;
@@ -190,7 +197,6 @@ final class GF3VisitPredators {
         enemy.A=enemy.r;enemy.B=enemy.s;
         enemy.k(8|512);
         GF3FarmAudio.predatorArrival(enemy.J);
-        GF3FarmAudio.original(62);
         GF3Neighbor.hold(enemy,0,-1);
         a.c.a(enemy.r,enemy.s,0);
         step=1;

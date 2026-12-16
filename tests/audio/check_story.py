@@ -19,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('game', 'emulator', 'profile'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--tutorials', action='store_true', help='Capture dog and honey journal music')
+    parser.add_argument('--tutorials', action='store_true', help='Capture dog, honey and Harold tutorial sounds')
     args = parser.parse_args()
     game, api, profile = (getattr(args, n).resolve() for n in ('game', 'emulator', 'profile'))
     profile.mkdir(parents=True, exist_ok=False)
@@ -31,6 +31,8 @@ def main():
     source = source.replace('case "quit":', '''case "stamp": System.out.println("STORY_"+t[1]);break;
             case "home":HomeProbe.run(t[1]);break;
             case "honey":HoneyProbe.run(t[1]);break;
+            case "lesson":LessonProbe.run(t[1]);break;
+            case "neighbor":NeighborProbe.run(t[1]);break;
             case "musicSetup": {
                 ClassLoader loader=Mobile.getPlatform().loader;
                 Class<?> engine=Class.forName("a",true,loader);
@@ -80,6 +82,7 @@ def main():
     service.write_text('CaptureAudio\n', encoding='ascii')
     subprocess.run(['javac','--release','8','-Xlint:-options','-cp',str(api),'-d',str(profile),
                     str(profile/'TouchBench.java'),str(HERE/'CaptureAudio.java'),
+                    str(TESTS/'pets/LessonProbe.java'),
                     str(TESTS/'neighbor/HomeProbe.java'),str(TESTS/'neighbor/NeighborProbe.java'),str(TESTS/'neighbor/HoneyProbe.java'),
                     str(TESTS/'catalog/MarketProbe.java'),str(TESTS/'catalog/SceneCacheProbe.java')], check=True)
     ready = (bench/'verify-reload.txt').read_text().splitlines()[0]+'\n'
@@ -97,8 +100,10 @@ def main():
         stages={
             'dog': (True, ready+'musicSetup idle\nstamp DOG\nhome adopt\nwait 1500\nquit\n'),
             'honey': (True, honey+'musicSetup idle\nstamp HONEY\nhoney accept-from-journal\nwait 700\nquit\n'),
-            'busy': (True, honey+'stamp BUSY\nmusicSetup busy\nhoney accept-from-journal\nwait 700\nquit\n'),
+            'busy': (True, honey+'stamp BUSY\nmusicSetup busy\nstamp JOURNAL_READY\nhoney accept-from-journal\nwait 700\nquit\n'),
             'mute': (True, ready+'musicSetup mute\nstamp MUTE\nhome adopt\nwait 1500\nquit\n'),
+            'house': (True, ready+'lesson seed\nmusicSetup idle\nstamp HOUSE\nlesson house\nquit\n'),
+            'harold': (True, ready+'neighbor seed\nneighbor mail\nmusicSetup idle\nstamp HAROLD\nneighbor harold\nwait 1000\nquit\n'),
         }
     hashes={}
     with zipfile.ZipFile(game) as jar:
@@ -107,6 +112,9 @@ def main():
                 with wave.open(io.BytesIO(cue[1:])) as wav:
                     pcm = wav.readframes(wav.getnframes())
                     hashes.setdefault(sha256(pcm).hexdigest(), []).append(index)
+    def pcm_starts(events):
+        return [hashes.get(h,[]) for h in re.findall(r'^PCM_START (\w+) ', events, re.M)]
+
     for mode,(save,script) in stages.items():
         run=profile/mode;run.mkdir()
         seed='level15' if mode in ('honey','busy') else 'level3'
@@ -122,15 +130,42 @@ def main():
         if result.returncode or 'AUDIO_CAPTURE selected' not in txt:
             raise RuntimeError(f'{mode} game route failed: {log}')
         evidence = txt.split('STORY_'+mode.upper(),1)[1]
-        starts = [hashes.get(h,[]) for h in re.findall(r'^PCM_START (\w+) ', evidence, re.M)]
+        starts = pcm_starts(evidence)
         flat = {s for matches in starts for s in matches}
         if args.tutorials:
             heard=[slot for group in starts for slot in group if slot<15 or slot in (139,140)]
-            expected={'dog':[140],'honey':[140],'busy':[6],'mute':[]}[mode]
-            marker='HONEY_JOURNAL_TAP_OK' if mode in ('honey','busy') else 'HOME_AUTO_9297'
+            expected={'dog':[140],'honey':[140],'busy':[6],'mute':[],'house':[],'harold':[139]}[mode]
+            # The MMAPI mixer drains channel 1 before the effects channels
+            # in one update. Compare events on each side of the physical tap,
+            # without requiring a specific thread order within that update.
+            selection=evidence
+            effects={61}  # Android 60, card selection
+            if mode in ('dog','mute'):
+                marker='HOME_JOURNAL_TAP_OK id=9297'
+                before,sep,selection=evidence.partition('HOME_JOURNAL_TAP_START')
+                pending=pcm_starts(before)
+                if not sep or sum(42 in group for group in pending)!=1 or any(140 in group for group in pending):
+                    raise AssertionError(f'{mode}: expected one announcement and no theme before the tap: {pending}; see {log}')
+                if not {121,138}<=flat:
+                    raise AssertionError(f'{mode}: missing fox or first dialogue after adoption: {flat}; see {log}')
+            elif mode=='house':
+                marker='LESSON_JOURNAL_OK id=9299'
+            elif mode=='harold':
+                marker='HAROLD_VISIT_OK'
+                effects={53,121}  # Android 52 (visit) and 69 (fox)
+            else:
+                marker='HONEY_JOURNAL_TAP_OK id=9304'
+                if 138 not in flat:
+                    raise AssertionError(f'{mode}: missing first honey dialogue: {flat}; see {log}')
+                if mode=='busy':
+                    # Re-enabling sound also plays 60. Do not count it as the card tap.
+                    selection=evidence.partition('STORY_JOURNAL_READY')[2]
+            actual={slot for group in pcm_starts(selection.partition(marker)[0]) for slot in group}
             if heard!=expected or marker not in evidence:
                 raise AssertionError(f'{mode}: expected music {expected}; heard {heard}; see {log}')
-            print(f'STORY_{mode.upper()}_OK music={heard}',flush=True)
+            if not effects<=actual:
+                raise AssertionError(f'{mode}: expected effects {effects}; heard {actual}; see {log}')
+            print(f'STORY_{mode.upper()}_OK music={heard} effects={sorted(effects)}',flush=True)
             continue
         expected = {'intro': {138}, 'portrait': {60}, 'level': {34}, 'claim': {57}}[mode]
         if not expected <= flat or (mode=='claim' and 'HOME_REWARD_CLAIMED' not in evidence):

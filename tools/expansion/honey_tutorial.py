@@ -54,7 +54,7 @@ def patch_honey_tutorial(classes,apk):
           class g {static void open(String n){}static byte[] readEntry(int n){return null;}static void l(){}}
           class e {void a(byte[] d,int off){}}
           class h {static h[] tables;int[][] rows;}
-          class GF3HomePredator {static int thief(){return 0;}
+          class GF3HomePredator {static int thief(){return 0;}static int markerState(){return 0;}static void focusThief(){}
             static byte[] read(String n)throws java.io.IOException{return null;}
             static void write(String n,byte[] d)throws java.io.IOException{}}''',encoding='ascii')
         data=root/'GF3HoneyWords.java'

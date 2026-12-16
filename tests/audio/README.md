@@ -7,8 +7,11 @@ En la granja, el canal MIDP 1 reproduce la música y el canal 2 repite el ambien
 | Evento | Índice de audio en el APK |
 | --- | --- |
 | Sonidos de los animales de corral | 14–20 |
-| Aparición de un depredador | 62 |
-| Inicio de la adopción del perro, lección de miel y visita guiada a Harold | 63 |
+| Aviso de la primera misión del perro | 41 |
+| Seleccionar una misión del diario | 60 |
+| Aparición de un depredador o visita de ayuda | 62 |
+| Primera tarjeta del diario para adopción o miel, o encuentro con Harold si el canal está libre | 63 |
+| Confirmar una visita a otra granja | 52 |
 | Ladridos, encuentros con depredadores y pelea | 64, 65, 68–71 |
 | Subir de nivel en la granja | 33 |
 | Abrir un diálogo simple / con retrato | 57 / 59 |
@@ -34,16 +37,21 @@ y al cobrar la misión 9297, y pasa por la misma función de subida de nivel
 que usa el juego al superar el umbral de XP. Compara las muestras, no solo
 que el archivo de sonido exista.
 
-Con `--tutorials`, la prueba captura la música al iniciar la adopción y al
-tocar la misión 9304. En el APK 4.4.4, `cGame.Oh` y `cGame.Ms` solicitan
-la grabación 63 al abrir la primera tarjeta del diario para las filas 297 y 302.
-El port también la solicita al aceptar automáticamente la fila 297. Como en
-`cGame.oz`, una canción en curso tiene prioridad. La prueba comprueba además
-que activar los efectos conserva la canción y que silenciar la música evita
-el inicio del tema.
+Con `--tutorials`, la prueba captura los sonidos de la adopción, la casita,
+la miel y la visita guiada a Harold. En Android 4.3.4, `ci.uH` anuncia la
+adopción con el efecto 41. Al tocar una tarjeta, `ci.nQ` a `ci.nT` reproducen
+el efecto 60. Solo la primera tarjeta (`ci.nQ`, `ci.HN`) solicita el tema 63
+para las filas 297 y 302, que corresponden a 9297 y 9304. La casita (9299)
+no inicia esa música. La prueba también activa los efectos con una canción
+en curso y comprueba por separado el ajuste de música silenciada.
 
-Los 82 audios empaquetados son idénticos byte por byte en los APK 4.2.1 y
-4.4.4. En 4.2.1, `cg.CG` reproduce 57 para el diálogo simple y 59 para los
+En la visita, `ci.tT` y `ci.tZ` reproducen el efecto 52. Al llegar, `ci.je`
+escoge la pista 13 para una visita normal y la 62 para una solicitud de ayuda.
+Durante la misión 9301, `ci.Ar` en la fase 1056 solo inicia 63 si el canal
+musical ya está libre. Así se conserva la 62 al aparecer el zorro de Harold.
+
+Los 82 audios empaquetados son idénticos byte por byte en los APK 4.2.1,
+4.3.4 y 4.4.4. En 4.2.1, `cg.CG` reproduce 57 para el diálogo simple y 59 para los
 tipos de diálogo con retrato; `cg.io` usa 33 al abrir la subida de nivel;
 `cg.oJ` usa 56 al cobrar una misión. `cGame.ic`, `cGame.OJ` y `cGame.fn` conservan
 las mismas decisiones de diálogo, nivel y recompensa en 4.4.4.

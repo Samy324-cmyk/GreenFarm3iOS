@@ -19,6 +19,9 @@ final class GF3ThiefClock {
         row=0; x=0; y=0; elapsed=0;positioned=false;
     }
 
+    // Already on the farm, including a positioned encounter saved to RMS.
+    static boolean deployed() {return row!=0 && positioned;}
+
     static void deferEncounter() {
         // A queued encounter cancelled by a lesson isn't a completed raid.
         if(row!=0 && count>0)count--;

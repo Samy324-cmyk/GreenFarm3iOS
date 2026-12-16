@@ -29,6 +29,7 @@ final class HomeProbe {
         }
         throw new AssertionError("No space in quest ledger");
     }
+
     private static void tap(int x,int y) throws Exception {
         MobilePlatform.pointerPressed(x,y);
         Thread.sleep(110);
@@ -42,6 +43,25 @@ final class HomeProbe {
             return;
         }
         throw new AssertionError("Missing touch control "+Arrays.toString(ids)+" on screen "+menu()+": "+Arrays.deepToString(hits));
+    }
+
+    private static void openAdoption(int slot,int[] status)throws Exception {
+        waitFor(0,17);
+        Thread.sleep(800);
+        short[][][] controls=(short[][][])get(game,null,"a",short[][][].class);
+        if(controls[1][38][10]!=1)control(65580);
+        Thread.sleep(750);
+        if(status[slot]!=1 || stage()!=0 || menu()!=17)
+            throw new AssertionError("Opening the journal must not accept adoption");
+        System.out.println("HOME_JOURNAL_TAP_START");
+        control(65575+slot);
+        Thread.sleep(1100);
+        if(menu()==19)control(262148,262155);
+        waitFor(0,26);
+        Thread.sleep(1100);
+        if(status[slot]!=2)throw new AssertionError("Adoption not accepted on tap "+Arrays.toString(status)+" ids="+Arrays.toString((int[])get(game,null,"bD",int[].class))+" current="+get(game,null,"fE",int.class));
+        control(327737);
+        System.out.println("HOME_JOURNAL_TAP_OK id=9297 slot="+slot);
     }
 
     private static int pendingFarmXp() throws Exception {
@@ -286,25 +306,20 @@ final class HomeProbe {
                 }
                 wallet=(Integer)call(game,"d",int.class).invoke(null);
             }
-            // No manual status assignment. Let the live farm automatically
-            // accept the level-ten quest even if it was queued as status 1.
+            // Let the farm register a new level-ten card and open it by touch.
             int[] journal=(int[])get(game,null,"bD",int[].class);
             int[] status=(int[])get(game,null,"cb",int[].class);
             int slot=-1;
-            for(int i=0;i<journal.length;i++)if(journal[i]==9297)slot=i;
-            if(slot<0){
-                journal[0]=-1;
-                ((int[])get(game,null,"bE",int[].class))[0]=-1;
-            }
             call(home,"automatic",void.class).invoke(null);
             for(int i=0;i<journal.length;i++)if(journal[i]==9297)slot=i;
-            if(slot<0 || status[slot]!=2)
-                throw new AssertionError("Level-ten farm failed to activate 9297 automatically");
+            if(slot!=0 || status[slot]!=1)
+                throw new AssertionError("Adoption should be a new card at the top of the journal");
             System.out.println("HOME_AUTO_9297 slot="+slot);
-            if(action.equals("empty")) return;
+            if(action.equals("empty")) {openAdoption(slot,status);return;}
             dog=call(home,"ownedDog",actor).invoke(null);
             if(action.equals("adopt")) {
                 if(dog!=null) throw new AssertionError("Expected a farm without a dog");
+                openAdoption(slot,status);
                 wallet=(Integer)call(game,"d",int.class).invoke(null);
                 return;
             }
@@ -316,13 +331,11 @@ final class HomeProbe {
                 int breed=(Integer)call(petNames,"breed",int.class,int.class).invoke(null,get(actor,dog,"y",int.class));
                 String[] names=(String[])get(petNames,null,"names",String[].class);
                 names[breed]="Sol";
-                call(game,"a",void.class,actor,boolean.class).invoke(null,dog,false);
-                call(game,"fI",void.class).invoke(null);
-                names[breed]="Sol";
+                call(actor,"k",void.class,int.class).invoke(dog,512);
                 MarketProbe.variable(petNames,"pending",actor).set(null,null);
                 call(dogs,"finishToy",void.class,actor,int.class,int.class).invoke(null,dog,11,0);
             }
-            call(game,"b",int.class,int.class,int.class,int.class).invoke(null,2070,1,17);
+            openAdoption(slot,status);
         } else if(action.equals("chicken")) {
             waitFor(15,19);
             Thread.sleep(1000);tap(145,450);waitFor(16,7);
@@ -479,7 +492,7 @@ final class HomeProbe {
             waitFor(5,17);
             Thread.sleep(900);
             checkTerrain();
-        } else if(action.equals("fox")) {
+        } else if(action.equals("fox") || action.equals("fox-journal")) {
             Object fox=get(home,null,"fox",actor);
             int u=(Integer)get(actor,fox,"u",int.class), v=(Integer)get(actor,fox,"v",int.class);
             // The touch edition rotates its landscape canvas clockwise.
@@ -489,6 +502,16 @@ final class HomeProbe {
             // Panning during approach or battle must not reset the encounter.
             Thread.sleep(100);MobilePlatform.pointerPressed(220,400);MobilePlatform.pointerDragged(220,525);MobilePlatform.pointerReleased(220,525);
             checkFightStarted(fox,attack);
+            if(action.equals("fox-journal")){
+                int[] status=(int[])get(game,null,"cb",int[].class);
+                int[] before=status.clone();
+                call(game,"I",void.class,int.class).invoke(null,65575);
+                waitFor(7,19);
+                Thread.sleep(800);
+                if(!Arrays.equals(before,status))throw new AssertionError("Combat accepted another quest");
+                control(262148,262155);
+                System.out.println("HOME_FIGHT_DIARY_OK");
+            }
             waitFor(9,19);
             if((Integer)get(actor,fox,"r",int.class)!=0 || (Integer)get(actor,fox,"s",int.class)!=0)
                 throw new AssertionError("Fox remains in world after battle");

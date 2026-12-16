@@ -161,8 +161,9 @@ final class GF3Neighbor {
             if (!pending()) return handled;
             fox = animal(73);
             if (fox == null || a.c == null) return handled;
-            GF3FarmAudio.predatorArrival(fox.J);
+            // ci.Ar 1056 only starts 63 if the visit theme has finished.
             GF3FarmAudio.original(63);
+            GF3FarmAudio.predatorArrival(fox.J);
             fox.k(8|512);
             fox.A = fox.r;
             fox.B = fox.s;

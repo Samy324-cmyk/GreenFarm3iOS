@@ -58,6 +58,7 @@ def patch_toys(a_class,f_class,save_class,javac='javac'):
           static int b(int id,int q,int ac){return 0;} }
           class k {e sprite(){return null;}void b(int an,int reps){} int aId(){return 0;}int frameNumber(){return 0;}boolean a(){return false;}}
           class GF3MarketFront {static void toyPurchase(int local){}}
+          class GF3HomePredator {static boolean busyDog(){return false;}}
           class GF3FarmAudio {static void original(int cue){}}
           class f {int q,J,r,s,D,u,v; k a; boolean a(int fl){return false;} void i(int n){}
           boolean gf3PreviousPetTouch(){return false;} static f a(int t,int l,int[] p){return null;}

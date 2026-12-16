@@ -14,6 +14,7 @@ def main():
     parser.add_argument('--java',default='java')
     parser.add_argument('--javac',default='javac')
     parser.add_argument('--lesson',action='store_true',help='Play quest 9299 and claim its reward')
+    parser.add_argument('--owned',action='store_true',help='Accept quest 9299 with an existing kennel')
     parser.add_argument('--lesson-from',type=Path,metavar='PROFILE',help='Resume the saved toy lesson')
     args=parser.parse_args()
     here=Path(__file__).resolve().parent
@@ -50,6 +51,8 @@ def main():
         if args.lesson_from:
             previous=args.lesson_from
             stages=stages[1:]
+    if args.owned:
+        stages=[('owned',ready+'petscreen 17\nlesson seed-owned\nlesson owned\nquit\n')]
     for stage,script in stages:
         profile=output/stage
         profile.mkdir()
@@ -62,12 +65,17 @@ def main():
         with log.open('wb') as stream:
             status=subprocess.run(command,cwd=profile,input=script.encode('ascii'),
                                   stdout=stream,stderr=subprocess.STDOUT,timeout=120)
-        marker={'gifts':'LESSON_BALL_OK','play':'LESSON_REWARD_OK'}.get(stage,'PET_NAME_OK')
+        marker={'owned':'LESSON_OWNED_OK','gifts':'LESSON_BALL_OK','play':'LESSON_REWARD_OK'}.get(stage,'PET_NAME_OK')
         if status.returncode or marker not in log.read_text(encoding='latin1'):
             raise RuntimeError(f'Pet test failed in {stage}, see {log}')
         previous=profile
-    print('Misión 9299 verificada en FreeJ2ME.' if args.lesson or args.lesson_from else
-          'Mascota y nombre verificados en dos sesiones de FreeJ2ME.')
+    if args.owned:
+        print('Caseta existente reconocida al abrir la tarea 9299.')
+    elif args.lesson or args.lesson_from:
+        print('Misión 9299 verificada en FreeJ2ME.')
+    else:
+        print('Mascota y nombre verificados en dos sesiones de FreeJ2ME.')
+
 
 
 if __name__=='__main__':
