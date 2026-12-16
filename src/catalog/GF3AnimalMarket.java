@@ -15,7 +15,9 @@ final class GF3AnimalMarket {
             sprite(171,1);
             sprite(172,1);
         }
-        if (h.a[3].b > 20) sprite(167,1);
+        if (h.a[3].b > 20) {
+            for(int item=161; item<=168; item++) sprite(item,1);
+        }
         if (h.a[3].b > 24) sprite(174,1);
         if (h.a[3].b > 27) {
             sprite(183,1);

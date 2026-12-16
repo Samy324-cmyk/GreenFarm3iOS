@@ -16,11 +16,20 @@ final class GF3DogToys {
     // the circle of frame 116, not along five independently fixed rows.
     static final int WHEEL_X=400,WHEEL_Y=689,WHEEL_RADIUS=295;
     private static final int[] SLOT_X={200,290,400,510};
+    // Repeat only below the visible lip of the arc. Keep each real toy
+    // tied to its inventory row throughout a swipe or diagonal drag.
+    private static final int PERIOD=440;
+    private static int lastToy=-1;
     private static volatile int offset;
     private static int startOffset;
     private static long openedMs;
     private static boolean turning;
-    static int slotX(int i){return SLOT_X[i]+offset;}
+    static int slotX(int i){
+        int dx=(SLOT_X[i]+offset-WHEEL_X)%PERIOD;
+        if(dx>=PERIOD/2)dx-=PERIOD;
+        if(dx<-PERIOD/2)dx+=PERIOD;
+        return WHEEL_X+dx;
+    }
     static int slotY(int i){
         int dx=slotX(i)-WHEEL_X;
         int height=WHEEL_RADIUS*WHEEL_RADIUS-dx*dx;
@@ -66,18 +75,12 @@ final class GF3DogToys {
     // Consume the entire gesture while the pet ribbon is open: the crop
     // handler must never receive a stray release from a pet selection.
     private static int centerOffset(int slot){return WHEEL_X-SLOT_X[slot];}
-    private static int firstToy(){
-        // Native starts at the green bone when owned; otherwise the first
-        // usable toy, or the green bone if the inventory has no toy.
-        if(canUse(2))return 2;
-        for(int i=0;i<SLOT_X.length;i++)if(canUse(i))return i;
-        return 2;
+    private static void focus(int toy){
+        lastToy=toy;
+        offset=centerOffset(toy);
     }
     private static boolean canUse(int toy){
         return STOCK[toy]>0 && h.a[4].rows[64+toy][8]<=a.f();
-    }
-    private static int clampOffset(int n){
-        return Math.max(centerOffset(SLOT_X.length-1),Math.min(centerOffset(0),n));
     }
     private static int nearestToy(){
         int best=0,dist=Integer.MAX_VALUE;
@@ -126,7 +129,7 @@ final class GF3DogToys {
                 // diagonal slide: keep the toy actually pressed.
                 offset=startOffset;turning=false;dragging=pressedToy;
             }else if(overWheel && (pressedToy>=0 || onRibbon(pressX,pressY)) && dragging<0){
-                turning=true;offset=clampOffset(startOffset+x-pressX);
+                turning=true;offset=startOffset+x-pressX;
             }
         }
         if(phase==1){
@@ -136,10 +139,10 @@ final class GF3DogToys {
                 if(item>=0 && canUse(item) && onDog(x,y))gesture=item;
                 else if(!overWheel)gesture=100;
             }else if(turning || moved && overWheel && (pressedToy>=0 || onRibbon(pressX,pressY))){
-                offset=clampOffset(startOffset+x-pressX);
-                offset=centerOffset(nearestToy());armed=-1;
+                offset=startOffset+x-pressX;
+                focus(nearestToy());armed=-1;
             }else if(!moved && pressedToy>=0){
-                offset=centerOffset(pressedToy);
+                focus(pressedToy);
                 armed=canUse(pressedToy)?pressedToy:-1;
             }else if(armed>=0 && onDog(x,y)){
                 gesture=armed;
@@ -196,7 +199,7 @@ final class GF3DogToys {
         // Close the native crop/tool menu; the pet ribbon owns no crop state.
         a.clearTool(-1);
         a.a(false,(f)null);
-        offset=centerOffset(firstToy());
+        offset=centerOffset(lastToy<0?0:lastToy);
         openedMs=System.currentTimeMillis();
         selected=pet;
         armed=dragging=-1;
@@ -217,6 +220,7 @@ final class GF3DogToys {
         if(!playable(pet,toy) || STOCK[toy]<=0 || h.a[4].rows[64+toy][8]>a.f()){
             a.sound(56);armed=-1;return;
         }
+        focus(toy);
         dismiss();
         GF3Dogs.clearMood(pet);
         pet.a.b(17+toy,2);
@@ -309,7 +313,7 @@ final class GF3DogToys {
     static byte[] read(String name) throws IOException {
         byte[] linked = GF3KitchenQueue.read(name);
         for(int i=0;i<4;i++) STOCK[i]=0;
-        selected = null;gesture=-1;pointerCaptured=false;armed=dragging=-1;
+        selected = null;gesture=-1;pointerCaptured=false;armed=dragging=lastToy=-1;
         sounding=null;lastStep=lastClip=lastFrame=-1;eatingHeard=false;
         nextBonus = 0;
         GF3PetNames.reset();

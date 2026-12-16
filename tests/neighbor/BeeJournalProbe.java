@@ -244,9 +244,30 @@ final class BeeJournalProbe {
             int[] ledger=ints("cc");
             ledger[2]=9002;ledger[297]=9297;ledger[298]=9299;ledger[299]=9301;
             if(command.equals("candy")){
-                for(int i=300;i<=302;i++)ledger[i]=9302+i-300;
+                // The old level-15 fixture has an extractor, but loads into
+                // the first fox. Start the candy test on its own new card.
+                ClassLoader loader=game.getClassLoader();
+                synchronized(Class.forName("GF3Presentation",false,loader)){
+                    int[] ids=ints("bD"),statuses=ints("cb");
+                    for(int i=0;i<ids.length;i++)if(ids[i]>=9297 && ids[i]<=9304){
+                        ids[i]=-1;statuses[i]=0;
+                    }
+                    method(Class.forName("GF3HomePredator",true,loader),"reset",void.class).invoke(null);
+                    if(number("a")==19)method(game,"t",void.class).invoke(null);
+                    for(int i=300;i<=302;i++)ledger[i]=9302+i-300;
+                    if(index(ids,9305)<0)
+                        method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,303,0,true);
+                }
                 accept(303);
             }else accept(300);
+        } else if(command.equals("open-press")){
+            screen(17);
+            Class<?> lesson=Class.forName("GF3HoneyTutorial",true,game.getClassLoader());
+            Object machine=method(lesson,"find",actor,int.class,int.class).invoke(null,50,28);
+            int x=(Integer)field(actor,machine,"u",int.class);
+            int y=(Integer)field(actor,machine,"v",int.class);
+            tap(480-y+32,x);
+            screen(11);
         } else if(command.equals("ripen")){
             screen(11);
             int seconds=ints("al")[0];

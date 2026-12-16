@@ -390,6 +390,16 @@ final class GF3MarketFront {
         }
         if(gui==GUI && index>=28 && index<112) {
             int local=(index-28)/14,part=(index-28)%14;
+            // The tall horse shares a card with a two-line LATAM caption.
+            // Offset its artwork only, keeping the entire card tappable.
+            if(first==0 && local+a.ct==0 && part==2){
+                short top=control[3];
+                try {
+                    control[3]=(short)(top+30);
+                    a.gf3DrawControl(gui,control,x,y,index);
+                } finally {control[3]=top;}
+                return;
+            }
             // Android 4.2.1 cg.hf hides the selected price plate, currency,
             // and locked badge while showing the production rows.
             if((part==3 || part==5 || part==12) && detailOpen(local))return;

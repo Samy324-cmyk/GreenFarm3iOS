@@ -140,6 +140,12 @@ final class GF3HomePredator {
         }
         return a.gf3Schedule();
     }
+    private static void startDogGuide(int slot){
+        a.cb[slot]=2;
+        // The automatic first adoption skips the journal tap that plays
+        // the chapter theme on Android. The later toy lesson has no cue.
+        if(a.bD[slot]==9297)GF3FarmAudio.original(63);
+    }
     private static void automatic(){
         if(a.C!=-1 || a.af!=-1 || a.F!=0 || a.bD==null || a.cb==null)return;
         restoreJournal();
@@ -149,7 +155,7 @@ final class GF3HomePredator {
         for(int i=0;i<a.k;i++)if(guided(a.bD[i])){
             if(a.cb[i]==1){
                 int id=a.bD[i];
-                if(id<9302 || id>9304)a.cb[i]=2;
+                if(id<9302 || id>9304)startDogGuide(i);
             }
             return;
         }
@@ -160,7 +166,7 @@ final class GF3HomePredator {
         a.f(next,target,true);
         int id=a.bD[target];
         if(guided(id)){
-            if(id<9302 || id>9304)a.cb[target]=2;
+            if(id<9302 || id>9304)startDogGuide(target);
             a.fE=target;
         }
     }

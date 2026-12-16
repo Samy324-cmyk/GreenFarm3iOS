@@ -88,9 +88,15 @@ def patch_horizon(actor_data, terrain_data):
     # The original rolls over five groups within one composition.
     old_actor = b'\xb7'+u2(actor.ref('f','f','(II)V'))
     visible = invoke('GF3Horizon','paintActor','(Lf;II)V')
+    mask_y = invoke('GF3FenceArt','placementY','(Lf;)I')
     patch_code(actor,'b','()V',[
         (9,bytes.fromhex('b2009f1b32'),b'\x1b'+invoke('GF3Horizon','firstActor','(I)Lf;')),
-        (47,old_actor,visible),(627,old_actor,visible)])
+        (47,old_actor,visible),(627,old_actor,visible),
+        (1878,bytes.fromhex('b400ec'),mask_y),
+        (1998,bytes.fromhex('b400ec'),mask_y),
+        (2026,bytes.fromhex('b400ec'),mask_y),
+        (2036,bytes.fromhex('b40099'),invoke('GF3FenceArt','following','(Lf;)Lf;')),
+        (2043,bytes.fromhex('b2009f1b32'),b'\x1b'+invoke('GF3FenceArt','overlays','(I)Lf;'))])
     # Keep the original actor erase/damage queue. Only the calls that used
     # the tile layer's dirty region are replaced, including prescaled sprites.
     sprite = '(ILe;IIIZ[I)V'
@@ -105,23 +111,31 @@ def patch_horizon(actor_data, terrain_data):
         graphics=folder/'Graphics.java'
         graphics.write_text('package javax.microedition.lcdui; public class Graphics{public void setColor(int c){}}')
         stub=folder/'a.java'
-        stub.write_text("""class a {static int B;static boolean l;static e[] b,ui;
+        stub.write_text("""class a {static int B;static boolean l;static e[] b,ui;static f camera;
               static boolean prescaled(int id){return false;}}
             class e {int top(int f){return 0;} int left(int f){return 0;} int width(int f){return 0;}
+              void a(javax.microedition.lcdui.Graphics g,int frame,int x,int y,int flags){}
+              void c(javax.microedition.lcdui.Graphics g,int frame,int x,int y,int zoom){}
               int height(int f){return 0;} int frames(){return 0;}}
-            class f {static f[] actors;static int eraseCount;int r,s;void paintTile(int slot,int frame){}}
+            class f {static f[] actors;static int eraseCount;int r,s,q,y,E,v;f next;
+              boolean a(int flag){return false;}void paintTile(int slot,int frame){}}
             class k {static int[][] layer;static int[][][] dirty;static int[] tiles;static int dirtyCount; static javax.microedition.lcdui.Graphics[][] buffers;
               static int cameraX(int layer){return 0;} static int cameraY(int layer){return 0;}
               static int e(){return 0;} static void fill(int x,int y,int w,int h,boolean all){}
               static void sprite(int layer,e pic,int frame,int x,int y,boolean all,int[] clip){}}
-            class g {static void o(){} static void n(int zoom){} static void p(){}}""")
+            class g {static javax.microedition.lcdui.Graphics screen;
+              static void o(){} static void n(int zoom){} static void p(){}}""")
         source=Path(__file__).resolve().parents[1]/'src/catalog/GF3Horizon.java'
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-d',tmp,
-                        str(graphics),str(stub),str(source)],check=True)
+                        str(graphics),str(stub),str(source),str(source.with_name('GF3FenceArt.java'))],check=True)
+        fence=ClassFile((folder/'GF3FenceArt.class').read_bytes())
+        for alias,real in [('actors','a'),('next','a'),('camera','c'),('screen','a')]:
+            fence.pool[fence.utf(alias)]=fence.pool[fence.utf(real)]
         helper=ClassFile((folder/'GF3Horizon.class').read_bytes())
         for alias,real in [('cameraX','a'),('cameraY','b'),('buffers','a'),('actors','a'),('dirtyCount','s'),('fill','a'),('sprite','a'),
                            ('top','g'),('left','f'),('width','d'),('height','e'),('frames','b'),
                            ('layer','a'),('dirty','a'),('tiles','p'),('ui','a'),('prescaled','g'),
                            ('paintTile','f'),('eraseCount','ay')]:
             helper.pool[helper.utf(alias)]=helper.pool[helper.utf(real)]
-        return {'f.class':actor.bytes(),'k.class':terrain.bytes(),'GF3Horizon.class':convert_helper(helper.bytes())}
+        return {'f.class':actor.bytes(),'k.class':terrain.bytes(),'GF3Horizon.class':convert_helper(helper.bytes()),
+                'GF3FenceArt.class':convert_helper(fence.bytes())}

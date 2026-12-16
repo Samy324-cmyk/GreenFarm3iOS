@@ -30,13 +30,13 @@ with log.open('wb') as stream:
          '-cp',os.pathsep.join((str(out),str(api))),'TouchBench',str(jar),'480','800','0'],
          cwd=out,input=f'{ready}\nwater-river\nquit\n'.encode(),stdout=stream,stderr=subprocess.STDOUT,timeout=60)
 data = log.read_text(encoding='latin-1')
-assert r.returncode == 0 and data.count('WATERMILL_RIVER_OK') == 2, data
+assert r.returncode == 0 and data.count('WATERMILL_RIVER_OK') == 3, data
 for line in data.splitlines():
     if not line.startswith('MILL_ORIGIN '):
         continue
     z, u, v = map(int, line.split()[1:])
     f = z / 100
-    bx = u - int(140*f) - (7 if z == 100 else 3)
+    bx = u - int(126*f) - int(14*f) - int(7*f)
     by = v - int(130*f) + int(16*f)
     patch = (bx+int(18*f),by+int(161*f),bx+int(111*f),by+int(201*f))
     frames = [Image.open(out/f'river-{z}-{n}.png').convert('RGB').crop(patch) for n in range(16)]

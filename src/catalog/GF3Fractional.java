@@ -10,6 +10,10 @@ final class GF3Fractional {
     private static final int[] cellX=new int[BLOCK_W],sampleX=new int[BLOCK_W],fractionX=new int[BLOCK_W];
     private static int[] colors;
     private static boolean active(){return a.B>50 && a.B<100;}
+    static boolean ready(){
+        return a.camera!=null && a.B>=50 && a.B<=100 && k.state!=null &&
+               k.state.length>0 && k.state[0]!=null && k.state[0].length>6;
+    }
     static boolean prescaled(int id){return !active() && a.zoomPreScaled(id);}
     static int centerX(){return (a.camera.r+400)*100/a.B;}
     static int centerY(){return (a.camera.s+240)*100/a.B;}

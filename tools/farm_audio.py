@@ -75,7 +75,11 @@ def patch_farm_audio(game_data,sound_data):
                          b'\xb8'+u2(sound.ref('GF3AudioDevice','time','(Ljavax/microedition/media/Player;)J')))])
     expose(game,game.fields,{('R','Z'),('T','Z'),('S','Z'),('V','Z'),('at','I'),('C','I'),
                              ('e','J'),('c','Z'),('aw','I'),('W','Z'),('F','I')})
-    expose(game,game.methods,{('l','(I)Z'),('a','()I'),('f','()I')})
+    expose(game,game.methods,{('l','(I)Z'),('a','()I'),('f','()I'),('hc','()V')})
+    # First diary card, control 65575. Other calls to hc() refresh layout
+    # after a dialog or a redraw and must not start another piece of music.
+    patch_code(game,'I','(I)V',[(612,b'\xb8'+u2(game.ref('a','hc','()V')),
+                                b'\xb8'+u2(game.ref('GF3FarmAudio','firstJournalCard','()V')))])
     # The credits screen calls the private single-channel dispatcher
     # directly, bypassing the public sound-effect entry point.
     credit=bytes.fromhex('03102203b8')+u2(game.ref('a','c','(IIZ)V'))
@@ -105,7 +109,7 @@ def patch_farm_audio(game_data,sound_data):
                 if raw.count(pattern)!=1: raise ValueError('Unknown music toggle')
                 music_on=b'\x10\x0b\xb8'+u2(game.ref('GF3FarmAudio','original','(I)V'))
                 atts[idx]=tag,pack_code(head,raw.replace(pattern,music_on),ex,more)
-    routes={('fE','()V'):('stop',b''),('fF','()V'):('update',b''),('c','(IZ)V'):('music',b'\x1a\x1b'),
+    routes={('dU','()V'):('toggleEffects',b''),('fE','()V'):('stop',b''),('fF','()V'):('update',b''),('c','(IZ)V'):('music',b'\x1a\x1b'),
             ('c','(I)V'):('effect',b'\x1a'),('d','(I)V'):('effect',b'\x1a')}
     for index,(access,n,desc,attrs) in enumerate(list(game.methods)):
         name,signature=game.string(n),game.string(desc)
@@ -122,7 +126,7 @@ def patch_farm_audio(game_data,sound_data):
         folder=Path(tmp)
         stub=folder/'a.java'
         stub.write_text('''class a {static boolean R,T,S,V,W,intro;static int at,C,aw,F; static long lastEffect;static int[][] d;
-            static void e(int id,int flags){} static boolean loadSound(int id){return false;}
+            static int[] bE; static void hc(){} static void e(int id,int flags){} static boolean loadSound(int id){return false;}
             static int a(){return 0;} static int f(){return 0;} static void b(int[] point,int[] screen){} static void c(int cue){} static void gf3StopSound(){}}
             class k {static boolean loaded(int cue){return false;} static boolean playing(int ch){return false;}
             static void tick(){} static void a(int ch,int cue,int loops,int volume,int priority){} static void a(int ch,boolean stop){}}

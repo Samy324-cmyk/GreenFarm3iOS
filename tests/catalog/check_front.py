@@ -25,8 +25,9 @@ def main():
     a=p.parse_args()
     out=a.out.resolve();out.mkdir(exist_ok=False,parents=True)
     if not a.first_plot:
-        level='level3' if a.production or a.owned_dog or a.toy_fall else 'level15'
-        shutil.copytree(HERE.parent/'emulator/fixtures'/level/'rms',out/'rms')
+        # The old level-15 save predates the automatic level-10 fox, so it
+        # now opens a blocking story dialogue before the first shop tap.
+        shutil.copytree(HERE.parent/'emulator/fixtures/level3/rms',out/'rms')
     with ZipFile(a.apk) as apk:
         data=entries(apk.read('assets/800x480/13'))
         sets=[]
@@ -45,7 +46,7 @@ def main():
     api=a.api.resolve()
     subprocess.run(['javac','--release','17','-cp',str(api),'-d',str(out),str(out/'TouchBench.java'),
                     str(HERE/'MarketProbe.java'),str(HERE/'MarketFrontProbe.java')],check=True)
-    start=(HERE.parent/'emulator/verify-extractor.txt').read_text().splitlines()[0]
+    start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
     if a.first_plot:
         first=(HERE.parent/'emulator/verify-harvest.txt').read_text().split('shot 04-primera-cosecha')[0]
         commands=[*first.splitlines(),'shot primera-cosecha','shop seed-plot','shop open-plot','shot familia',
@@ -56,15 +57,12 @@ def main():
         commands=[start,'shop seed-house','touch 44 745','shop doghouse','shot casetas','quit']
         markers=('SHOP_TRAINING_OK',)
     elif a.toy_fall:
-        start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
         commands=[start,'shop seed-owned','touch 44 745','wait 850','shop 8','shop buy','shot mercado-final','quit']
         markers=('SHOP_BUY_OK','SHOP_TOY_FALL_OK')
     elif a.owned_dog:
-        start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
         commands=[start,'shop seed-owned','touch 44 745','wait 850','shop owned-card','shot compra-repetida','quit']
         markers=('SHOP_OWNED_CARD_OK','SHOP_OWNED_REPEAT_BLOCKED')
     elif a.production:
-        start=(HERE.parent/'emulator/verify-pan.txt').read_text().splitlines()[0]
         cases=[(10,3012,18),(11,3022,119),(11,3023,119),(12,1003,1),(12,1018,120),
                (0,2001,110),(1,2004,1),(2,2016,2),(3,2028,5),(5,2052,2),
                (9,3000,0),(9,3001,6),(8,7064,0)]
@@ -74,7 +72,7 @@ def main():
         commands.extend(['shop expanded-animal','shot detalle-pollito','shop wallet-button','shot recursos','quit'])
         markers=tuple(f'SHOP_PRODUCTION sku={sku} product={product}' for cat,sku,product in cases)+('SHOP_EXPANDED','SHOP_WALLET_BUTTON')
     else:
-        commands=[start,'touch 44 745','wait 850','shot mercado']
+        commands=[start,'shop seed-owned','touch 44 745','wait 850','shot mercado']
         for i in (9,10,11,0,1,2,3,4,5,6,7,12,13,8):
             commands.append(f'shop {i}')
             if i in (0,6,7,8,11):commands.append(f'shot categoria-{i}')

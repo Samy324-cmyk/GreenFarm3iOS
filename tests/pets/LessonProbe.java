@@ -174,14 +174,19 @@ final class LessonProbe {
             Thread.sleep(390);
             if((Integer)slotX.invoke(null,1)!=400 || (Integer)slotY.invoke(null,1)!=394)
                 throw new AssertionError("Pet ribbon did not snap to the rubber duck");
-            drag(42,400,42,680);
-            if((Integer)slotX.invoke(null,0)!=400)
-                throw new AssertionError("Ribbon should stop at first toy without wrapping");
-            System.out.println("LESSON_WHEEL_ARC_OK start=400,394 held=355,398 duckCentered=true wrap=false");
+            drag(42,400,42,620);
+            if((Integer)slotX.invoke(null,3)!=400)
+                throw new AssertionError("Ribbon did not wrap from duck past ball to last toy");
             tap(300,400);
             if(field(toys,null,"selected",actor)!=null)throw new AssertionError("Outside touch did not dismiss pet ribbon");
             for(int i=0;i<3 && field(toys,null,"selected",actor)==null;i++)dogTap();
             if(field(toys,null,"selected",actor)==null)throw new AssertionError("Pet ribbon did not reopen");
+            if((Integer)slotX.invoke(null,3)!=400)
+                throw new AssertionError("Reopened wheel lost the selection");
+            drag(42,400,42,270);
+            if((Integer)slotX.invoke(null,0)!=400)
+                throw new AssertionError("Ribbon did not wrap from last toy back to ball");
+            System.out.println("LESSON_WHEEL_ARC_OK start=400,394 held=355,398 duckCentered=true wrap=true reopen=true");
             int prev=(Integer)method(dogs,"xp",int.class,actor).invoke(null,dog);
             int oldQty=(Integer)method(toys,"quantity",int.class,int.class).invoke(null,0);
             int ballSlot=0;

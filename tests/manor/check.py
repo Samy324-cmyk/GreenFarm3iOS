@@ -35,7 +35,7 @@ def main():
     with zipfile.ZipFile(args.apk) as apk:
         tables = entries(apk.read('assets/800x480/13'))
     buildings, journal, prices = (table(tables[i])[1] for i in (3, 6, 32))
-    rooms = [[buildings[i][c] for c in (1, 7, 13, 20, 33)] for i in BUILDINGS]
+    rooms = [[buildings[i][c] for c in (1, 7, 13, 20, 33, 14, 16)] for i in BUILDINGS]
     quests = [[journal[i][c] for c in (1, 13, 14, 15, 8, 9)] for i in QUESTS]
     speeds = [[r[2], r[1]] for r in prices]
 

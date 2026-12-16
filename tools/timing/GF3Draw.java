@@ -320,8 +320,16 @@ final class GF3Draw {
         int matched=cameraDx!=0 || cameraDy!=0 ? 1 : 0;
         for(int i=current.groundEnd;i<current.size;i++) {
             Command c=current.ops[i];
-            if(c.type!=IMAGE && c.type!=REGION) continue;
             boolean world=i<current.worldEnd;
+            // Scaled ASprites are emitted as RGB blocks. They have no
+            // stable image key but must follow the same camera as the soil.
+            if(c.type==RGB && world) {
+                c.dx=cameraDx;
+                c.dy=cameraDy;
+                matched++;
+                continue;
+            }
+            if(c.type!=IMAGE && c.type!=REGION) continue;
             int expectedX=world?cameraDx:0,expectedY=world?cameraDy:0;
             Command best=null;
             int first=2049, second=2049;

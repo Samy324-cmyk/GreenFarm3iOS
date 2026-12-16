@@ -44,14 +44,26 @@ final class GF3FarmAudio {
     static void original(int source) {
         int cue=GF3AudioIds.slots[source];
         if(source<14 || source==62 || source==63) {
-            // Predator arrival and mission themes only fill an idle music channel.
-            if(source<14 || !k.playing(MUSIC)) music(cue,false);
+            music(cue,false);
         } else if(source==24) {
             if(a.R && a.S) queue(AMBIENCE,cue,true);
         } else effect(cue);
     }
 
     static void plainDialogue() {original(57);}
+
+    // cGame.Oh/Ms checks the first quest row when the player opens its
+    // card. The introductory dialogue and the card share this one cue.
+    static void firstJournalCard() {
+        a.hc();
+        if(a.bE[0]==297 || a.bE[0]==302)original(63);
+    }
+
+    static void toggleEffects() {
+        // Android Yk leaves the music playing and acknowledges enabling SFX.
+        a.S=!a.S;
+        if(a.S)original(60);
+    }
 
     private static void farmEffect(int channel,int cue) {
         if(!a.R || !a.S || a.W)return;
@@ -245,8 +257,12 @@ final class GF3FarmAudio {
 
     static void music(int cue,boolean repeat) {
         if(!a.R || !a.T) return;
+        // cGame.oz refuses every new music request while channel 1 is
+        // playing. The MIDP command queue is asynchronous, so also protect
+        // a theme submitted in the same frame as the first fox's arrival.
+        if(k.playing(MUSIC) || System.currentTimeMillis()-musicStarted<150L)return;
         queue(MUSIC,cue,repeat);
-        musicStarted=System.currentTimeMillis();
+        if(k.loaded(cue))musicStarted=System.currentTimeMillis();
     }
 
     static void stop() {

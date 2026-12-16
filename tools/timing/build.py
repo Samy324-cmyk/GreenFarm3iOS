@@ -151,7 +151,7 @@ def patch(data, entry):
             if len(matches)!=1:raise ValueError('Missing lifecycle '+name)
             i=matches[0];flags,n,d,attrs=cf.methods[i]
             cf.methods[i]=(flags,cf.utf(alias),d,attrs)
-            call=b'' if load else b'\xb8'+u2(cf.ref('GF3Presentation','saveNow','()V'))
+            call=b'\xb8'+u2(cf.ref('GF3Viewport','resetInput','()V') if load else cf.ref('GF3Presentation','saveNow','()V'))
             call+=load+(b'\xb7' if load else b'\xb8')+u2(cf.ref('a',alias,desc))+ret
             cf.methods.append((flags,n,d,[(cf.utf('Code'),pack_code(u2(1)+u2(flagsize),call,u2(0),[]))]))
         if len(pointers)!=3: raise ValueError("Missing physical touch inputs")
@@ -178,12 +178,13 @@ def build(source, output, api, javac="javac"):
                         "void gf3PointerReleased(int x,int y){} void gf3PointerDragged(int x,int y){}} "
                         "class GF3Wheel {static boolean resourcePointer(int x,int y,int phase){return false;}} "
                         "class GF3Watermill {static boolean pointer(int x,int y,int phase){return false;}} "
+                        "class GF3Zoom {static void dispatch(a canvas){} static void reset(){}} "
                         "class GF3DogToys {static boolean pointer(int x,int y,int phase){return false;}} "
                         "class f {static void b(){}} class k {static int[][] a; static int[] p;"
                         "static void a(javax.microedition.lcdui.Graphics g,int x,int y,int layer){}}",
                         encoding="ascii")
         subprocess.run([javac, "--release", "8", "-g:none", "-classpath", str(api.resolve()), "-d", str(temp), str(stub), *map(str, sorted(HERE.glob("GF3*.java")))], check=True)
-        helpers = {p.name: convert_helper(p.read_bytes()) for p in temp.glob("GF3*.class") if p.stem not in ("GF3Wheel","GF3DogToys","GF3Watermill")}
+        helpers = {p.name: convert_helper(p.read_bytes()) for p in temp.glob("GF3*.class") if p.stem not in ("GF3Wheel","GF3DogToys","GF3Watermill","GF3Zoom")}
         if source.resolve() == output.resolve():
             raise ValueError("choose a separate output JAR")
         output.parent.mkdir(parents=True, exist_ok=True)

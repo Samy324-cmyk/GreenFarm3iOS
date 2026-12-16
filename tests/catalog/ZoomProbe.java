@@ -54,10 +54,46 @@ final class ZoomProbe {
         }
         Class<?> f=Class.forName("f",true,loader);
         Object canvas=Mobile.getDisplay().getCurrent(),camera=MarketProbe.field(game,null,"c",f);
+        Thread.sleep(250);
+        // Reproduce a whole swipe arriving between two game ticks. The camera
+        // must see the initial press and final drag before the release.
+        int before=value(f,camera,"r");
+        try {
+            synchronized(Class.forName("GF3Presentation",false,loader)){
+                finger(game,canvas,0,"Pressed",580,379);
+                finger(game,canvas,0,"Dragged",510,379);
+                finger(game,canvas,0,"Dragged",470,379);
+                finger(game,canvas,0,"Released",470,379);
+            }
+            Thread.sleep(450);
+            int delta=value(f,camera,"r")-before;
+            if(delta!=110)throw new AssertionError("Short swipe moved "+delta+" pixels instead of 110");
+            synchronized(Class.forName("GF3Presentation",false,loader)){
+                finger(game,canvas,0,"Pressed",470,379);
+                finger(game,canvas,0,"Dragged",580,379);
+                finger(game,canvas,0,"Released",580,379);
+            }
+            Thread.sleep(450);
+            if(value(f,camera,"r")!=before)throw new AssertionError("Reverse swipe did not return to origin");
+            if(!(Boolean)MarketProbe.method(Class.forName("GF3Zoom",false,loader),"onePointer",boolean.class).invoke(null))
+                throw new AssertionError("A primary contact alone hid the zoom option");
+        } finally {System.clearProperty("com.nokia.pointer.number");}
         int centerX=value(f,camera,"r")+400,centerY=value(f,camera,"s")+240;
         Thread.sleep(400);
         byte[] hud=hudMask();
         try {
+            // A first finger can already have depressed Pause when the other
+            // arrives. A pinch must cancel the hit, even after a native tick.
+            finger(game,canvas,0,"Pressed",755,40);
+            Thread.sleep(170);
+            if(value(game,null,"bH")<0)throw new AssertionError("Pause was never pressed");
+            finger(game,canvas,1,"Pressed",100,250);
+            finger(game,canvas,1,"Released",100,250);
+            finger(game,canvas,0,"Released",755,40);
+            Thread.sleep(220);
+            if(value(game,null,"bH")!=-1 || value(game,null,"bK")!=-1 ||
+                    (Integer)MarketProbe.method(game,"a",int.class).invoke(null)!=17)
+                throw new AssertionError("Pinch left a HUD touch active");
             finger(game,canvas,0,"Pressed",80,240);
             finger(game,canvas,1,"Pressed",700,240);
             for(int z:new int[]{87,75,67,57,51,50,64,82,75}) {

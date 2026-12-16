@@ -1,10 +1,14 @@
-"""Keep a completed campaign's journal accessible until all rewards are collected."""
+"""Match mansion collections and campaign journal visibility to Android."""
 from .hives import patch_code
 from tools.timing.classfile import ClassFile, code_parts, pack_code, u2
 
 
 def patch_manor(game_bytes):
     game = ClassFile(game_bytes)
+    # cGame.pk -> Dw(0) -> Ew(0) always awards coins (36). The MIDP
+    # regional switch otherwise falls through to the attic's bills (6).
+    # Keep both the gallery amount from building 10001 and its 24-hour timer.
+    patch_code(game, 'u', '(I)Z', [(402, b'\xa7\x00\x0a', b'\xa7\x00\x0e')])
     all_complete = b'\xb8' + u2(game.ref('a', 'v', '()Z'))
     active_count = b'\xb8' + u2(game.ref('a', 'F', '()I'))
     # a.v() means all the mission flags have been set. a.F() also counts those

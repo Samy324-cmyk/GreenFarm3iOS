@@ -7,7 +7,8 @@ final class GF3Viewport {
     static final int WIDTH=480, HEIGHT=800;
     private static int deviceWidth,deviceHeight,left,top,width,height;
     private static boolean landscape;
-    private static int captured;
+    private static int captured,owner;
+    private static final int FARM=0,MILL=1,SHOP=2,TOYS=3;
     private static Image portrait, presented;
     private static int[] source,output,columns;
 
@@ -79,33 +80,51 @@ final class GF3Viewport {
         screen.drawRGB(output,0,width,left,top,width,height,false);
     }
 
-    static void pointer(a canvas,int x,int y,int phase) {
+    static synchronized void resetInput(){
+        captured=0;
+        owner=FARM;
+        GF3Zoom.reset();
+    }
+    static synchronized void pointer(a canvas,int x,int y,int phase) {
         int w=canvas.getWidth(),h=canvas.getHeight();
-        if(w<=0 || h<=0) return;
-        if(w!=WIDTH || h!=HEIGHT) {
-            // The display may rotate between a paint event and its next pointer event.
-            // Read this event's geometry without changing the active paint buffers.
-            boolean horizontal=w>h;
-            int sw=horizontal?HEIGHT:WIDTH,sh=horizontal?WIDTH:HEIGHT;
-            int dw=fit(w,h,sw,sh),dh=fit(h,w,sh,sw);
-            int localX=x-(w-dw)/2,localY=y-(h-dh)/2;
-            String contact;
-            try {contact=System.getProperty("com.nokia.pointer.number");}
-            catch(SecurityException unavailable){contact=null;}
-            int mask="1".equals(contact)?2:1;
-            if(phase==0) {
-                captured&=~mask;
-                if(localX>=0 && localX<dw && localY>=0 && localY<dh)captured|=mask;
-            }
-            if((captured&mask)==0) return;
-            int u=localX*sw/dw,v=localY*sh/dh;
-            x=horizontal?WIDTH-1-v:u;
-            y=horizontal?u:v;
-            if(phase==1) captured&=~mask;
+        if(w<=0 || h<=0 || g.o)return;
+        String contact;
+        try {contact=System.getProperty("com.nokia.pointer.number");}
+        catch(SecurityException unavailable){contact=null;}
+        boolean second="1".equals(contact);
+        if(contact!=null && !second && !"0".equals(contact))return;
+        int mask=second?2:1;
+        // Compute the current viewport without modifying the paint buffers.
+        boolean horizontal=w>h;
+        int sw=horizontal?HEIGHT:WIDTH,sh=horizontal?WIDTH:HEIGHT;
+        int dw=fit(w,h,sw,sh),dh=fit(h,w,sh,sw);
+        int localX=x-(w-dw)/2,localY=y-(h-dh)/2;
+        if(phase==0){
+            if((captured&mask)!=0)resetInput();
+            if(localX<0 || localX>=dw || localY<0 || localY>=dh)return;
+            if(second && owner!=FARM)return;
+            captured|=mask;
         }
-        if(GF3Watermill.pointer(x,y,phase))return;
-        if(GF3Wheel.resourcePointer(x,y,phase))return;
-        if(GF3DogToys.pointer(x,y,phase))return;
+        if((captured&mask)==0)return;
+        if(phase==1)captured&=~mask;
+        int u=localX*sw/dw,v=localY*sh/dh;
+        x=horizontal?WIDTH-1-v:u;
+        y=horizontal?u:v;
+        // A menu opening or closing mid-gesture must not redirect its release
+        // to a different control. Only the farm receives a second contact.
+        if(!second && phase==0){
+            if(GF3Watermill.pointer(x,y,phase))owner=MILL;
+            else if(GF3Wheel.resourcePointer(x,y,phase))owner=SHOP;
+            else if(GF3DogToys.pointer(x,y,phase))owner=TOYS;
+            else owner=FARM;
+            if(owner!=FARM)return;
+        }else if(!second && owner!=FARM){
+            if(owner==MILL)GF3Watermill.pointer(x,y,phase);
+            else if(owner==SHOP)GF3Wheel.resourcePointer(x,y,phase);
+            else GF3DogToys.pointer(x,y,phase);
+            if(phase==1)owner=FARM;
+            return;
+        }
         if(phase==0) canvas.gf3PointerPressed(x,y);
         else if(phase==1) canvas.gf3PointerReleased(x,y);
         else canvas.gf3PointerDragged(x,y);

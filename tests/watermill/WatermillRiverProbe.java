@@ -20,8 +20,13 @@ final class WatermillRiverProbe {
         WatermillGameplay.init();
         Class<?> game=WatermillGameplay.game, helper=WatermillGameplay.helper, actor=WatermillGameplay.actor;
         Object mill=WatermillGameplay.mill, state=WatermillGameplay.state;
-        for(int zoom:new int[]{100,50}){
+        for(int zoom:new int[]{100,50,75}){
             if(zoom==50)ZoomProbe.toggle(game);
+            if(zoom==75){
+                synchronized(WatermillGameplay.lock){
+                    WatermillGameplay.method(actor,"e",void.class,int.class).invoke(null,zoom);
+                }
+            }
             WatermillGameplay.waitScreen(17);
             WatermillGameplay.check(WatermillGameplay.i(game,null,"B")==zoom,"Expected zoom "+zoom);
             WatermillGameplay.focus(mill);
@@ -40,7 +45,15 @@ final class WatermillRiverProbe {
             for(int n=0;n<16;n++){snap("river-"+zoom+"-"+n);Thread.sleep(93);}
             Class<?> im=Class.forName("javax.microedition.lcdui.Image");
             Object[][] frames=(Object[][])WatermillGameplay.vf(helper,"sprites",Array.newInstance(im,0,0).getClass()).get(null);
-            int ready=0;for(Object picture:frames[zoom==50?1:0])if(picture!=null)ready++;
+            Object[] current=frames[zoom==50?1:0];
+            if(zoom==75)current=(Object[])WatermillGameplay.vf(helper,"scaled",Array.newInstance(im,0).getClass()).get(null);
+            int ready=0;
+            for(Object picture:current)if(picture!=null){
+                if((Integer)im.getMethod("getWidth").invoke(picture)!=220*zoom/100 ||
+                   (Integer)im.getMethod("getHeight").invoke(picture)!=246*zoom/100)
+                    throw new AssertionError("Wrong wheel size at "+zoom);
+                ready++;
+            }
             WatermillGameplay.check(ready>=10,"Expected most splash phases at zoom "+zoom+" got "+ready);
             WatermillGameplay.vf(helper,"openAfterLesson",boolean.class).setBoolean(null,false);
             WatermillGameplay.vf(WatermillGameplay.engine,"lessonSeen",boolean.class).setBoolean(state,true);

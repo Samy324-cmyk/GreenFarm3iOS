@@ -14,7 +14,7 @@ def main():
     p.add_argument('--rms-from',type=Path)
     p.add_argument('--java',default='java')
     p.add_argument('--javac',default='javac')
-    p.add_argument('--probe',choices=('market','acres','flock','campaign','zoom','horizon','scenery','motion','orders','orders-reload','pond','pond-reload','plane','pause','mill','mill-reload','edits','edits-reload','wheel'),default='market')
+    p.add_argument('--probe',choices=('market','acres','flock','campaign','zoom','horizon','scenery','fences','motion','orders','orders-reload','pond','pond-reload','plane','pause','mill','mill-reload','edits','edits-reload','wheel'),default='market')
     p.add_argument('--deed',type=int,choices=(6,12),default=12)
     args = p.parse_args()
     root = args.profile.resolve()
@@ -31,7 +31,7 @@ def main():
     if bench.count(anchor)!=1:
         raise ValueError('TouchBench command anchor changed')
     test=root/'TouchBench.java'
-    probe = {'market':'MarketProbe','acres':'AcreProbe','flock':'FlockProbe','campaign':'CampaignProbe','zoom':'ZoomProbe','horizon':'HorizonProbe','scenery':'SceneCacheProbe','motion':'SceneMotionProbe',
+    probe = {'market':'MarketProbe','acres':'AcreProbe','flock':'FlockProbe','campaign':'CampaignProbe','zoom':'ZoomProbe','horizon':'HorizonProbe','scenery':'SceneCacheProbe','motion':'SceneMotionProbe','fences':'FenceArtProbe',
              'orders':'OrderProbe','orders-reload':'OrderProbe','pond':'PondProbe','pond-reload':'PondProbe','plane':'PlaneProbe','pause':'PauseProbe',
              'mill':'MillProbe','mill-reload':'MillProbe','edits':'FarmEditsProbe','edits-reload':'FarmEditsProbe','wheel':'WheelProbe'}[args.probe]
     argument = f', {args.deed}' if args.probe == 'acres' else ''
@@ -45,7 +45,7 @@ def main():
     probes = [here/'MarketProbe.java']
     if args.probe != 'market':
         probes.append(here/(probe+'.java'))
-    if args.probe=='horizon':
+    if args.probe in ('horizon','fences'):
         probes.extend((here/'ZoomProbe.java',here/'SceneCacheProbe.java'))
     subprocess.run([args.javac,'--release','8','-Xlint:-options','-cp',str(emulator),
                     '-d',str(root),str(test),*map(str,probes)],check=True)

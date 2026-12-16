@@ -14,7 +14,7 @@ from .world import entries
 
 def patch_zoom(game,engine,actor,tiles,apk,api):
     terrain=patch_fractional(game,actor,tiles,apk)
-    expose(game,game.fields,{('B','I'),('C','I')})
+    expose(game,game.fields,{('B','I'),('C','I'),('bH','I'),('bK','I'),('m','Lf;')})
     expose(game,game.methods,{('a','()I')})
     hide=b'\xb8'+u2(game.ref('GF3Zoom','hide','(IIZ)V'))
     for pc,name in [(54,'a'),(61,'b'),(71,'a'),(78,'b')]:
@@ -47,7 +47,7 @@ def patch_zoom(game,engine,actor,tiles,apk,api):
 def compile_zoom_helpers(api):
     with TemporaryDirectory() as scratch:
         p=Path(scratch);stub=p/'a.java'
-        stub.write_text('''class a {static int B,C;static boolean l; static f camera;static int screen(){return 0;}
+        stub.write_text('''class a {static int B,C,bH,bK;static boolean l; static f camera,m;static int screen(){return 0;}
           static void loadZoomMap(){} static boolean zoomPreScaled(int id){return false;}
           static void a(int p,int i,boolean v){} static void b(int p,int i,boolean v){}
           void gf3ZoomPressed(int x,int y){} void gf3ZoomReleased(int x,int y){} void gf3ZoomDragged(int x,int y){}}

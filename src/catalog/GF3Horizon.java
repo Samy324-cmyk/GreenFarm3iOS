@@ -84,6 +84,8 @@ final class GF3Horizon {
     }
 
     static void paintActor(f actor, int slot, int frame) {
+        // The sign follows the rails in GF3FenceArt, even across cache seams.
+        if(slot==167 && actor.q==50)return;
         if (!a.l && regionCount == 0 && f.eraseCount == 0) return;
         e sprite = (slot & 0x8000) == 0 ? a.b[slot] : a.ui[slot & 0x7fff];
         if (sprite == null || frame < 0) return;

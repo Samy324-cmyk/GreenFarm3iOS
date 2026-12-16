@@ -52,8 +52,12 @@ final class MarketFrontProbe {
             Class<?> house=Class.forName("GF3Doghouse",true,loader);
             Object placed=MarketProbe.method(house,"placed",actor,actor).invoke(null,new Object[]{null});
             if(placed!=null)MarketProbe.method(game,"c",void.class,actor).invoke(null,placed);
-            MarketProbe.method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,298,0,false);
-            ((int[])MarketProbe.field(game,null,"cb",int[].class))[0]=2;
+            synchronized(Class.forName("GF3Presentation",false,loader)){
+                ((int[])MarketProbe.field(game,null,"cc",int[].class))[297]=9297;
+                MarketProbe.method(game,"X",void.class,int.class).invoke(null,10);
+                MarketProbe.method(game,"f",void.class,int.class,int.class,boolean.class).invoke(null,298,0,false);
+                ((int[])MarketProbe.field(game,null,"cb",int[].class))[0]=2;
+            }
             return;
         }
         Class<?> tutorial=Class.forName("GF3DogTutorial",true,loader);

@@ -36,7 +36,11 @@ def main():
         wanted=['HIVE_LIMITS_OK','GROVE_3999_OK']
     else:
         script=ready+'\nbee candy\n'
-        script+='\n'.join((root/'verify-extractor.txt').read_text().split('measure')[0].splitlines()[1:])+'\n'
+        # The journal can recenter the farm. Tap the actual actor, then
+        # continue the same stock and animation checks as the extractor test.
+        extractor=(root/'verify-extractor.txt').read_text().split('measure')[0]
+        script+='assertstock 119 8\nassertstock 120 0\nbee open-press\n'
+        script+='shot 01-extractor\n'+extractor.split('shot 01-extractor\n',1)[1]
         script+='bee ripen\nwait 1400\nassertstock 121 1\ntouch 437 751\nwait 800\n'
         script+='shot caramelo\nbee reward9305\nbee sell\nshot venta\nquit\n'
         wanted=['BEE_REWARD_OK id=9305','BEE_SOLD_OK']

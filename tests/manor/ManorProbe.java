@@ -237,6 +237,26 @@ final class ManorProbe {
         System.out.println("MANOR_FINAL "+integer("G")+" "+count("d")+" "+count("e")+" "+count("x"));
         manor();shot("mansion-completa");
         for(int i=0;i<9;i++)if(hit(851970+i)==null)throw new AssertionError("Restored room inaccessible: "+i);
+        int[] gallery=rooms[3];
+        equal(gallery[0],10001,"Gallery building");
+        long[] cooldowns=(long[])field("c",long[].class);
+        int coins=count("d"),bills=count("e");
+        long before=System.currentTimeMillis();
+        button(851973);
+        long deadline=cooldowns[0];
+        long interval=gallery[6]*1000L;
+        if(deadline<before+interval || deadline>System.currentTimeMillis()+interval)
+            throw new AssertionError("Incorrect gallery cooldown "+deadline);
+        until(()->count("d")!=coins || count("e")!=bills,"Gallery payout");
+        equal(count("e"),bills,"Bills after collecting from gallery");
+        equal(count("d"),coins+gallery[5],"Gallery coins");
+        button(851973);
+        Thread.sleep(1400);
+        equal(cooldowns[0],deadline,"Gallery deadline after a second touch");
+        equal(count("e"),bills,"Bills on cooldown");
+        equal(count("d"),coins+gallery[5],"Gallery coins on cooldown");
+        shot("galeria");
+        System.out.println("MANOR_GALLERY_OK coins="+gallery[5]+" bills=0 seconds="+gallery[6]);
     }
     static void run(String action)throws Exception{
         if(game==null){

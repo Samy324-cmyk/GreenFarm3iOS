@@ -96,6 +96,7 @@ final class GF3Presentation {
             tickStart=System.currentTimeMillis();
             Graphics original=gameGraphics;
             original.setClip(0,0,w,h);
+            GF3Zoom.dispatch((a)owner);
             // Do not record or snapshot the market, mansion or other menus.
             // Their native composition is already complete and must not be
             // paired with any preceding farm pose.

@@ -7,7 +7,8 @@ En la granja, el canal MIDP 1 reproduce la música y el canal 2 repite el ambien
 | Evento | Índice de audio en el APK |
 | --- | --- |
 | Sonidos de los animales de corral | 14–20 |
-| Tema al aparecer un depredador y tema de la visita guiada a Harold | 62, 63 |
+| Aparición de un depredador | 62 |
+| Inicio de la adopción del perro, lección de miel y visita guiada a Harold | 63 |
 | Ladridos, encuentros con depredadores y pelea | 64, 65, 68–71 |
 | Subir de nivel en la granja | 33 |
 | Abrir un diálogo simple / con retrato | 57 / 59 |
@@ -32,6 +33,14 @@ La prueba captura el PCM que realmente inicia al tocar la carta de apertura
 y al cobrar la misión 9297, y pasa por la misma función de subida de nivel
 que usa el juego al superar el umbral de XP. Compara las muestras, no solo
 que el archivo de sonido exista.
+
+Con `--tutorials`, la prueba captura la música al iniciar la adopción y al
+tocar la misión 9304. En el APK 4.4.4, `cGame.Oh` y `cGame.Ms` solicitan
+la grabación 63 al abrir la primera tarjeta del diario para las filas 297 y 302.
+El port también la solicita al aceptar automáticamente la fila 297. Como en
+`cGame.oz`, una canción en curso tiene prioridad. La prueba comprueba además
+que activar los efectos conserva la canción y que silenciar la música evita
+el inicio del tema.
 
 Los 82 audios empaquetados son idénticos byte por byte en los APK 4.2.1 y
 4.4.4. En 4.2.1, `cg.CG` reproduce 57 para el diálogo simple y 59 para los
