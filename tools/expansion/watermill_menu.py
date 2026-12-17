@@ -75,7 +75,7 @@ def watermill_menu(apk):
          for k,(s,f,m,n) in selections.items()}
     # The ported atlas ends before Android's rounded clock surround.
     # Build the fill once and crop the running length in the MIDP framebuffer.
-    for name,frame,repeat in (('track',288,1),('fill',160,147),('cap',161,1),('shine',195,1)):
+    for name,frame,repeat in (('track',288,1),('fill',160,147),('cap',161,1)):
         art['gf3-watermill-ui-'+name+'.png']=_frame(banks[20],frame,repeat=repeat)
     world=[b for v in shards(apk,'assets/800x480/9').values() for b in v]
     for index,frame in enumerate((4,6,8,10)):

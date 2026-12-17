@@ -44,8 +44,8 @@ de que se desbloquee la aventura.
 El JAR dibuja las tarjetas, la X y los botones de acción con los mismos
 controles que usa en la tolva. Los cuadros 54 y 55 del banco 20 indican si puedes pulsar el
 botón. La flecha se anima con el banco 3 y el reloj usa el formato de
-tiempo del propio juego. La barra se dibuja con los cuadros 288, 160,
-161 y 195 del banco 20 del APK. Su relleno indica el tiempo transcurrido.
+tiempo del propio juego. La barra se dibuja con los cuadros 288, 160
+y 161 del banco 20 del APK. Su relleno indica el tiempo transcurrido.
 
 Un toque sobre una caja o una barra se procesa antes de seleccionar el
 objeto que queda debajo. Arrastrar cancela la acción. Si empieza en una

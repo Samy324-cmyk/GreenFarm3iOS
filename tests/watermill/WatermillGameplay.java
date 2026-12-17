@@ -180,6 +180,18 @@ final class WatermillGameplay {
         MobilePlatform.pointerReleased(479-y,x);Thread.sleep(290);
         check(i(helper,null,"panelPress")==-1,"Release did not clear control");
     }
+    static void halfBar(int x,int y)throws Exception{
+        PlatformImage lcd=Mobile.getPlatform().getLcdFrontbuffer();
+        int blue=0;
+        synchronized(lcd){
+            for(int dx=0;dx<147;dx++){
+                int rgb=lcd.getDataBuffer()[(x+12+dx)*480+479-y-12];
+                if((rgb&255)-((rgb>>16)&255)>90)blue++;
+            }
+        }
+        check(blue>=70 && blue<=76,"Expected a half-filled blue timer, saw "+blue+" columns");
+        System.out.println("WATERMILL_HALF_BAR_OK "+blue+"/147");
+    }
     static void tapMeter()throws Exception{
         int x=i(helper,null,"meterX")+85,y=i(helper,null,"meterY")+10;
         check(x>=85 && x<=715 && y>82 && y<460,"Missing mill progress bar");
@@ -292,6 +304,10 @@ final class WatermillGameplay {
             Object[] work=(Object[])vf(helper,"work",Array.newInstance(imageType,0).getClass()).get(null);
             check(work[0]!=null || work[1]!=null,"Worksite sprite was not drawn at the native world position");
             System.out.println("WATERMILL_WORKSITE_OK");
+            synchronized(lock){vf(engine,"building",long.class).setLong(state,System.currentTimeMillis()+900000L);}
+            Thread.sleep(750);
+            halfBar(i(helper,null,"meterX"),i(helper,null,"meterY"));
+            synchronized(lock){vf(engine,"building",long.class).setLong(state,build);}
             tapMeter();hud(2);
             check(vf(engine,"building",long.class).getLong(state)==build,"Reopening reset construction");
             primary();hud(3);marker("SKIP");Thread.sleep(950);
@@ -323,6 +339,10 @@ final class WatermillGameplay {
             recipeAction();check(stock(9)==wheat-4,"Duplicate milling");
             recipeClose();tapMeter();waitScreen(27);
             check(vf(engine,"ready",long.class).getLong(state)==ready,"Reopening reset milling");
+            synchronized(lock){vf(engine,"ready",long.class).setLong(state,System.currentTimeMillis()+360000L);}
+            Thread.sleep(750);
+            halfBar(564,331);
+            synchronized(lock){vf(engine,"ready",long.class).setLong(state,ready);}
             marker("FAST_FORWARD");
             synchronized(lock){vf(engine,"ready",long.class).setLong(state,System.currentTimeMillis()-10L);}
             Thread.sleep(1150);marker("HARVEST");

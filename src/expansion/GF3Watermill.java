@@ -47,8 +47,8 @@ final class GF3Watermill {
     private static final String BASE="El molino del tío Hal";
     private static final int W=413,H=182,BILL=GF3WatermillState.SKIP;
     private static final int BUTTON_X=184,BUTTON_Y=122,BUTTON_W=206,BUTTON_H=40;
-    private static final int PLATE=0,CLOCK=1,BILLS=2,WHEAT=3,FLOUR=4,INFO=5,TRACK=6,FILL=7,CAP=8,SHINE=9;
-    private static final String[] UI={"plate","clock","bills","wheat","flour","recipe-info","track","fill","cap","shine"};
+    private static final int PLATE=0,CLOCK=1,BILLS=2,WHEAT=3,FLOUR=4,INFO=5,TRACK=6,FILL=7,CAP=8;
+    private static final String[] UI={"plate","clock","bills","wheat","flour","recipe-info","track","fill","cap"};
     private static final Image[] ui=new Image[UI.length],work=new Image[2],dust=new Image[4];
     private static Image chamber;
     private static String error="";
@@ -439,7 +439,6 @@ final class GF3Watermill {
             gr.clipRect(g.L-y-17,x+12,14,fill);
             skin(gr,FILL,x+12,y+3);
             skin(gr,CAP,x+12,y+3);
-            skin(gr,SHINE,x+17,y+3);
         }finally {gr.setClip(cx,cy,cw,ch);}
     }
 
