@@ -64,6 +64,13 @@ async def pinch(page, out, report, ratio, first_up, dx, dy):
     if held["zoom"] != level or held["camera"] != end["camera"] or held["screen"] != 17:
         raise AssertionError(f"View changed after release: {end} -> {held}")
     await capture(page, out / f"zoom-{level}.png")
+    if level == 50 and not await page.evaluate("""() => {
+        const raw = document.getElementById('canvas').getContext('2d').getImageData(467,310,11,150).data;
+        let sky = 0;
+        for(let i=0;i<raw.length;i+=4)if(raw[i+2]>200 && raw[i]<80)sky++;
+        return sky>1500;
+    }"""):
+        raise AssertionError("Terrain visible in the northern sky at 50%")
     if level == 75 and not await page.evaluate("gf3Zoom.sidingIntact()"):
         raise AssertionError("Grass showing through manor wall at 75%")
     print(f'MANIC_PINCH {level}% {row["elapsedMs"]} ms, {row["afterReleaseMs"]} ms after release, '
@@ -104,6 +111,8 @@ async def run(args):
                     if home["zoom"] != 100:
                         raise AssertionError(f"Unexpected initial farm: {home}")
                     await capture(page, out / "zoom-100.png")
+                    await pinch(page, out, report, .50, False, 0, 0)
+                    await pinch(page, out, report, 2.00, True, 0, 0)
                     await pinch(page, out, report, .75, False, 0, 0)
                     await pinch(page, out, report, 1.20, True, 0, 0)
                     await pinch(page, out, report, .80, False, 36, -30)

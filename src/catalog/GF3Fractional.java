@@ -31,11 +31,11 @@ final class GF3Fractional {
     }
     static void loadMap(){
         a.loadZoomMap();
-        if(active())extent(a.B);
+        if(active() || GF3Camera.enabled())extent(a.B);
     }
     static void zoom(int z){
         if(z==a.B)return;
-        if(z==50 || a.B==50 || a.camera==null){
+        if(((z==50 || a.B==50) && !GF3Camera.enabled()) || a.camera==null){
             f.changeZoom(z);
             if(active())extent(z);
         }else{
@@ -43,12 +43,14 @@ final class GF3Fractional {
             a.B=z;
             extent(z);
             center(z,x,y);
-            k.invalidate();
-            a.l=true;
+            if(!GF3Camera.enabled()){
+                k.invalidate();
+                a.l=true;
+            }
         }
     }
-    static int tileSheet(){return a.B==50?158:0;}
-    static int mapZoom(){return a.B==50?50:100;}
+    static int tileSheet(){return mapZoom()==50?158:0;}
+    static int mapZoom(){return a.B==50 && !GF3Camera.enabled()?50:100;}
     private static void load(){
         if(colors!=null)return;
         DataInputStream data=new DataInputStream(new GF3Fractional().getClass().getResourceAsStream("/tiles.rgb"));

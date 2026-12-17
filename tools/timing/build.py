@@ -178,13 +178,14 @@ def build(source, output, api, javac="javac"):
                         "void gf3PointerReleased(int x,int y){} void gf3PointerDragged(int x,int y){}} "
                         "class GF3Wheel {static boolean resourcePointer(int x,int y,int phase){return false;}} "
                         "class GF3Watermill {static boolean pointer(int x,int y,int phase){return false;}} "
-                        "class GF3Zoom {static void dispatch(a canvas){} static void reset(){} static boolean pinchEvent(float ratio,int x,int y,int dx,int dy){return false;}} "
+                        "class GF3Camera {static void sky(javax.microedition.lcdui.Graphics g){} static boolean world(){return false;} static boolean preview(javax.microedition.lcdui.Graphics dest){return false;}} "
+                        "class GF3Zoom {static boolean followDrag(){return false;} static boolean moving(){return false;} static void dispatch(a canvas){} static void reset(){} static boolean pinchEvent(float ratio,int x,int y,int dx,int dy){return false;}} "
                         "class GF3DogToys {static boolean pointer(int x,int y,int phase){return false;}} "
                         "class f {static void b(){}} class k {static int[][] a; static int[] p;"
                         "static void a(javax.microedition.lcdui.Graphics g,int x,int y,int layer){}}",
                         encoding="ascii")
         subprocess.run([javac, "--release", "8", "-g:none", "-classpath", str(api.resolve()), "-d", str(temp), str(stub), *map(str, sorted(HERE.glob("GF3*.java")))], check=True)
-        helpers = {p.name: convert_helper(p.read_bytes()) for p in temp.glob("GF3*.class") if p.stem not in ("GF3Wheel","GF3DogToys","GF3Watermill","GF3Zoom")}
+        helpers = {p.name: convert_helper(p.read_bytes()) for p in temp.glob("GF3*.class") if p.stem not in ("GF3Wheel","GF3DogToys","GF3Watermill","GF3Zoom","GF3Camera")}
         if source.resolve() == output.resolve():
             raise ValueError("choose a separate output JAR")
         output.parent.mkdir(parents=True, exist_ok=True)

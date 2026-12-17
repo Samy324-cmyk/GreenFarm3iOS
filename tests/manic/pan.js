@@ -45,10 +45,13 @@
     const field=(cls,key,type)=>cls.getFieldByName(J2ME.toUTF8(key),J2ME.toUTF8(type),false).byteOffset;
     const rt=[...J2ME.RuntimeTemplate.all].find(r=>r.staticObjectAddresses[game.id]);
     const camera=(rt.staticObjectAddresses[game.id]+field(game,"c","Lf;"))>>>2;
+    const renderer=CLASSES.getClass("GF3Camera");
+    const [inDraw,x,y]=["projecting","lastX","lastY"].map(n=>(rt.staticObjectAddresses[renderer.id]+field(renderer,n,"I"))>>>2);
     const dx=field(actor,"r","I"),dy=field(actor,"s","I");
     const counters=["ticks","presentations","interpolated"].map(n=>(rt.staticObjectAddresses[perf.id]+field(perf,n,"I"))>>>2);
     window.farmCamera=()=>{
       const pos=i32[camera];
+      if(i32[inDraw])return [i32[x],i32[y],...counters.map(i=>i32[i])];
       return [i32[(pos+dx)>>>2],i32[(pos+dy)>>>2],...counters.map(i=>i32[i])];
     };
     const initialCamera=farmCamera(),reference=thumbnail();

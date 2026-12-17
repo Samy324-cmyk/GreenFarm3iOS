@@ -98,12 +98,13 @@ final class GF3Draw {
     static void invalidate() {target=null;valid=false;current.clear();previous.clear();current.complete=previous.complete=false;sources.clear();}
     static boolean canReplay(int remaining,int period){return valid && hasGround() && groundCovered(remaining,period);}
     static void world() {
-        f.b();
+        if(!GF3Camera.world())f.b();
         if(target!=null) current.worldEnd=current.size;
     }
     static void terrain(Graphics g,int x,int y,int layer) {
         int first=current.size;
         k.a(g,x,y,layer);
+        if(layer==0 && g!=null)GF3Camera.sky(g);
         if(g==target && g!=null && layer==0 && k.a!=null && k.a[0]!=null) {
             int[] state=k.a[0];
             boolean pixelOrigin=(state[15]&256)!=0;
@@ -368,8 +369,16 @@ final class GF3Draw {
             if(!groundCovered(remaining,period)) throw new IllegalStateException("Incomplete interpolation coverage");
             drawGround(g,remaining,period);
         }
+        replayFrom(g,current.groundEnd,remaining,period);
+    }
+    static boolean preview(Graphics g){
+        if(!valid || !current.complete || !GF3Camera.preview(g))return false;
+        replayFrom(g,current.worldEnd,0,1);
+        return true;
+    }
+    private static void replayFrom(Graphics g,int first,int remaining,int period){
         int lastClipX=-1,lastClipY=-1,lastClipW=-1,lastClipH=-1;
-        for(int i=current.groundEnd;i<current.size;i++) {
+        for(int i=first;i<current.size;i++) {
             Command c=current.ops[i];
             int clipX=c.cx+c.clipDx*remaining/period,clipY=c.cy+c.clipDy*remaining/period;
             if(clipX!=lastClipX || clipY!=lastClipY || c.cw!=lastClipW || c.ch!=lastClipH) {

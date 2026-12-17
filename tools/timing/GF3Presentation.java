@@ -61,8 +61,11 @@ final class GF3Presentation {
     public static int ticks, presentations, interpolated, matchedSprites;
 
     static void requestNative(g owner) {
+        boolean waiting=nativePending;
         nativePending=true;
-        owner.repaint();
+        // Coalesce a logic tick with the display-synchronised touch repaint.
+        // A held finger or missing event must never starve the simulation.
+        if(waiting || !GF3Zoom.moving())owner.repaint();
     }
 
     static synchronized void paint(g owner,Graphics screen) {
@@ -119,7 +122,12 @@ final class GF3Presentation {
         long elapsed=System.currentTimeMillis()-tickStart;
         screen.setClip(0,0,w,h);
         int remaining=Math.min(lastRemaining,Math.max(0,PERIOD-(int)elapsed));
-        if(moving!=0 && GF3Draw.valid && elapsed>=0 && remaining>0 && GF3Draw.canReplay(remaining,PERIOD)) {
+        composedGraphics.setClip(0,0,w,h);
+        if(intermediate && screenId==17 && GF3Draw.preview(composedGraphics)){
+            interpolated++;
+            if(fit)physicalSource=composed;
+            else screen.drawImage(composed,0,0,Graphics.TOP|Graphics.LEFT);
+        }else if(moving!=0 && GF3Draw.valid && elapsed>=0 && remaining>0 && GF3Draw.canReplay(remaining,PERIOD)) {
             lastRemaining=remaining;
             // Never replay primitives onto the device LCD. Manic may expose
             // a partially painted canvas during native calls. Compose offscreen
@@ -139,6 +147,9 @@ final class GF3Presentation {
         if(intermediate) betweenCost=(betweenCost*3+cost+2)/4;
         else nativeCost=(nativeCost*3+cost+2)/4;
         presentations++;
+        // Manic commits repaints on the next display refresh. Keep that
+        // cadence on devices that send fewer drag events than LCD frames.
+        if(screenId==17 && GF3Zoom.followDrag())owner.repaint();
     }
     static void waitForTick(long millis) throws InterruptedException {
         long now=System.currentTimeMillis(), end=now+millis;
@@ -151,7 +162,7 @@ final class GF3Presentation {
         g owner=canvas;
         // Only fill actual idle time. A slow renderer never causes extra simulation updates.
         int target=fps();
-        for(int step=1;owner!=null && step<target/20;step++) {
+        for(int step=1;owner!=null && step<target/20 && !GF3Zoom.moving();step++) {
             // A simulation frame takes longer to draw than an intermediate
             // frame. Align completed presentations, not just repaint calls.
             int compensation=Math.max(0,Math.min(7,nativeCost-betweenCost));

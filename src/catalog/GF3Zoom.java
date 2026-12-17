@@ -7,9 +7,13 @@ final class GF3Zoom {
     private static volatile boolean multipoint;
     private static int x0,y0,x1,y1,startingZoom,originX,originY,targetX,targetY;
     private static double span;
+    private static float liveLevel,liveLeft,liveTop;
+    private static int dispatchedX,dispatchedY,stepX,stepY;
+    private static boolean dragging,panning;
     private static volatile int requested;
     private static boolean anchored,saveLevel;
     private static long lastSample,firstSample;
+    private static volatile long lastMotion;
     private static int preferred=-1;
     static a listenerCanvas;
     // The original engine latches just one pair of coordinates for all three
@@ -55,6 +59,7 @@ final class GF3Zoom {
     }
     private static synchronized void applyZoom() {
         if((a.screen()!=17 && a.screen()!=18) || !GF3Fractional.ready())return;
+        if(GF3Fractional.useSheets)GF3Camera.start();
         if(preferred<0){
             preferred=preference(0);
             if(requested==0 && preferred!=0 && !pinch && !gesture)requested=preferred;
@@ -64,7 +69,7 @@ final class GF3Zoom {
             // A new scale rebuilds the visible sprite set. Manic queues
             // gestures on the same VM as paint. Combine a burst before
             // invalidating, but keep showing progress on a long gesture.
-            if(gesture && zoom!=a.B){
+            if(gesture && zoom!=a.B && !GF3Camera.enabled()){
                 long now=System.currentTimeMillis();
                 if(now>=lastSample && now-lastSample<140 && now-firstSample<480)return;
                 firstSample=now;
@@ -83,18 +88,48 @@ final class GF3Zoom {
     }
     private static void begin(int x,int y){
         multipoint=true;
-        startingZoom=requested==0?a.B:requested;
+        startingZoom=requested==0?GF3Camera.level():requested;
         // Preserve a sub-tick movement when the next pinch follows immediately.
-        originX=(requested!=0 && anchored?targetX:GF3Fractional.left())+x;
-        originY=(requested!=0 && anchored?targetY:GF3Fractional.top())+y;
+        originX=(requested!=0 && anchored?targetX:GF3Camera.x())+x;
+        originY=(requested!=0 && anchored?targetY:GF3Camera.y())+y;
         anchored=true;
         clearInput();
     }
     private static void project(double ratio,int x,int y){
+        liveLevel=(float)Math.max(50,Math.min(100,startingZoom*ratio));
+        liveLeft=originX*liveLevel/startingZoom-x;
+        liveTop=originY*liveLevel/startingZoom-y;
         int z=Math.max(50,Math.min(100,(int)(startingZoom*ratio+0.5)));
         targetX=(originX*z+startingZoom/2)/startingZoom-x;
         targetY=(originY*z+startingZoom/2)/startingZoom-y;
         requested=z;
+        if(GF3Camera.enabled()){
+            lastMotion=System.currentTimeMillis();
+            listenerCanvas.repaint();
+        }
+    }
+    static boolean followDrag(){return panning && moving();}
+    static boolean moving(){
+        return (gesture || pinch || panning) && System.currentTimeMillis()-lastMotion<40;
+    }
+    static synchronized void onCamera(int x,int y,int dx,int dy,int z){
+        if(dragging && primary && (dx!=0 || dy!=0))panning=true;
+        if(panning){liveLevel=z;liveLeft=x;liveTop=y;}
+    }
+    static synchronized boolean preview(javax.microedition.lcdui.Graphics dest){
+        if(!canZoom())return false;
+        if(gesture || pinch)return GF3Camera.crop(dest,liveLevel,liveLeft,liveTop);
+        if(panning){
+            // A drag may arrive every other refresh. Spread only the last
+            // few pixels over one frame without extrapolating past the pen.
+            long age=System.currentTimeMillis()-lastMotion;
+            float tail=age<0 || age>=16?0:(16-age)/32f;
+            return GF3Camera.crop(dest,liveLevel,liveLeft+dispatchedY-y0+stepY*tail,
+                                  liveTop+x0-dispatchedX-stepX*tail);
+        }
+        if(saveLevel && anchored && requested!=0)
+            return GF3Camera.crop(dest,requested,targetX,targetY);
+        return false;
     }
     static synchronized boolean pinchEvent(float factor,int x,int y,int dx,int dy){
         if(!primary || secondary || pinch || !canZoom() || !(factor>0))return false;
@@ -108,6 +143,7 @@ final class GF3Zoom {
         return true;
     }
     private static void clearInput(){
+        dragging=panning=false;
         head=count=0;
         gestureScreen=-1;
         cancelPending=true;
@@ -149,7 +185,10 @@ final class GF3Zoom {
         else if(phase==1){
             canvas.gf3ZoomReleased(x,y);
             if(count==0)gestureScreen=-1;
-        }else canvas.gf3ZoomDragged(x,y);
+        }else {
+            dragging=true;dispatchedX=x;dispatchedY=y;
+            canvas.gf3ZoomDragged(x,y);
+        }
     }
     private static void queue(int x,int y,int phase){
         int screen=a.screen();
@@ -174,7 +213,11 @@ final class GF3Zoom {
         catch(SecurityException unavailable){id=null;}
         boolean second="1".equals(id);
         if(second) {secondary=phase!=1;x1=x;y1=y;}
-        else {primary=phase!=1;x0=x;y0=y;}
+        else {
+            stepX=Math.max(-6,Math.min(6,x-x0));
+            stepY=Math.max(-6,Math.min(6,y-y0));
+            primary=phase!=1;x0=x;y0=y;
+        }
         if(gesture){
             if(!primary){gesture=false;saveLevel=true;}
             return;
@@ -193,7 +236,14 @@ final class GF3Zoom {
             if(!primary && !secondary){pinch=false;saveLevel=true;}
             return;
         }
-        if(!second)queue(x,y,phase);
+        if(!second){
+            if(phase!=2)dragging=panning=false;
+            else if(panning && GF3Camera.enabled()){
+                lastMotion=System.currentTimeMillis();
+                canvas.repaint();
+            }
+            queue(x,y,phase);
+        }
     }
     private static double distance(){
         double dx=x1-x0,dy=y1-y0;

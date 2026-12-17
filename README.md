@@ -27,7 +27,11 @@ La preparación descarga FreeJ2ME-Plus 1.53 una vez y comprueba su huella. La co
 
 En una pantalla horizontal de 1280 × 720 o 1920 × 1080, el juego amplía la imagen original de 800 × 480 y centra la granja. Las pantallas verticales conservan la orientación del JAR táctil. El área visible y las coordenadas táctiles usan la misma escala.
 
-En la granja de Manic EMU o en equipos con dos contactos Nokia, junta o separa dos dedos para ajustar la vista del 50 % al 100 % en pasos de un punto. Desliza ambos dedos para desplazar el encuadre. El punto de la granja entre los dedos sigue el movimiento hasta los límites del mapa. Al soltarlos se guarda el porcentaje para la siguiente sesión. Las ventanas y el marcador conservan su tamaño. Si el emulador solo permite un contacto, **Pausa → Opciones → Alejar** o **Acercar** permite alternar entre los extremos.
+En la granja de Manic EMU o en equipos con dos contactos Nokia, junta o separa dos dedos para ajustar la vista del 50 % al 100 %. Desliza ambos dedos para desplazar el encuadre. El punto de la granja entre los dedos sigue el movimiento hasta los límites del mapa. Al soltarlos se guarda el porcentaje entero más cercano para la siguiente sesión. Las ventanas y el marcador conservan su tamaño. Si el emulador solo permite un contacto, **Pausa → Opciones → Alejar** o **Acercar** permite alternar entre los extremos.
+
+En Manic EMU con OpenGL ES, la cámara sigue los dedos con precisión fraccionaria. La granja se dibuja a la resolución original de los sprites. Durante un gesto, la GPU reutiliza ese dibujo y filtra el encuadre en cada movimiento. En equipos lentos las animaciones de la granja pueden actualizarse con menor frecuencia durante el gesto. La simulación conserva su ritmo original y los equipos sin aceleración mantienen el dibujo de Java ME.
+
+La prueba `tests/manic/live_zoom.py` mide en la pantalla del emulador el tiempo hasta el primer cambio visible, los cuadros distintos por segundo y la espera al soltar. Usa la pantalla nativa de 480 × 800 y una partida de nivel 3. El resultado depende del equipo y de la frecuencia de la pantalla.
 
 En [El molino del tío Hal](docs/molino-de-agua.md) puedes restaurar la rueda, moler trigo y tejer tela refinada, suéteres y calcetines. Los tres productos textiles se pueden vender en el mostrador y aparecen en pedidos y misiones.
 

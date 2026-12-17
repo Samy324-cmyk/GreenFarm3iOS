@@ -6,12 +6,17 @@ window.gf3Zoom = (() => {
   const rt=[...J2ME.RuntimeTemplate.all].find(r=>r.staticObjectAddresses[game.id]);
   const offset=(cls,name,type)=>cls.getFieldByName(J2ME.toUTF8(name),J2ME.toUTF8(type),false).byteOffset;
   const perf=CLASSES.getClass("GF3Presentation");
+  const renderer=CLASSES.getClass("GF3Camera");
   const field=(cls,name,type)=>i32[(rt.staticObjectAddresses[cls.id]+offset(cls,name,type))>>>2];
   function state() {
     const pos=field(game,"c","Lf;");
-    return {zoom:field(game,"B","I"),screen:gf3Scenes.state().screen,
+    // WebKit can yield halfway through a render. In that interval the
+    // engine is drawing the overscan buffer, not the logical viewport.
+    const drawing=field(renderer,"projecting","I");
+    return {zoom:drawing?field(renderer,"lastZoom","I"):field(game,"B","I"),screen:gf3Scenes.state().screen,
             ticks:field(perf,"ticks","I"),
-            camera:[i32[(pos+offset(actor,"r","I"))>>>2],i32[(pos+offset(actor,"s","I"))>>>2]]};
+            camera:drawing?[field(renderer,"lastX","I"),field(renderer,"lastY","I")]:
+              [i32[(pos+offset(actor,"r","I"))>>>2],i32[(pos+offset(actor,"s","I"))>>>2]]};
   }
   const read=()=>canvas.getContext("2d").getImageData(0,0,480,800).data;
   const original=read(), home=state();

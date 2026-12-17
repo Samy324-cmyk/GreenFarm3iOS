@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.timing.classfile import ClassFile, Reader, code_parts, instruction_offsets
 
 
-# Only the reflectively instantiated adapter may link these optional device
+# Only the reflectively instantiated adapters may link these optional device
 # methods. Keep a strict allowlist independent of the build's compile stubs.
 GESTURES = 'com/nokia/mid/ui/gestures/'
 NOKIA = {
@@ -22,6 +22,24 @@ NOKIA = {
         'getType','getPinchDistanceStarting','getPinchDistanceCurrent','getPinchCenterX',
         'getPinchCenterY','getPinchCenterChangeX','getPinchCenterChangeY','getStartX',
         'getStartY','getDragDistanceX','getDragDistanceY')},
+}
+MANIC = 'pl/zb3/freej2me/'
+GRAPHICS = 'javax/microedition/lcdui/Graphics'
+GLES = {
+    GRAPHICS: {('drawImage2', '(Ljava/lang/Object;IIIIIIZZ)V')},
+    MANIC+'bridge/gles2/GLES2': {
+        ('ensure','()V'), ('setSurface','(II)V'), ('bind','()V'), ('release','()V'),
+        ('createProgram','(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;'),
+        ('getAttribLocation','(Ljava/lang/Object;Ljava/lang/String;)I'),
+        ('getUniformLocation','(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;'),
+        ('createBuffer','()Ljava/lang/Object;'), ('createTexture','()Ljava/lang/Object;'),
+        ('bindBuffer','(ILjava/lang/Object;)V'), ('bufferData','(III)V'), ('bufferSubData','(III[F)V'),
+        ('activeTexture','(I)V'), ('bindTexture','(ILjava/lang/Object;)V'), ('texParameteri','(III)V'),
+        ('viewport','(IIII)V'), ('disable','(I)V'), ('useProgram','(Ljava/lang/Object;)V'),
+        ('enableVertexAttribArray','(I)V'), ('vertexAttribPointer','(IIIZII)V'),
+        ('texImageFromGraphics','(L'+GRAPHICS+';IIII)V'), ('uniform4f','(Ljava/lang/Object;FFFF)V'),
+        ('pixelStorei','(II)V'), ('drawArrays','(III)V'), ('getCanvasRef','()Ljava/lang/Object;'),
+    },
 }
 
 
@@ -100,6 +118,8 @@ def check(jar, jad, libraries):
     classes = read_classes(jar)
     if any(name.startswith(GESTURES) for name in classes):
         raise ValueError('Device gesture classes must not be bundled in the MIDlet')
+    if GRAPHICS in classes or any(name.startswith(MANIC) for name in classes):
+        raise ValueError('Manic and LCDUI adapter stubs must not be bundled in the MIDlet')
     standard = {}
     for library in libraries:
         standard.update(read_classes(library))
@@ -116,15 +136,18 @@ def check(jar, jad, libraries):
                     except ValueError as err:
                         raise ValueError(f'{name}.{cf.string(n)}{cf.string(d)}: {err}') from err
                     methods += 1
-        if not name.startswith('GF3'):
-            continue
         for ref in cf.pool:
             if not ref or ref[0] not in (9, 10, 11):
                 continue
             owner = classname(cf, int.from_bytes(ref[1:3], 'big'))
             signature = cf.pool[int.from_bytes(ref[3:5], 'big')]
             key = cf.string(int.from_bytes(signature[1:3], 'big')), cf.string(int.from_bytes(signature[3:5], 'big'))
-            optional = name=='GF3NokiaPinch' and key in NOKIA.get(owner,())
+            manic = owner.startswith(MANIC) or (owner==GRAPHICS and key[0]=='drawImage2')
+            if manic and (name!='GF3Gles' or key not in GLES.get(owner,())):
+                raise ValueError(f'Unexpected Manic link in {name}: {owner}.{key[0]}{key[1]}')
+            if not name.startswith('GF3'):
+                continue
+            optional = manic or (name=='GF3NokiaPinch' and key in NOKIA.get(owner,()))
             if not optional and not resolves(registry, owner, key, name):
                 raise ValueError(f'{name} calls unresolved {owner}.{key[0]}{key[1]}')
             count += 1

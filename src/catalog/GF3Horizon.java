@@ -126,8 +126,12 @@ final class GF3Horizon {
         k.buffers[0][0].setColor(0x10b5f2);
         int sky = (int)(HORIZON - (HORIZON - worldY) * 215.0f / HORIZON + 0.5f);
         k.fill(0, 0, k.e(), sky * zoom / 100, true);
-        // The background sky stays at native scale even at 50% zoom.
-        k.sprite(0, a.b[79], 0, x, y + (433 - worldY) * zoom / 100, true, null);
+        // The first 800 px of the unscaled sky mirror around x=400. Repeat
+        // that seamless span across the camera surface, ignoring the extra
+        // 264 px of padding at the end of the frame.
+        int skyY = y + (433 - worldY) * zoom / 100;
+        for (int offset = 0; offset < k.tiles[0]; offset += 800)
+            k.sprite(0, a.b[79], 0, x + offset, skyY, true, null);
         if (zoom != 100) {
             g.o();
             g.n(zoom);

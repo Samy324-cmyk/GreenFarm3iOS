@@ -10,6 +10,7 @@ from .expansion.neighbor import expose
 from .expansion.visit_predators import _controls
 from .timing.classfile import ClassFile,convert_helper,pack_code,u2
 from .world import entries
+from .zoom_gles import compile_gles
 
 
 # Compile-only API signatures. Never package these in a MIDlet: the optional
@@ -29,6 +30,12 @@ NOKIA_API = {
 }
 
 
+def redirect_terrain(game):
+    desc='(Ljavax/microedition/lcdui/Graphics;III)V'
+    patch_code(game,'fM','()V',[(957,b'\xb8'+u2(game.ref('k','a',desc)),
+                                     b'\xb8'+u2(game.ref('GF3Camera','prepare',desc)))])
+
+
 def patch_zoom(game,engine,actor,tiles,apk,api):
     terrain=patch_fractional(game,actor,tiles,apk)
     expose(game,game.fields,{('B','I'),('C','I'),('bH','I'),('bK','I'),('m','Lf;')})
@@ -38,6 +45,7 @@ def patch_zoom(game,engine,actor,tiles,apk,api):
         patch_code(game,'f','(Z)V',[(pc,b'\xb8'+u2(game.ref('a',name,'(IIZ)V')),hide)])
     patch_code(game,'fM','()V',[(432,b'\xb8'+u2(game.ref('f','a','()V')),
                                       b'\xb8'+u2(game.ref('GF3Zoom','update','()V')))])
+    redirect_terrain(game)
     for phase,end in enumerate(('Pressed','Released','Dragged')):
         name='pointer'+end
         for i,(flags,n,d,attributes) in enumerate(game.methods):
@@ -64,17 +72,20 @@ def patch_zoom(game,engine,actor,tiles,apk,api):
 def compile_zoom_helpers(api):
     with TemporaryDirectory() as scratch:
         p=Path(scratch);stub=p/'a.java'
-        stub.write_text('''class a {static int B,C,bH,bK;static boolean l; static f camera,m;static int screen(){return 0;}
+        stub.write_text('''abstract class a extends javax.microedition.lcdui.Canvas {static int B,C,bH,bK;static boolean l; static f camera,m;static int screen(){return 0;}
           static void loadZoomMap(){} static boolean zoomPreScaled(int id){return false;}
           static void a(int p,int i,boolean v){} static void b(int p,int i,boolean v){}
           void gf3ZoomPressed(int x,int y){} void gf3ZoomReleased(int x,int y){} void gf3ZoomDragged(int x,int y){}}
-          class f {int r,s;void c(int x,int y){} static void changeZoom(int n){} static void e(int n){} static void a(){}}
-          class k {static void invalidate(){} static int[][] state; static byte[][][] maps;
+          class f {int r,s,u,v,q; static f[] actors; f next;void f(){} static void b(){}
+            void c(int x,int y){} static void changeZoom(int n){} static void e(int n){} static void a(){}}
+          class e {static int c;}
+          class k {static void invalidate(){} static int[][] state; static byte[][][] maps; static int[] p;
+            static void e(){} static void a(javax.microedition.lcdui.Graphics gc,int x,int y,int layer){}
             static void drawTiles(javax.microedition.lcdui.Graphics g,int a,int b,int c,int d,int e,int f,int h,boolean l){}}
           class GF3HomePredator {static boolean watermillPointer(int x,int y,int phase){return false;}}
           class GF3Viewport {static void pinch(a canvas,float r,int x,int y,int dx,int dy){}}
           class l {int gf3Slot; javax.microedition.lcdui.Image a; static l a(int[] p,int w,int h,boolean alpha){return null;}}
-          class g {static void cancelZoomPress(){} static int W; static int[][] a;
+          class g {static void cancelZoomPress(){} static int W,K,L; static int[][] a; static javax.microedition.lcdui.Graphics lcd;
             static int l(){return 0;} static int m(){return 0;}
             static void a(l img,int[] p,int offset,int stride,int x,int y,int w,int h){}
             static void a(javax.microedition.lcdui.Graphics gc,l img,int x,int y,int w,int h,int t,int dx,int dy,int anchor,boolean rotate){}
@@ -87,13 +98,19 @@ def compile_zoom_helpers(api):
             stubs.append(str(target))
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-classpath',str(api),
                         '-d',str(p),str(stub),str(src),str(src.with_name('GF3Fractional.java')),
+                        str(src.with_name('GF3Camera.java')),str(src.with_name('GF3Surface.java')),
                         str(src.with_name('GF3NokiaPinch.java')),str(src.with_name('GF3Filter.java')),*stubs],check=True)
         cls=ClassFile((p/'GF3Zoom.class').read_bytes())
         cls.pool[cls.utf('screen')]=cls.pool[cls.utf('a')]
         projection=ClassFile((p/'GF3Fractional.class').read_bytes())
+        camera=ClassFile((p/'GF3Camera.class').read_bytes())
+        for source,target in [('state','a'),('actors','a'),('next','a'),('camera','c'),('lcd','a'),('invalidate','f')]:
+            camera.pool[camera.utf(source)]=camera.pool[camera.utf(target)]
         for source,target in [('state','a'),('maps','a'),('camera','c'),('invalidate','f')]:
             projection.pool[projection.utf(source)]=projection.pool[projection.utf(target)]
         return {'GF3Zoom.class':convert_helper(cls.bytes()),'GF3Fractional.class':convert_helper(projection.bytes()),
+                'GF3Camera.class':convert_helper(camera.bytes()),'GF3Gles.class':compile_gles(),
+                'GF3Surface.class':convert_helper((p/'GF3Surface.class').read_bytes()),
                 'GF3NokiaPinch.class':convert_helper((p/'GF3NokiaPinch.class').read_bytes()),
                 'GF3Filter.class':convert_helper((p/'GF3Filter.class').read_bytes())}
 
