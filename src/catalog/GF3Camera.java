@@ -22,6 +22,9 @@ final class GF3Camera {
     private static int count;
 
     static boolean enabled(){return surface!=null;}
+    static boolean fit(Graphics screen,Image src,int dx,int dy,int width,int height){
+        return surface!=null && surface.fit(screen,src.getGraphics(),dx,dy,width,height);
+    }
     static int level(){return projecting!=0?lastZoom:a.B;}
     static int x(){return projecting!=0?lastX:a.camera.r;}
     static int y(){return projecting!=0?lastY:a.camera.s;}

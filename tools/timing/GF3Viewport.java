@@ -58,6 +58,10 @@ final class GF3Viewport {
                     left,top,Graphics.TOP|Graphics.LEFT);
             return;
         }
+        // A legacy Manic screen uses a 192x320 viewport with side bars.
+        // Keep its exact pixel mapping without copying 384,000 pixels to Java.
+        if(!landscape && width==192 && height==320 &&
+           GF3Camera.fit(screen,frame,left,top,width,height))return;
         if(source==null) source=new int[WIDTH*HEIGHT];
         frame.getRGB(source,0,WIDTH,0,0,WIDTH,HEIGHT);
         int sh=landscape?WIDTH:HEIGHT;
