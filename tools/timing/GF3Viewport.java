@@ -8,6 +8,9 @@ final class GF3Viewport {
     private static int deviceWidth,deviceHeight,left,top,width,height;
     private static boolean landscape;
     private static int captured,owner;
+    private static boolean pinching;
+    private static int midX,midY,remainderX,remainderY;
+    private static long handoff;
     private static final int FARM=0,MILL=1,SHOP=2,TOYS=3;
     private static Image portrait, presented;
     private static int[] source,output,columns;
@@ -83,7 +86,22 @@ final class GF3Viewport {
     static synchronized void resetInput(){
         captured=0;
         owner=FARM;
+        pinching=false;handoff=0;
         GF3Zoom.reset();
+    }
+    static synchronized void pinch(a canvas,float ratio,int x,int y,int dx,int dy){
+        if(captured!=1 || owner!=FARM || g.o)return;
+        int w=canvas.getWidth(),h=canvas.getHeight();
+        if(w<=0 || h<=0)return;
+        boolean horizontal=w>h;
+        int sw=horizontal?HEIGHT:WIDTH,sh=horizontal?WIDTH:HEIGHT;
+        int dw=fit(w,h,sw,sh),dh=fit(h,w,sh,sw);
+        int u=(x-(w-dw)/2)*sw/dw,v=(y-(h-dh)/2)*sh/dh;
+        int du=dx*sw/dw,dv=dy*sh/dh;
+        if(GF3Zoom.pinchEvent(ratio,horizontal?u:v,horizontal?v:WIDTH-1-u,
+                             horizontal?du:dv,horizontal?dv:-du)){
+            pinching=true;midX=x;midY=y;
+        }
     }
     static synchronized void pointer(a canvas,int x,int y,int phase) {
         int w=canvas.getWidth(),h=canvas.getHeight();
@@ -100,13 +118,26 @@ final class GF3Viewport {
         int dw=fit(w,h,sw,sh),dh=fit(h,w,sh,sw);
         int localX=x-(w-dw)/2,localY=y-(h-dh)/2;
         if(phase==0){
+            // Manic promotes the remaining contact to a new primary press.
+            // Only suppress that immediate press at the opposite fingertip.
+            if(!second && handoff!=0){
+                long dt=System.currentTimeMillis()-handoff;
+                handoff=0;
+                if(dt>=0 && dt<100 && Math.abs(x-remainderX)<=dw/12 && Math.abs(y-remainderY)<=dh/12)return;
+            }
             if((captured&mask)!=0)resetInput();
             if(localX<0 || localX>=dw || localY<0 || localY>=dh)return;
             if(second && owner!=FARM)return;
             captured|=mask;
         }
         if((captured&mask)==0)return;
-        if(phase==1)captured&=~mask;
+        if(phase==1){
+            captured&=~mask;
+            if(!second && pinching){
+                pinching=false;handoff=System.currentTimeMillis();
+                remainderX=2*midX-x;remainderY=2*midY-y;
+            }
+        }
         int u=localX*sw/dw,v=localY*sh/dh;
         x=horizontal?WIDTH-1-v:u;
         y=horizontal?u:v;

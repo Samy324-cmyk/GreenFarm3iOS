@@ -46,6 +46,7 @@ def compile_helper(watermill_ids, api):
                         'static int order(int r,int n,int t){return 0;} '
                         'static void a(String s,int x,int y,int w,int h,int v,int a,int f,int c,boolean b,boolean u) {} '
                         'static void p(int m) {}} '
+                        'class GF3Filter {static void shrink(int[] p,int w,int h,int dw,int dh){}} '
                         'class GF3ExtractorUI {static boolean screen(int phase,boolean honey,boolean drawer){return false;}static void reset(){}} '
                         'class GF3HoneyTutorial {static void extracted(){}} '
                         'class h {static h[] tables; int[][] rows;} class e {void a(int frame,int flags,int[] bounds,int offset){}void a(byte[] sheet,int offset){}} '

@@ -20,6 +20,7 @@ public class WatermillStateTest {
         }
         check(a.completeBuild(a.building,false) && a.stage==4,"natural finish offline");
         check(!a.completeBuild(1000L,true),"cannot finish twice");
+        check(!a.select(1) && !a.select(2) && !a.select(3) && a.select(0),"first time teaches flour only");
         check(a.start(1000L) && !a.start(1001L) && !a.collected(1001L,0),"single batch/timer");
         a.write(old);check(old[51184]=='W',"other record untouched");
         a.read(old);
@@ -34,12 +35,42 @@ public class WatermillStateTest {
         old[off+3]=6;a.read(old);
         check(a.stage==6 && a.story==0,"beta one completed isn't reset");
         check(!a.advanceStory(1),"cannot skip sequel");
-        for(int chapter=0;chapter<4;chapter++){
+        for(int chapter=0;chapter<7;chapter++){
             check(a.advanceStory(chapter),"advance sequel once");
             a.write(old);a.read(old);
             check(a.stage==6 && a.story==chapter+1 && !a.advanceStory(chapter),"sequel roundtrip");
         }
-        check(!a.advanceStory(4) && a.breadBefore==0,"ending preserves ordinary milling");
+        check(!a.advanceStory(7) && a.breadBefore==0,"ending preserves ordinary milling");
+        check(!a.select(-1) && !a.select(4),"reject missing recipes");
+        int[][] batches={{9,4,28,3,12},{3,3,141,2,12},{141,2,142,1,20},{141,1,143,1,8}};
+        a.lessonSeen=true;
+        for(int i=0;i<batches.length;i++){
+            int[] batch=batches[i];
+            check(a.select(i) && a.ingredient()==batch[0] && a.cost()==batch[1] &&
+                  a.product()==batch[2] && a.yieldCount()==batch[3],"recipe "+i);
+            long duration=batch[4]*60000L;
+            check(!a.start(Long.MAX_VALUE-duration+1) && a.start(5000L),"valid clock "+i);
+            a.write(old);a.read(old);
+            check(a.recipe==i && a.lessonSeen && a.story==7 && a.ready==duration+5000L,"resume textile "+i);
+            check(a.timeLeft(1L)==duration && a.timeLeft(5000L+duration/2)==duration/2,"per-recipe timer "+i);
+            check(!a.select((i+1)%4) && !a.collected(a.ready-1L,0) && a.collected(a.ready,0),"lock batch "+i);
+            a.write(old);a.read(old);
+            check(a.recipe==i && a.idle() && a.story==7,"remember selection "+i);
+        }
+        // Earlier v2 builds used the last byte for crate positions even after
+        // delivery. A running flour batch with any search layout stays flour.
+        check(a.select(0) && a.start(1000L),"seed legacy batch");
+        a.write(old);
+        old[off+4]=4;
+        for(int search=64;search<128;search++){
+            old[off+23]=(byte)search;a.read(old);
+            check(a.story==4 && a.recipe==0 && a.ready==1000L+720000L,"legacy search mask "+search);
+        }
+        check(a.collected(a.ready,0) && a.story==4,"only weaving counts for the loom");
+        check(a.select(1) && a.start(1000L) && a.collected(a.ready,0) && a.story==5,"unlock Walt");
+        a.story=2;
+        check(a.start(1000L) && a.collected(a.ready,0) && a.story==2,"weaving does not advance Hal's flour");
+        check(a.select(0) && a.start(1000L) && a.collected(a.ready,0) && a.story==3,"flour advances Hal");
         for(int seed=0;seed<8;seed++){
             GF3WatermillState search=new GF3WatermillState();
             check(search.accept(seed) && !search.lessonSeen,"new search");
@@ -53,6 +84,6 @@ public class WatermillStateTest {
             }
             check(search.stage==3,"three parts finish any layout");
         }
-        System.out.println("WATERMILL_STATE_OK crates, paid/free repair, reopen, batch, migration");
+        System.out.println("WATERMILL_STATE_OK crates, paid/free repair, reopen, flour, textiles, story, migration");
     }
 }

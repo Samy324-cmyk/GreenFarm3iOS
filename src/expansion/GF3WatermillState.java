@@ -1,10 +1,14 @@
 /** Durable mill state packed into reserved space, compatible with beta one. */
 final class GF3WatermillState {
     static final int WAIT=0, BRANCHES=1, STONES=2, REPAIR=3, FIRST=4, BREAD=5, DONE=6;
-    static final int WHEAT=9, FLOUR=28, PAN=76, HONEY=120, INPUT=4, OUTPUT=3;
+    static final int WOOL=3, WHEAT=9, FLOUR=28, PAN=76, HONEY=120, FABRIC=141, SWEATER=142, SOCKS=143;
+    static final int MILL_FLOUR=0, WEAVE=1, KNIT_SWEATER=2, KNIT_SOCKS=3, RECIPES=4;
+    static final int LOOM=4, WALT=5, HAROLD=6, END=7;
+    private static final int[] INGREDIENTS={WHEAT,WOOL,FABRIC,FABRIC}, PRODUCTS={FLOUR,FABRIC,SWEATER,SOCKS};
+    private static final int[] COST={4,3,2,1}, YIELD={3,2,1,1}, MINUTES={12,12,20,8};
     static final int OFFSET=51136, BYTES=24, PARTS=3, CRATES=6, KIT=7, SKIP=5;
     static final long BATCH_MS=12L*60L*1000L, BUILD_MS=30L*60L*1000L;
-    int stage,breadBefore,materials,decoys,variation,story;
+    int stage,breadBefore,materials,decoys,variation,story,recipe;
     long ready,building;
     boolean lessonSeen;
 
@@ -17,7 +21,7 @@ final class GF3WatermillState {
         for(int i=0;i<8;i++)b[p+i]=(byte)(v>>>(8*i));
     }
     void read(byte[] b) {
-        stage=WAIT;breadBefore=0;story=0;materials=0;decoys=0;variation=0;ready=0L;building=0L;lessonSeen=false;
+        stage=WAIT;breadBefore=0;story=0;materials=0;decoys=0;variation=0;ready=0L;building=0L;lessonSeen=false;recipe=MILL_FLOUR;
         int p=OFFSET;
         if(b==null || b.length<OFFSET+BYTES || b[p]!='W' || b[p+1]!='M')return;
         int version=b[p+2]&255,s=b[p+3]&255;
@@ -32,12 +36,16 @@ final class GF3WatermillState {
         // In old saves the bread baseline is cleared once bread is delivered.
         // The sequel uses that same word only after DONE. Older versions can
         // read the record without changing row, alignment or completed status.
-        story=s==DONE && last<=4?last:0;ready=end;building=build;materials=mask;
+        story=s==DONE && last<=END?last:0;ready=end;building=build;materials=mask;
         // The last reserved byte was unused in older saves. Their three
         // existing locations remain the real parts, with three new decoys.
         int search=b[p+23]&255;
         if(version==2 && stage!=WAIT && (search&64)!=0){
             decoys=search&7;variation=(search>>3)&7;lessonSeen=(search&128)!=0;
+        }else if(version==2 && stage>=BREAD && (search&124)==48){
+            // The search is over. This distinct tag in its old byte cannot
+            // mistake a pre-update save's crate pattern for a non-flour batch.
+            recipe=search&3;lessonSeen=(search&128)!=0;
         }
     }
     void write(byte[] b) {
@@ -47,7 +55,8 @@ final class GF3WatermillState {
         int extra=stage==DONE?story:breadBefore;
         b[p+4]=(byte)extra;b[p+5]=(byte)(extra>>>8);
         time(b,p+6,ready);b[p+14]=(byte)materials;time(b,p+15,building);
-        b[p+23]=(byte)(64|(lessonSeen?128:0)|(variation<<3)|decoys);
+        int detail=stage>=BREAD ? 48|recipe : 64|(variation<<3)|decoys;
+        b[p+23]=(byte)(detail|(lessonSeen?128:0));
     }
     boolean accept() {return accept(0);}
     boolean accept(int seed) {
@@ -92,24 +101,35 @@ final class GF3WatermillState {
         building=0;stage=FIRST;return true;
     }
     boolean idle() {return stage>=FIRST && ready==0L;}
-    boolean start(long now) {
-        if(!idle() || now<=0 || now>Long.MAX_VALUE-BATCH_MS)return false;
-        ready=now+BATCH_MS;return true;
+    boolean select(int index) {
+        if(!idle() || index<0 || index>=RECIPES || (stage==FIRST && index!=MILL_FLOUR))return false;
+        recipe=index;return true;
     }
-    long timeLeft(long now) {return ready==0L?0L:Math.max(0L,Math.min(BATCH_MS,ready-now));}
+    int ingredient() {return INGREDIENTS[recipe];}
+    int product() {return PRODUCTS[recipe];}
+    int cost() {return COST[recipe];}
+    int yieldCount() {return YIELD[recipe];}
+    static int minutes(int index) {return MINUTES[index];}
+    long duration() {return minutes(recipe)*60000L;}
+    boolean start(long now) {
+        if(!idle() || now<=0 || now>Long.MAX_VALUE-duration())return false;
+        ready=now+duration();return true;
+    }
+    long timeLeft(long now) {return ready==0L?0L:Math.max(0L,Math.min(duration(),ready-now));}
     boolean ripe(long now) {return ready!=0L && now>=ready;}
     boolean collected(long now,int bread) {
         if(!ripe(now))return false;
         ready=0L;
         if(stage==FIRST) {
             stage=BREAD;breadBefore=Math.max(0,Math.min(30000,bread));
-        }
+        }else if(recipe==MILL_FLOUR)advanceStory(2);
+        else if(recipe==WEAVE)advanceStory(LOOM);
         return true;
     }
     boolean canDeliver(int stock) {return stage==BREAD && stock>breadBefore;}
     void deliver() {if(stage==BREAD){stage=DONE;breadBefore=0;story=0;}}
     boolean advanceStory(int expected) {
-        if(stage!=DONE || story!=expected || expected<0 || expected>=4)return false;
+        if(stage!=DONE || story!=expected || expected<0 || expected>=END)return false;
         story++;return true;
     }
 }

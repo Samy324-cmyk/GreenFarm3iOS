@@ -27,9 +27,9 @@ La preparación descarga FreeJ2ME-Plus 1.53 una vez y comprueba su huella. La co
 
 En una pantalla horizontal de 1280 × 720 o 1920 × 1080, el juego amplía la imagen original de 800 × 480 y centra la granja. Las pantallas verticales conservan la orientación del JAR táctil. El área visible y las coordenadas táctiles usan la misma escala.
 
-Para alternar entre 50 % y 100 % en FreeJ2ME, abre **Pausa → Opciones → Alejar** o **Acercar** y regresa a la granja. En equipos con eventos multitáctiles Nokia, junta o separa dos dedos sobre la granja para elegir también los aumentos intermedios.
+En la granja de Manic EMU o en equipos con dos contactos Nokia, junta o separa dos dedos para ajustar la vista del 50 % al 100 % en pasos de un punto. Desliza ambos dedos para desplazar el encuadre. El punto de la granja entre los dedos sigue el movimiento hasta los límites del mapa. Al soltarlos se guarda el porcentaje para la siguiente sesión. Las ventanas y el marcador conservan su tamaño. Si el emulador solo permite un contacto, **Pausa → Opciones → Alejar** o **Acercar** permite alternar entre los extremos.
 
-La ampliación [El molino del tío Hal](docs/molino-de-agua.md) restaura el molino, añade una receta de harina y continúa la historia sin reemplazar misiones de la campaña original.
+En [El molino del tío Hal](docs/molino-de-agua.md) puedes restaurar la rueda, moler trigo y tejer tela refinada, suéteres y calcetines. Los tres productos textiles se pueden vender en el mostrador y aparecen en pedidos y misiones.
 
 El MIDlet funciona sin cuenta y sin acceso a Internet. El banco de sonido se divide en recursos independientes por grabación, sin cambiar su PCM, para evitar la expansión de un único bloque de más de 32 MB en Manic y las interferencias con la carga de sprites. Conserva la resolución de los sprites del APK y las 82 grabaciones originales a 32 kHz. El icono de instalación es el original de 512 × 512.
 

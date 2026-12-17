@@ -178,7 +178,7 @@ def build(source, output, api, javac="javac"):
                         "void gf3PointerReleased(int x,int y){} void gf3PointerDragged(int x,int y){}} "
                         "class GF3Wheel {static boolean resourcePointer(int x,int y,int phase){return false;}} "
                         "class GF3Watermill {static boolean pointer(int x,int y,int phase){return false;}} "
-                        "class GF3Zoom {static void dispatch(a canvas){} static void reset(){}} "
+                        "class GF3Zoom {static void dispatch(a canvas){} static void reset(){} static boolean pinchEvent(float ratio,int x,int y,int dx,int dy){return false;}} "
                         "class GF3DogToys {static boolean pointer(int x,int y,int phase){return false;}} "
                         "class f {static void b(){}} class k {static int[][] a; static int[] p;"
                         "static void a(javax.microedition.lcdui.Graphics g,int x,int y,int layer){}}",

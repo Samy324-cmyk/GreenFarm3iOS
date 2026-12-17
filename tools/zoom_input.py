@@ -4,12 +4,29 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .continuous_zoom import patch_fractional
+from .continuous_zoom import patch_fractional, terrain_sheets
 from .expansion.hives import patch_code
 from .expansion.neighbor import expose
 from .expansion.visit_predators import _controls
 from .timing.classfile import ClassFile,convert_helper,pack_code,u2
 from .world import entries
+
+
+# Compile-only API signatures. Never package these in a MIDlet: the optional
+# listener uses the device's gesture implementation or stays unloaded.
+NOKIA_API = {
+    'GestureEvent': '''interface GestureEvent {
+        int getType(); int getPinchDistanceStarting(); int getPinchDistanceCurrent();
+        int getPinchCenterX(); int getPinchCenterY(); int getPinchCenterChangeX(); int getPinchCenterChangeY();
+        int getStartX(); int getStartY(); int getDragDistanceX(); int getDragDistanceY(); float getFlickDirection();}''',
+    'GestureInteractiveZone': '''class GestureInteractiveZone {
+        public static final int GESTURE_PINCH=64; public GestureInteractiveZone(int gestures){}}''',
+    'GestureListener': '''interface GestureListener {
+        void gestureAction(Object canvas,GestureInteractiveZone zone,GestureEvent event);}''',
+    'GestureRegistrationManager': '''class GestureRegistrationManager {
+        public static boolean register(Object canvas,GestureInteractiveZone zone){return false;}
+        public static void setListener(Object canvas,GestureListener listener){}}''',
+}
 
 
 def patch_zoom(game,engine,actor,tiles,apk,api):
@@ -55,16 +72,44 @@ def compile_zoom_helpers(api):
           class k {static void invalidate(){} static int[][] state; static byte[][][] maps;
             static void drawTiles(javax.microedition.lcdui.Graphics g,int a,int b,int c,int d,int e,int f,int h,boolean l){}}
           class GF3HomePredator {static boolean watermillPointer(int x,int y,int phase){return false;}}
-          class g {static void cancelZoomPress(){}}''',encoding='ascii')
+          class GF3Viewport {static void pinch(a canvas,float r,int x,int y,int dx,int dy){}}
+          class l {int gf3Slot; javax.microedition.lcdui.Image a; static l a(int[] p,int w,int h,boolean alpha){return null;}}
+          class g {static void cancelZoomPress(){} static int W; static int[][] a;
+            static int l(){return 0;} static int m(){return 0;}
+            static void a(l img,int[] p,int offset,int stride,int x,int y,int w,int h){}
+            static void a(javax.microedition.lcdui.Graphics gc,l img,int x,int y,int w,int h,int t,int dx,int dy,int anchor,boolean rotate){}
+            static int[] a(javax.microedition.lcdui.Graphics gc,int[] p,int x,int y,int w,int h,int t,boolean alpha,boolean b,boolean draw){return null;}}''',encoding='ascii')
         src=Path(__file__).resolve().parents[1]/'src/catalog/GF3Zoom.java'
+        stubs=[]
+        for name,body in NOKIA_API.items():
+            target=p/(name+'.java')
+            target.write_text('package com.nokia.mid.ui.gestures; public '+body,encoding='ascii')
+            stubs.append(str(target))
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-classpath',str(api),
-                        '-d',str(p),str(stub),str(src),str(src.with_name('GF3Fractional.java'))],check=True)
+                        '-d',str(p),str(stub),str(src),str(src.with_name('GF3Fractional.java')),
+                        str(src.with_name('GF3NokiaPinch.java')),str(src.with_name('GF3Filter.java')),*stubs],check=True)
         cls=ClassFile((p/'GF3Zoom.class').read_bytes())
         cls.pool[cls.utf('screen')]=cls.pool[cls.utf('a')]
         projection=ClassFile((p/'GF3Fractional.class').read_bytes())
         for source,target in [('state','a'),('maps','a'),('camera','c'),('invalidate','f')]:
             projection.pool[projection.utf(source)]=projection.pool[projection.utf(target)]
-        return {'GF3Zoom.class':convert_helper(cls.bytes()),'GF3Fractional.class':convert_helper(projection.bytes())}
+        return {'GF3Zoom.class':convert_helper(cls.bytes()),'GF3Fractional.class':convert_helper(projection.bytes()),
+                'GF3NokiaPinch.class':convert_helper((p/'GF3NokiaPinch.class').read_bytes()),
+                'GF3Filter.class':convert_helper((p/'GF3Filter.class').read_bytes())}
+
+
+def filter_modules(data):
+    # Native ASprite image path, after clipping and transform selection. Keep
+    # the native branch for effects, uncached modules and non-farm graphics.
+    cf=ClassFile(data)
+    graphics='Ljavax/microedition/lcdui/Graphics;'
+    original=(bytes.fromhex('1907190f03150a0303150a150bb8')+u2(cf.ref('g','a','(Ll;[IIIIIII)V'))+
+              bytes.fromhex('1906190f15081509150a150b150c150d03150eb8')+
+              u2(cf.ref('g','a','('+graphics+'[IIIIIIZZZ)[I')))
+    replacement=(bytes.fromhex('19061907190f15081509150a150b150c150d150eb8')+
+                 u2(cf.ref('GF3Filter','module','('+graphics+'Ll;[IIIIIIZZ)[I')))
+    patch_code(cf,'a','('+graphics+'IIIIII)V',[(2737,original,replacement)])
+    return cf.bytes()
 
 
 def build_zoom(classes,apk,api):
@@ -74,6 +119,11 @@ def build_zoom(classes,apk,api):
         raise ValueError('Original farm zoom controls changed')
     result=patch_zoom(ClassFile(classes['a.class']),ClassFile(classes['g.class']),
                       ClassFile(classes['f.class']),ClassFile(classes['k.class']),apk,api)
+    result.update(terrain_sheets(result['tiles.rgb']))
+    result['e.class']=filter_modules(classes['e.class'])
+    image=ClassFile(classes['l.class'])
+    image.fields.append((0,image.utf('gf3Slot'),image.utf('I'),[]))
+    result['l.class']=image.bytes()
     name='META-INF/MANIFEST.MF'
     manifest=classes[name].decode('utf8').splitlines()
     manifest=[line for line in manifest if line]

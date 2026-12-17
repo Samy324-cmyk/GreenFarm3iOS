@@ -199,6 +199,12 @@ jobs:
           python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" stand-check --probe orders --rms-from tests/emulator/fixtures/level3
           python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" stand-restored --probe orders-reload --rms-from stand-check
 
+      - name: Tejer, vender, surtir pedidos y comprobar las misiones del molino
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/watermill/check_recipes.py build/GreenFarm3-MX.jar "$MIDP_API" mill-textiles
+          python3 tests/watermill/check_story.py build/GreenFarm3-MX.jar "$MIDP_API" mill-story
+
       - name: Comprar ingredientes del molino y reabrir la partida
         if: ${{ !cancelled() }}
         run: |
@@ -314,6 +320,11 @@ jobs:
             flock-check/run.log
             campaign-check/run.log
             zoom-check/run.log
+            zoom-check/farm-zoom-*.png
+            mill-textiles/*.log
+            mill-textiles/*.png
+            mill-story/*.log
+            mill-story/diary-card-*.png
             horizon-check/run.log
             scenery-check/run.log
             motion-check/run.log
@@ -393,6 +404,10 @@ jobs:
           python tests/manic/pan.py build/GreenFarm3-MX.jar manic-pan --engine webkit --size 480x800
           python tests/manic/pan.py build/GreenFarm3-MX.jar manic-pan-240 --engine webkit --size 240x320
 
+      - name: Pellizcar la granja y reabrir la partida con el zoom guardado
+        if: ${{ !cancelled() }}
+        run: python tests/manic/zoom.py build/GreenFarm3-MX.jar manic-zoom --engine webkit --reload
+
       - name: Guardar las mediciones y capturas de Manic
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -402,6 +417,7 @@ jobs:
             manic-audio/
             manic-escenas*/
             manic-pan*/
+            manic-zoom/
           if-no-files-found: warn
 
   iphone:

@@ -172,6 +172,11 @@ final class CampaignProbe {
         MarketProbe.method(game,"hf",void.class).invoke(null);
         Method level=MarketProbe.method(game,"X",void.class,int.class);
         Method schedule=MarketProbe.method(game,"u",boolean.class);
+        Class<?> home=Class.forName("GF3HomePredator",true,game.getClassLoader());
+        Method due=MarketProbe.method(home,"due",int.class);
+        Method automatic=MarketProbe.method(home,"automatic",void.class);
+        Field tutorial=MarketProbe.variable(game,"C",int.class);
+        Field transition=MarketProbe.variable(game,"af",int.class);
         Method page=MarketProbe.method(game,"N",boolean.class,int.class);
         Method event=MarketProbe.method(game,"a",int.class,int.class,int.class,int.class,boolean.class);
         Method dismiss=MarketProbe.method(game,"aS",void.class,int.class);
@@ -179,11 +184,26 @@ final class CampaignProbe {
         int[] ledger=(int[])get("cc",int[].class),rows=(int[])get("bE",int[].class);
         int[] status=(int[])get("cb",int[].class);
         Set<Integer> finished=new HashSet<Integer>(),actions=new HashSet<Integer>();
-        MarketProbe.variable(game,"C",int.class).setInt(null,10); // native tutorial timing (no notification delay)
+        tutorial.setInt(null,10); // native tutorial timing (no notification delay)
         page.invoke(null,0);
         for(int playerLevel=1;playerLevel<=50;playerLevel++) {
             level.invoke(null,playerLevel);
             for(;;) {
+                // This probe holds the game tick lock. Dog and honey chapters
+                // normally arrive on an idle farm tick before the scheduler
+                // runs. Let that handler manage displaced slots itself, only
+                // for these chapters (the mill has separate diary probes).
+                if((Integer)due.invoke(null)>=0) {
+                    int previous=transition.getInt(null);
+                    try {
+                        transition.setInt(null,-1);
+                        tutorial.setInt(null,-1);
+                        automatic.invoke(null);
+                    } finally {
+                        tutorial.setInt(null,10);
+                        transition.setInt(null,previous);
+                    }
+                }
                 schedule.invoke(null);
                 if(rows[0]<0) break;
                 int[] quest=quests[rows[0]];
@@ -225,7 +245,7 @@ final class CampaignProbe {
         int[][] quests=(int[][])MarketProbe.field(record,tables[6],"a",int[][].class);
         int[][] cards=(int[][])MarketProbe.field(record,tables[10],"a",int[][].class);
         int[] economy=(int[])get("d",int[].class);
-        if (quests.length!=313 || cards.length!=297 || economy[27]!=99000000 || economy[28]!=100000)
+        if (quests.length!=316 || cards.length!=297 || economy[27]!=99000000 || economy[28]!=100000)
             throw new AssertionError("Campaign dimensions or economy limits");
         Method load=MarketProbe.method(game,"f",void.class,int.class,int.class,boolean.class);
         Method decode=MarketProbe.method(game,"p",int.class,int.class);
@@ -245,7 +265,7 @@ final class CampaignProbe {
                 if(value!=q[20+5*obj]) throw new AssertionError("Quest "+q[1]+" objective "+obj);
             }
         }
-        System.out.println("CAMPAIGN journal=304 objectiveSlots=912 watermillCards=9");
+        System.out.println("CAMPAIGN journal=304 objectiveSlots=912 watermillCards=12");
         int[][] nativeQuests=java.util.Arrays.copyOf(quests,304);
         verifyActions(nativeQuests,tables);
         Method visit=MarketProbe.method(game,"y",boolean.class,int.class);

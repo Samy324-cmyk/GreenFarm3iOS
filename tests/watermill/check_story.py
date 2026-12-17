@@ -1,4 +1,4 @@
-"""Play the three added watermill missions and capture their native diary icons."""
+"""Play the six watermill sequel missions and capture their native diary icons."""
 import argparse,shutil,os,subprocess
 from pathlib import Path
 p=argparse.ArgumentParser()
@@ -20,7 +20,7 @@ for action in ('story-play','story-reload'):
          '-Dfile.encoding=ISO_8859_1',f'-Duser.home={out}',f'-Djava.io.tmpdir={out}',
          '-cp',os.pathsep.join((str(out),str(api))),'TouchBench',str(jar),'480','800','0']
     with (out/(action+'.log')).open('wb') as log:
-        r=subprocess.run(env,cwd=out,input=f'{ready}\n{action}\nquit\n'.encode(),stdout=log,stderr=subprocess.STDOUT,timeout=100)
+        r=subprocess.run(env,cwd=out,input=f'{ready}\n{action}\nquit\n'.encode(),stdout=log,stderr=subprocess.STDOUT,timeout=150)
     chk='WATERMILL_STORY_PLAY_OK' if action=='story-play' else 'WATERMILL_STORY_RELOAD_OK'
     if r.returncode or chk not in (out/(action+'.log')).read_text(encoding='latin-1'):
         raise RuntimeError(f'{action}: see {out}')

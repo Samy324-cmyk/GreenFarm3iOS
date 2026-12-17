@@ -49,6 +49,8 @@ from tools.expansion.wheel import patch_wheel
 from tools.expansion.farm_edits import patch_farm_edits
 from tools.expansion.enclosures import patch_enclosures
 from tools.expansion.customer_orders import patch_customer_orders
+from tools.expansion.textiles import add_textiles, textile_menu
+from tools.expansion.textile_orders import patch_textile_orders
 from tools.expansion.crop_duster import patch_crop_duster
 from tools.expansion.pond import patch_pond
 from tools.expansion.mailbox import patch_mailbox
@@ -156,6 +158,8 @@ def build(args):
                     raise ValueError('Unsupported offline pricing table')
                 mobile[idx] = android[idx]
             mobile[6],media['EN'] = watermill_quest_data(mobile[6],media['EN'])
+            mobile[1],media['EN'] = add_textiles(mobile[1],media['EN'])
+            limits[1]=len(table(mobile[1])[1])
             reference = entries(jar.read('9'))
             world_report['tableRowCounts'] = [
                 {'table': i, 'touchSource': len(table(ref)[1]), 'ported': len(table(dst)[1]),
@@ -213,6 +217,7 @@ def build(args):
             classes.update(patch_honey_tutorial(classes,apk))
             classes.update(patch_marketfront(classes,apk,media['EN']))
             classes.update(patch_customer_orders(classes,apk))
+            classes.update(patch_textile_orders(classes['a.class']))
             classes.update(patch_pond(classes['a.class'],apk))
             classes['a.class']=patch_mailbox(classes['a.class'])
             classes['6'] = farm_hud_panel(classes['6'],apk.read('assets/800x480/10'))
@@ -220,12 +225,14 @@ def build(args):
             classes["a.class"] = center_startup_logo(classes["a.class"])
             classes.update(patch_farm_hud_text(classes,apk,api))
             classes.update(patch_pause(classes,apk,api))
+            classes.setdefault('l.class',jar.read('l.class'))
             classes.update(build_zoom(classes,apk,api))
             classes.update(patch_farm_edits(classes,apk))
             classes.update(patch_enclosures(classes))
             classes.update(patch_wheel(classes,apk,api))
             classes.update(patch_watermill_world(classes, jar, apk))
             classes.update(watermill_menu(apk))
+            classes.update(textile_menu())
             changes = world | media | sprites | renderer | classes
             # The source APK's default launcher icon is the original 512 px artwork.
             changes['icon.png'] = apk.read('res/NR.png')

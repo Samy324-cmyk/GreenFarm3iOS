@@ -2,6 +2,7 @@
 import struct
 import zlib
 from tools.sprites import android_modules, geometry, shards
+from tools.world import entries, table
 
 
 def _png(pixels, width, height):
@@ -65,12 +66,16 @@ def watermill_menu(apk):
     banks=[b for v in shards(apk,'assets/800x480/11').values() for b in v]
     # The action and close buttons now use the live MIDlet control renderer.
     # 35: confirmation panel; 234: duration clock; 114: farm-bills icon.
-    # Wheat and flour use the inventory graphics, not drawn silhouettes.
     selections={
         'plate':(20,35,9,1),'clock':(20,234,0,1),'bills':(20,114,0,1),
-        'wheat':(9,4,0,2),'flour':(53,0,0,2),
-        'recipe-info':(20,196,9,1),
+        'recipe-info':(20,196,9,1),'check':(20,223,0,1),'next':(20,129,0,1),
     }
+    # Product IDs shared with the APK. Resolve the artwork from Android's
+    # catalog: the kitchen sprite banks are numbered differently in MIDP.
+    products=table(entries(apk.read('assets/800x480/13'))[1])[1]
+    for name,product in (('wheat',9),('flour',28),('wool',3)):
+        bank,frame=products[product][3:5]
+        selections[name]=(bank,frame,0,1 if product==3 else 2)
     art={'gf3-watermill-ui-'+k+'.png':_frame(banks[s],f,m,n)
          for k,(s,f,m,n) in selections.items()}
     # The ported atlas ends before Android's rounded clock surround.

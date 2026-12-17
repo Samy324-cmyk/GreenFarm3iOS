@@ -1,14 +1,13 @@
 /** Projects a campaign objective into the ordinary quest notebook. Its progress
  * belongs to the mill campaign: native saves retain only the ordinary cards. */
 final class GF3WatermillJournal {
-    private static final int BASE=304, FIRST=9310, COUNT=9;
+    private static final int BASE=304, FIRST=9310, COUNT=12;
     private static int[] displaced;
     private static int[] generation;
-    private static final int[] ICONS={18,19,20,21,22,23,24,25,26};
 
     static void reset(){displaced=null;generation=null;}
     static boolean owns(int id){return id>=FIRST && id<FIRST+COUNT;}
-    static int icon(int id){return ICONS[id-FIRST];}
+    static int icon(int id){return 18+(id-FIRST);}
     static boolean hidden(int id){return displaced!=null && displaced[0]==id;}
     private static int expected(){
         int stage=GF3Watermill.stage();

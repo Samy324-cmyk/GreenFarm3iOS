@@ -39,6 +39,22 @@ de que se desbloquee la aventura.
   Para entregarlo debes tener al menos un pan más que cuando recogiste
   la harina. Después podrás seguir moliendo.
 
+## El telar
+
+Al recoger la primera harina se habilitan las otras tres recetas. Puedes
+empezar a tejer aunque todavía no hayas terminado los encargos de Harold.
+
+| Receta | Material | Producción | Espera | Venta por unidad |
+| --- | --- | --- | --- | --- |
+| Tela refinada | 3 de lana | 2 piezas | 12 min | 194 monedas |
+| Suéter | 2 piezas de tela | 1 suéter | 20 min | 480 monedas |
+| Calcetines | 1 pieza de tela | 1 par | 8 min | 230 monedas |
+
+El molino trabaja una tanda a la vez. Cuando la recoges, el producto pasa
+al granero. Si falta espacio, la tanda queda lista para recoger después.
+Las prendas se venden en el mostrador. Los clientes pueden pedir las tres
+mercancías a partir del nivel 18 una vez que ya puedas tejer.
+
 ## Controles y temporizadores
 
 El JAR dibuja las tarjetas, la X y los botones de acción con los mismos
@@ -54,9 +70,8 @@ la granja y los tutoriales de la campaña original tienen prioridad.
 
 ## Lo que pasó después
 
-La restauración tiene una continuación de tres encargos. Solo aparece uno
-a la vez en el Diario. Completar un encargo del molino no marca ninguna
-misión original como superada:
+La restauración continúa con seis encargos. El diario muestra uno a la vez.
+Cada encargo tiene un progreso independiente de la campaña original.
 
 - Tras **Miel S.L.** (9305), **Un frasco para Harold** continúa su historia:
   el pan le recordó las meriendas con Hal. Guarda un frasco de miel y
@@ -66,6 +81,9 @@ misión original como superada:
 - Tras **Un nombre ridículo** (9148), **Harina para la mansión** te permite
   enviar dos sacos a Humphrey por el buzón. Si ya completaste los tres hitos
   originales, los encargos nuevos se abren igualmente en su propio orden.
+- En **El telar de Hal**, recoge una tanda de tela refinada.
+- En **Un suéter para Walt**, entrega un suéter en el buzón.
+- En **Pies calientitos**, deja un par de calcetines para Harold en el buzón.
 
 ## Recursos originales
 
@@ -80,8 +98,9 @@ misión original como superada:
   es la del motor original. El estado de construcción es un sprite nuevo
   inspirado en la silueta del molino restaurado.
 - El APK no tiene molino restaurado ni misiones para activarlo. Se conserva
-  el molino nuevo de la actualización como ampliación. Las nueve misiones del molino y
-  sus iconos son nuevos; los iconos reutilizan motivos ilustrados del juego.
+  el molino nuevo de la actualización como ampliación. Las doce misiones del molino
+  son nuevas. Los tres dibujos textiles se generan al compilar y se incorporan
+  al atlas del diario con la paleta original del juego.
 - El interior es una ilustración nueva de esta ampliación: no existe una
   sala original del molino de agua. El polvo que se ve al moler o recoger
   reutiliza cuatro fotogramas de la granja (atlas de mapa 13).
@@ -113,8 +132,10 @@ al compilar, a 32 kHz en mono con 16 bits, sin archivos de sonido externos.
 Se conservan el nombre GreenFarm3-MX.jar, la identidad MIDlet y el registro
 de guardado. Cambiar desde la primera beta conserva el avance: si ya se
 reparó la rueda no es necesario reunir los materiales nuevamente. Si se
-habían retirado las ramas, la primera caja se da por recogida. Esta versión final de la ampliación se distribuye por separado. Para actualizar,
-guarda primero un respaldo de tu granja. La campaña no se activa en las
+habían retirado las ramas, la primera caja se da por recogida. **Respalda
+tu partida antes de actualizar.** Al guardar, el inventario se amplía de
+141 a 144 productos. Para volver al JAR anterior usa el respaldo previo a
+esa ampliación. La campaña no se activa en las
 granjas vecinas.
 
 ## Reproducción de pruebas
@@ -125,6 +146,7 @@ java -cp /tmp/gf3-wm-state WatermillStateTest
 python tests/watermill/check_gameplay.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-molino
 python tests/watermill/check_river.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-rueda
 python tests/watermill/check_story.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-historia
+python tests/watermill/check_recipes.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-textiles
 python tests/audio/check_watermill_audio.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-sonido
 ```
 

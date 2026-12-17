@@ -94,24 +94,39 @@ final class ZoomProbe {
             if(value(game,null,"bH")!=-1 || value(game,null,"bK")!=-1 ||
                     (Integer)MarketProbe.method(game,"a",int.class).invoke(null)!=17)
                 throw new AssertionError("Pinch left a HUD touch active");
-            finger(game,canvas,0,"Pressed",80,240);
-            finger(game,canvas,1,"Pressed",700,240);
-            for(int z:new int[]{87,75,67,57,51,50,64,82,75}) {
-                finger(game,canvas,1,"Dragged",700-(100-z)*10,240);
+            saveLCD("farm-zoom-100");
+            // A 3:4:5 diagonal and an off-centre moving midpoint. A rotation
+            // at constant distance must pan without changing the magnification.
+            finger(game,canvas,0,"Pressed",160,160);
+            finger(game,canvas,1,"Pressed",560,160);
+            int cx=360,cy=160,px=160,py=160,qx=560,qy=160;
+            for(int z:new int[]{100,87,75,67,57,51,50,64,82,75}) {
+                cx=400-40*z/100;cy=240-80*z/100;
+                if(z==87){cx-=37;cy+=25;}
+                px=cx-(6*z+2)/5;py=cy-(8*z+2)/5;
+                qx=2*cx-px;qy=2*cy-py;
+                synchronized(Class.forName("GF3Presentation",false,loader)){
+                    finger(game,canvas,0,"Dragged",px,py);
+                    finger(game,canvas,1,"Dragged",qx,qy);
+                }
                 checkView(game,tiles,z);
                 Thread.sleep(190);
-                if(Math.abs(value(f,camera,"r")+400-centerX*z/100)>1 ||
-                   Math.abs(value(f,camera,"s")+240-centerY*z/100)>1)
-                    throw new AssertionError("Viewport center drift at "+z);
-                if(z==67 || z==75){
+                if(Math.abs(value(f,camera,"r")+cx-(centerX-40)*z/100)>1 ||
+                   Math.abs(value(f,camera,"s")+cy-(centerY-80)*z/100)>1)
+                    throw new AssertionError("Focal point drift at "+z+" ("+value(f,camera,"r")+","+value(f,camera,"s")+")");
+                if(z==67 || z==75 || z==50 || z==87){
                     if(!Arrays.equals(hud,hudMask()))throw new AssertionError("HUD glyphs moved at "+z);
                     saveLCD("farm-zoom-"+z);
                 }
             }
-            finger(game,canvas,1,"Released",450,240);
-            finger(game,canvas,0,"Released",80,240);
+            finger(game,canvas,1,"Released",qx,qy);
+            finger(game,canvas,0,"Released",px,py);
         } finally {System.clearProperty("com.nokia.pointer.number");}
         Thread.sleep(240);
+        checkView(game,tiles,75);
+        javax.microedition.rms.RecordStore prefs=javax.microedition.rms.RecordStore.openRecordStore("GF3-Zoom",false);
+        try{if(prefs.getRecord(1)[0]!=75)throw new AssertionError("Released level not stored");}
+        finally{prefs.closeRecordStore();}
         Object[] layers=(Object[])MarketProbe.field(f,null,"a",java.lang.reflect.Array.newInstance(f,0).getClass());
         Object crop=null;
         for(Object cur=layers[0];cur!=null;cur=MarketProbe.field(f,cur,"a",f)) {
@@ -126,7 +141,7 @@ final class ZoomProbe {
         while(value(f,crop,"D")!=1 && System.currentTimeMillis()<end)Thread.sleep(40);
         if(value(f,crop,"D")!=1 || value(f,crop,"y")!=0)throw new AssertionError("Projected wheat tap missed");
         terrain(loader,camera);
-        System.out.println("ZOOM_OK native options, centered pinch across 50..100%, fixed HUD, wheat harvest at 75%");
+        System.out.println("ZOOM_OK native options, diagonal focal pinch across 50..100%, fixed HUD, saved 75%, wheat harvest");
     }
 
     static int value(Class<?> type,Object o,String field)throws Exception {

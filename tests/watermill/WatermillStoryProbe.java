@@ -21,6 +21,20 @@ final class WatermillStoryProbe {
         engine=WatermillGameplay.engine;state=WatermillGameplay.state;
     }
     private static void save()throws Exception{WatermillGameplay.method(lock,"saveNow",void.class).invoke(null);}
+    private static void textile(int recipe,int output,int count)throws Exception{
+        int before=stock(output);
+        WatermillGameplay.openRecipe();
+        check(WatermillGameplay.i(engine,state,"recipe")==recipe,"Unexpected mission recipe "+recipe);
+        WatermillGameplay.recipeAction();
+        synchronized(lock){
+            java.lang.reflect.Field end=WatermillGameplay.vf(engine,"ready",long.class);
+            check(end.getLong(state)>System.currentTimeMillis(),"Textile batch did not start");
+            end.setLong(state,System.currentTimeMillis()-10L);
+        }
+        WatermillGameplay.recipeAction();
+        check(stock(output)==before+count,"Missing textile output "+output);
+        WatermillGameplay.recipeClose();
+    }
     private static void mailbox(String title,String reply)throws Exception{
         WatermillGameplay.open(WatermillGameplay.box,title);
         WatermillGameplay.arrow();
@@ -74,13 +88,30 @@ final class WatermillStoryProbe {
         check(card()==8,"Original restaurant preparations should unlock the delivery");
         WatermillDiaryProbe.show(8);
         mailbox("Harina para la mansión","De la rueda a la mesa");
-        check(story()==4 && stock(28)==flour+1 && WatermillGameplay.stage()==6 && card()==-1,"Expected two-sack final delivery");
+        check(story()==4 && stock(28)==flour+1 && WatermillGameplay.stage()==6 && card()==9,"Expected two-sack delivery");
+        synchronized(lock){check(WatermillGameplay.change(3,6),"Provide test wool");}
+        int wool=stock(3),fabric=stock(141),sweater=stock(142),socks=stock(143);
+        WatermillDiaryProbe.show(9);
+        textile(1,141,2);
+        check(story()==5 && card()==10 && stock(3)==wool-3,"Collecting fabric should unlock Walt");
+        WatermillDiaryProbe.show(10);
+        textile(2,142,1);
+        check(story()==5 && stock(141)==fabric,"Keep the sweater until the mailbox handoff");
+        mailbox("Un suéter para Walt","Una nota de Walt");
+        check(story()==6 && stock(142)==sweater && card()==11,"Deliver exactly one sweater to Walt");
+        WatermillDiaryProbe.show(11);
+        textile(1,141,2);
+        check(story()==6 && stock(3)==wool-6,"A second batch of cloth must not skip the socks");
+        textile(3,143,1);
+        check(story()==6 && stock(141)==fabric+1,"Keep socks until delivered");
+        mailbox("Pies calientitos","Una carta de Harold");
+        check(story()==7 && stock(143)==socks && card()==-1,"Deliver one pair to Harold");
         save();
-        System.out.println("WATERMILL_STORY_PLAY_OK cards=9316,9317,9318 gates=9305,9121,9148 honey=1 flour=2");
+        System.out.println("WATERMILL_STORY_PLAY_OK cards=9316..9321 gates=9305,9121,9148 honey=1 flour=2 wool=6 sweater=1 socks=1");
     }
     static void reload()throws Exception{
         init();
-        check(WatermillGameplay.stage()==6 && story()==4 && card()==-1,
+        check(WatermillGameplay.stage()==6 && story()==7 && card()==-1,
               "Story completion changed after cold load");
         check(ledger()[303]==9305 && ledger()[121]==9121 && ledger()[148]==9148,
               "Original chronology was rewritten");

@@ -9,6 +9,9 @@ final class GF3Fractional {
     private static final int[] rgba=new int[PIXELS];
     private static final int[] cellX=new int[BLOCK_W],sampleX=new int[BLOCK_W],fractionX=new int[BLOCK_W];
     private static int[] colors;
+    static boolean useSheets;
+    private static Image sheet;
+    private static int sheetWidth;
     private static boolean active(){return a.B>50 && a.B<100;}
     static boolean ready(){
         return a.camera!=null && a.B>=50 && a.B<=100 && k.state!=null &&
@@ -17,6 +20,9 @@ final class GF3Fractional {
     static boolean prescaled(int id){return !active() && a.zoomPreScaled(id);}
     static int centerX(){return (a.camera.r+400)*100/a.B;}
     static int centerY(){return (a.camera.s+240)*100/a.B;}
+    static int left(){return a.camera.r;}
+    static int top(){return a.camera.s;}
+    static void move(int x,int y){a.camera.c(x,y);}
     static void center(int z,int x,int y){a.camera.c(x*z/100-400,y*z/100-240);}
     private static void extent(int z){
         int[] state=k.state[0];
@@ -143,16 +149,68 @@ final class GF3Fractional {
         images[slot]=Image.createRGBImage(rgba,BLOCK_H,BLOCK_W,true);
         return images[slot];
     }
+    private static boolean sheetReady(int z){
+        int w=(BLOCK_W*z+99)/100;
+        if(!useSheets)return false;
+        if(sheet!=null && sheetWidth==w)return true;
+        try{
+            sheet=Image.createImage("/ground-"+w+".png");
+            sheetWidth=w;
+            return true;
+        }catch(IOException unavailable){
+            useSheets=false;
+            return false;
+        }
+    }
+    // The cache wraps in units of 72x36. Split at a wrap, then blit only
+    // the visible part of each projected tile from the filtered atlas.
+    private static void blit(Graphics gc,int layer,int bx,int by,int wlast,int hlast,int ox,int oy,int z){
+        int[] state=k.state[layer];
+        int ww=state[7],hh=state[8],columns=state[2],rows=state[3];
+        byte[] map=k.maps[layer][0],flips=k.maps[layer][1];
+        int tw=BLOCK_W*z,th=BLOCK_H*z,w=sheetWidth,h=(w+1)/2;
+        int endX=(bx+wlast+1)*BLOCK_W,endY=(by+hlast+1)*BLOCK_H;
+        for(int sy=by*BLOCK_H,ey;sy<endY;sy=ey){
+            int dy=(sy+oy)%hh;if(dy<0)dy+=hh;
+            ey=Math.min(endY,sy+hh-dy);
+            for(int sx=bx*BLOCK_W,ex;sx<endX;sx=ex){
+                int dx=(sx+ox)%ww;if(dx<0)dx+=ww;
+                ex=Math.min(endX,sx+ww-dx);
+                int lastX=Math.min(columns,(ex*100+tw-1)/tw);
+                int lastY=Math.min(rows,(ey*100+th-1)/th);
+                for(int y=Math.max(0,sy*100/th);y<lastY;y++){
+                    int top=y*th/100,y0=Math.max(sy,top),y1=Math.min(ey,(y+1)*th/100);
+                    if(y1<=y0)continue;
+                    for(int x=Math.max(0,sx*100/tw);x<lastX;x++){
+                        int left=x*tw/100,x0=Math.max(sx,left),x1=Math.min(ex,(x+1)*tw/100);
+                        if(x1<=x0)continue;
+                        int pos=y*columns+x,id=map[pos]&255;
+                        if(id>=48)continue;
+                        int flip=flips==null?0:flips[pos]&3;
+                        int u=id%6*h+((flip&2)==0?h-(y1-top):y0-top);
+                        int v=id/6*w+((flip&1)==0?x0-left:w-(x1-left));
+                        gc.drawRegion(sheet,u,v,y1-y0,x1-x0,flip,hh-dy-(y1-sy),dx+(x0-sx),Graphics.TOP|Graphics.LEFT);
+                    }
+                }
+            }
+        }
+    }
     static void tiles(Graphics gc,int layer,int bx,int by,int wlast,int hlast,int ox,int oy,boolean local){
         if(!active()){k.drawTiles(gc,layer,bx,by,wlast,hlast,ox,oy,local);return;}
         if(wlast<0 || hlast<0)return;
-        load();
         int[] state=k.state[layer];
         int ww=state[7],hh=state[8],columns=state[2],rows=state[3],z=a.B;
         byte[] ground=k.maps[layer][0],flips=k.maps[layer][1];
-        resetCache(z,ground,flips);
         int cx=gc.getClipX(),cy=gc.getClipY(),cw=gc.getClipWidth(),ch=gc.getClipHeight();
         gc.setClip(0,0,hh,ww);
+        if(sheetReady(z)){
+            blit(gc,layer,bx,by,wlast,hlast,ox,oy,z);
+            gc.setClip(cx,cy,cw,ch);
+            if(!local)a.l=true;
+            return;
+        }
+        load();
+        resetCache(z,ground,flips);
         for(int j=by;j<=by+hlast;j++){
             int destY=(j*BLOCK_H+oy)%hh;if(destY<0)destY+=hh;
             for(int i=bx;i<=bx+wlast;i++){

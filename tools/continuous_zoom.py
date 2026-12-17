@@ -1,9 +1,51 @@
 """Render continuously zoomed terrain with the original map and full-size /9 atlas."""
 import struct
+import zlib
 from .expansion.hives import patch_code
 from .expansion.neighbor import expose
 from .sprites import convert_sprite, geometry, midp_modules, shards
 from .timing.classfile import pack_code, u2
+
+
+def terrain_sheets(data):
+    """Filter the 48 terrain modules once per physical size for JS-based VMs.
+
+    Pack the three channels into wide integer lanes so the same bilinear
+    weights can be applied to all channels without a native image dependency.
+    Each PNG is already in the portrait orientation used by the circular cache.
+    """
+    count, = struct.unpack_from('>H',data)
+    palette = [(r << 48) | (g << 24) | b for r,g,b in
+               struct.iter_unpack('3B',data[2:2+3*count])]
+    pixels = [palette[p] for p in data[2+3*count:]]
+    def chunk(tag, content):
+        return struct.pack('>I',len(content))+tag+content+struct.pack('>I',zlib.crc32(tag+content))
+    def axis(src,dst):
+        for pos in range(dst):
+            fixed=(pos*256+128)*src//dst-128
+            index=min(fixed>>8,src-2)
+            yield index, fixed-index*256
+    for w in range(37,73):
+        h=(w+1)//2
+        width,height=6*h,8*w
+        image=bytearray(height*(width*3+1))
+        ys=list(axis(36,h))[::-1]
+        for x,(ix,fx) in enumerate(axis(72,w)):
+            for m in range(48):
+                start=m*72*36+ix
+                dst=(x+w*(m//6))*(width*3+1)+1+3*h*(m%6)
+                for iy,fy in ys:
+                    p=start+72*iy
+                    lo=pixels[p]*(256-fx)+pixels[p+1]*fx
+                    hi=pixels[p+72]*(256-fx)+pixels[p+73]*fx
+                    rgb=lo*(256-fy)+hi*fy+0x8000008000008000
+                    image[dst]=(rgb>>64)&255
+                    image[dst+1]=(rgb>>40)&255
+                    image[dst+2]=(rgb>>16)&255
+                    dst+=3
+        yield 'ground-'+str(w)+'.png', (b'\x89PNG\r\n\x1a\n'+
+            chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+
+            chunk(b'IDAT',zlib.compress(image,6))+chunk(b'IEND',b''))
 
 
 def wrap(cf, name, desc, original, helper, args, stack, locals_, ret):

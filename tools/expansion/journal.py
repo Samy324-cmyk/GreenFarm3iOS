@@ -50,7 +50,7 @@ def patch_journal(data):
         raise ValueError('Missing journal entry points')
     return patch_retrieval_batches(cf.bytes())
 
-# The stage logic is in GF3Watermill; the six rows are projected into the
+# The stage logic is in GF3Watermill; the rows are projected into the
 # regular diary without occupying new positions in the native save ledger.
 MILL_QUESTS = (
     ("La carta del tío Hal", "Cindy: ¡Llegó una carta de Harold! Encontró los planos del molino.",
@@ -71,6 +71,12 @@ MILL_QUESTS = (
      "Habla con Hal en el molino y recoge otra tanda de harina.", 1),
     ("Harina para la mansión", "Cindy: Humphrey necesita harina para el restaurante. Harold se ofreció a llevársela.",
      "Deja dos sacos de harina en el buzón.", 2),
+    ("El telar de Hal", "Hal: ¡La rueda también mueve mi telar! Con tres ovillos de lana podrás tejer dos piezas de tela.",
+     "Recoge una tanda de tela refinada en el molino.", 1),
+    ("Un suéter para Walt", "Cindy: Walt revisa la rueda al amanecer. Usa dos piezas de tela para hacerle un suéter.",
+     "Deja un suéter en el buzón para Walt.", 1),
+    ("Pies calientitos", "Cindy: ¡Harold se mojó los pies! Con una pieza de tela puedes tejerle calcetines.",
+     "Deja un par de calcetines en el buzón para Harold.", 1),
 )
 
 
@@ -94,7 +100,7 @@ def watermill_quest_data(catalog, localized):
         t,b,o=add(title),add(body),add(objective)
         # This objective's deliberately unused event/actor pair never fires.
         # Counters and card transitions are supplied by GF3WatermillJournal.
-        speaker=(1,1,2,4,4,3,1,4,1)[i]
+        speaker=(1,1,2,4,4,3,1,4,1,4,1,1)[i]
         rows.append((304+i,9310+i,0,t,speaker,b,b,1,0,0,0,0,18,b,18,-1,-1,-1,
                      o,32000,quantity,126,0,0,0,0,0,0,0,0,0,0,0))
     header=bytearray(catalog[:9+len(rows[0])])
@@ -121,7 +127,8 @@ def patch_watermill_diary_save(data):
 
 
 def watermill_journal_icons(jar, updated):
-    """Append nine 66 px frames to native atlas 10 using its existing palette."""
+    """Append mill and textile frames to native atlas 10 using its existing palette."""
+    from .textiles import PRODUCTS, illustration
     import struct
     from pathlib import Path
     import zlib
@@ -145,9 +152,11 @@ def watermill_journal_icons(jar, updated):
         pal=[tuple(colors[i:i+3][::-1]) for i in range(0,len(colors),3)]
         cache={}
         root=Path(__file__).resolve().parents[2]/'assets/watermill'
-        for icon in ('letter','crate','tools','wheel','flour','bread','honey-letter','notebook','basket'):
-            pix=zlib.decompress((root/('journal-'+icon+'.rgba.z')).read_bytes())
+        stock=('letter','crate','tools','wheel','flour','bread','honey-letter','notebook','basket')
+        for icon in stock+tuple(p[0] for p in PRODUCTS):
             sz=66
+            pix=(zlib.decompress((root/('journal-'+icon+'.rgba.z')).read_bytes()) if icon in stock
+                 else illustration(icon,sz))
             if len(pix)!=sz*sz*4:raise ValueError('Incorrect watermill journal badge dimensions')
             indexes=[]
             for r,g,b,a in struct.iter_unpack('4B',pix):

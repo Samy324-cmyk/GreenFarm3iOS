@@ -10,6 +10,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.timing.classfile import ClassFile, Reader, code_parts, instruction_offsets
 
 
+# Only the reflectively instantiated adapter may link these optional device
+# methods. Keep a strict allowlist independent of the build's compile stubs.
+GESTURES = 'com/nokia/mid/ui/gestures/'
+NOKIA = {
+    GESTURES+'GestureInteractiveZone': {('<init>', '(I)V')},
+    GESTURES+'GestureRegistrationManager': {
+        ('register','(Ljava/lang/Object;L'+GESTURES+'GestureInteractiveZone;)Z'),
+        ('setListener','(Ljava/lang/Object;L'+GESTURES+'GestureListener;)V')},
+    GESTURES+'GestureEvent': {('getFlickDirection','()F')} | {(m,'()I') for m in (
+        'getType','getPinchDistanceStarting','getPinchDistanceCurrent','getPinchCenterX',
+        'getPinchCenterY','getPinchCenterChangeX','getPinchCenterChangeY','getStartX',
+        'getStartY','getDragDistanceX','getDragDistanceY')},
+}
+
+
 def classname(cf, index):
     return cf.string(int.from_bytes(cf.pool[index][1:3], 'big'))
 
@@ -83,6 +98,8 @@ def check_code(cf, data):
 
 def check(jar, jad, libraries):
     classes = read_classes(jar)
+    if any(name.startswith(GESTURES) for name in classes):
+        raise ValueError('Device gesture classes must not be bundled in the MIDlet')
     standard = {}
     for library in libraries:
         standard.update(read_classes(library))
@@ -107,7 +124,8 @@ def check(jar, jad, libraries):
             owner = classname(cf, int.from_bytes(ref[1:3], 'big'))
             signature = cf.pool[int.from_bytes(ref[3:5], 'big')]
             key = cf.string(int.from_bytes(signature[1:3], 'big')), cf.string(int.from_bytes(signature[3:5], 'big'))
-            if not resolves(registry, owner, key, name):
+            optional = name=='GF3NokiaPinch' and key in NOKIA.get(owner,())
+            if not optional and not resolves(registry, owner, key, name):
                 raise ValueError(f'{name} calls unresolved {owner}.{key[0]}{key[1]}')
             count += 1
     fields = dict(line.split(': ', 1) for line in jad.read_text('utf-8').splitlines() if line)
