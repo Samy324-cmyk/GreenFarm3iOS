@@ -75,7 +75,7 @@ def check(game,api,out):
           '-cp',os.pathsep.join((str(out),str(api))),'TouchBench',str(game),'480','800','0']
     with (out/'run.log').open('wb') as log:
         proc=subprocess.run(java,cwd=out,input=(ready+'\nwater-play\nquit\n').encode(),
-                            stdout=log,stderr=subprocess.STDOUT,timeout=125)
+                            stdout=log,stderr=subprocess.STDOUT,timeout=170)
     report=(out/'run.log').read_text('latin1')
     if proc.returncode or 'WATERMILL_TOUCH_OK' not in report:
         raise AssertionError(f'Mill gameplay did not finish: {out}')

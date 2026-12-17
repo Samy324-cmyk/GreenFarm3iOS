@@ -54,6 +54,7 @@ def compile_zoom_helpers(api):
           class f {int r,s;void c(int x,int y){} static void changeZoom(int n){} static void e(int n){} static void a(){}}
           class k {static void invalidate(){} static int[][] state; static byte[][][] maps;
             static void drawTiles(javax.microedition.lcdui.Graphics g,int a,int b,int c,int d,int e,int f,int h,boolean l){}}
+          class GF3HomePredator {static boolean watermillPointer(int x,int y,int phase){return false;}}
           class g {static void cancelZoomPress(){}}''',encoding='ascii')
         src=Path(__file__).resolve().parents[1]/'src/catalog/GF3Zoom.java'
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-classpath',str(api),

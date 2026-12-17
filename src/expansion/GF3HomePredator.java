@@ -601,11 +601,18 @@ final class GF3HomePredator {
         return false;
     }
 
+    static boolean watermillPointer(int rawX,int rawY,int phase) {
+        int x=rawY,y=479-rawX;
+        boolean enabled=phase>=0 && a.F==0 && a.C==-1 && a.af==-1 && a.placing==null
+                && GF3KitchenQueue.watermillAvailable() && !overHud(x,y);
+        return GF3Watermill.worldPointer(x,y,phase,enabled);
+    }
+
     static boolean farm(int event) {
         if(event==2 && a.a()==17) {
             GF3Watermill.farmTick();
             if(!GF3Watermill.hasPanel() && a.af==-1 && a.placing==null &&
-                    (GF3Watermill.farmInput(overHud(g.ac,g.ad)) || watermillInput()))return true;
+                    watermillInput())return true;
         }
         if(event==2 || event==3) showAlert();
         if(event==3 && markerState()==1 && a.controls!=null && a.controls[1]!=null && a.controls[1][9][10]==0)a.a(fox,0,-100);

@@ -1,6 +1,6 @@
-# El molino del tío Hal: versión final
+# El molino del tío Hal
 
-Esta ampliación nueva no proviene de una misión del APK. El molino ocupa
+Esta ampliación añade una aventura nueva al JAR. El molino ocupa
 la posición de la ruina original (actor 1017), que conserva su aviso antes
 de que se desbloquee la aventura.
 
@@ -11,24 +11,46 @@ de que se desbloquee la aventura.
   granja ofrece **La carta del tío Hal**. Cindy lee los recados de Harold
   con su retrato original.
 - Harold esconde tres repuestos en seis cajas junto al buzón, la mansión
-  y el molino. Tres contienen tiliches: el aviso original de Cindy dice
+  y el molino. Tres contienen tiliches. El aviso de Cindy dice
   qué encontraste y los señuelos no cuentan ni ocupan el granero. Las cajas
   abiertas no reaparecen al guardar y las restantes se retiran cuando
   completas las piezas. El diario lleva la cuenta de los repuestos.
+- La cámara se centra en cada zona al cerrar el aviso de Cindy. La flecha
+  azul señala la siguiente caja sin revelar el contenido. Si encuentras
+  el repuesto a la primera, la guía pasa a la siguiente zona. Puedes
+  deslizar para mover la cámara y revisar otras cajas por tu cuenta.
 - Toca el molino para empezar **La obra del molino**. Se muestra el molino
   a medio reparar. Toca la obra para ver el tiempo y, si lo deseas, adelantarla
   por **5 billetes del juego** con una segunda confirmación. Esperar los
   **30 minutos** es gratis y el tiempo transcurre con el juego cerrado.
+  La flecha señala la X para volver a la granja mientras sigue la obra.
 - Al terminar, la obra da paso al molino restaurado con la
   rueda en movimiento y un indicador para tocarlo por primera vez.
 - El molino abre un interior propio, con la rueda visible desde el río,
   la maquinaria y los sacos. Conserva los controles y las tarjetas de la
   tolva original. Hal explica la primera molienda en un diálogo. El menú
-  solo muestra la receta, sus ingredientes, el tiempo y la acción: poner **4 trigos**,
-  esperar **12 minutos** y recoger **3 harinas**. Los tiempos no se reducen
+  te guía para elegir la receta, moler **4 unidades de trigo**,
+  esperar **12 minutos** y recoger **3 sacos de harina**. Los tiempos no se reducen
   en esta versión. Si el granero está lleno, la harina permanece.
-- **Pan para el vecino:** hornea pan en la cocina y entrega uno en el buzón
-  de Harold. Después podrás seguir usando el molino libremente.
+- En la granja, toca la barra de la obra o la molienda para volver a
+  abrir el panel. El tiempo restante se conserva al salir y volver.
+- En **Pan para el vecino**, Cindy te envía a la mansión. Abre la cocina,
+  usa 2 de harina y 2 de leche para hornear pan y entrega uno en el buzón.
+  Para entregarlo debes tener al menos un pan más que cuando recogiste
+  la harina. Después podrás seguir moliendo.
+
+## Controles y temporizadores
+
+El JAR dibuja las tarjetas, la X y los botones de acción con los mismos
+controles que usa en la tolva. Los cuadros 54 y 55 del banco 20 indican si puedes pulsar el
+botón. La flecha se anima con el banco 3 y el reloj usa el formato de
+tiempo del propio juego. La barra se dibuja con los cuadros 288, 160,
+161 y 195 del banco 20 del APK. Su relleno indica el tiempo transcurrido.
+
+Un toque sobre una caja o una barra se procesa antes de seleccionar el
+objeto que queda debajo. Arrastrar cancela la acción. Si empieza en una
+caja o barra, el arrastre permite desplazar la vista. Los controles de
+la granja y los tutoriales de la campaña original tienen prioridad.
 
 ## Lo que pasó después
 
@@ -92,9 +114,12 @@ python tests/watermill/check_story.py build/GreenFarm3-MX.jar freej2me_plus-lr.j
 python tests/audio/check_watermill_audio.py build/GreenFarm3-MX.jar freej2me_plus-lr.jar prueba-sonido
 ```
 
-La prueba de emulador usa una copia de una granja y prepara nivel 18 y miel.
-Con toques reales consigue las cajas, abre la obra, cancela una confirmación,
-luego la termina con cinco billetes y completa el HUD de molienda. Para la
-prueba de extremo a extremo se adelanta la espera de la tanda y se provee
-un pan al inventario. Estas ayudas de prueba no están en el juego. Para el montaje se puede usar
-`--audio` para registrar las voces reales de FreeJ2ME sin música del juego.
+La prueba de emulador usa una copia de una granja con nivel 18, la cocina
+restaurada, el capítulo de miel, trigo y leche. Abre las cajas por toque
+y reabre los dos paneles desde sus barras. Comprueba que los deslizamientos
+cancelan la pulsación y que cerrar la confirmación conserva el saldo.
+En la ruta rápida se gastan 5 billetes de la partida de prueba en la obra.
+Se acorta la espera de la molienda solo en el emulador. El recorrido usa
+la harina recogida en la cocina original, adelanta el pan por 6 billetes
+y lo entrega en el buzón. La opción `--audio` registra los sonidos
+reproducidos en FreeJ2ME.

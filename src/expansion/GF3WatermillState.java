@@ -81,6 +81,11 @@ final class GF3WatermillState {
         if(stage!=REPAIR || building!=0L || now<=0L || now>Long.MAX_VALUE-BUILD_MS)return false;
         building=now+BUILD_MS;return true;
     }
+    static int progress(long left,long duration,int width) {
+        if(left>=duration)return 0;
+        if(left<=0L)return width;
+        return (int)((duration-left)*width/duration);
+    }
     long construction(long now) {return building==0L?0L:Math.max(0L,Math.min(BUILD_MS,building-now));}
     boolean completeBuild(long now,boolean expedited) {
         if(stage!=REPAIR || building==0L || (!expedited && now<building))return false;

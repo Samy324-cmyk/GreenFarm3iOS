@@ -38,7 +38,7 @@ def compile_helper(watermill_ids, api):
         stub.write_text('import javax.microedition.lcdui.Graphics; class a {' + '\n'.join(declarations) +
                         'static void gd() {} static void C() {} static void a(int m) {} '
                         'static boolean gf3QueueScreen(int p){return false;} static boolean gf3HomeMill(int p){return false;} static void gf3DrawControl(int gui,short[] s,int x,int y,int row){}  '
-                        'static f guideTarget; static int guideControl; static void a(f actor,int x,int y){} static void clearGuide(){} '
+                        'static int bH; static f camera; static String wmClock(int seconds){return null;} static f guideTarget; static int guideControl; static void a(f actor,int x,int y){} static void clearGuide(){} '
                         'static boolean h(int quest){return false;} static int f(){return 0;} static int C,F,B; static boolean redrawWatermill; static String o; static short[][][] controls; static e[] uiArt; static int a(){return 0;} static void q(int screen){} static void e(int title,int text,int portrait,int button){} static void a(String title,String text,int portrait,int button,boolean b){} static void a(String body,int portrait,int mode){} '
                         'static int g(int t,int i){return 0;} static int b(int i){return 0;} static int c(){return 0;} static void c(int s) {} static int e(){return 0;} static boolean f(int bills){return false;} static void wmRefund(int bills){} '
                         'static void d(int t,int s) {} static boolean changeStock(int t,int p,int n){return false;} '
@@ -50,7 +50,7 @@ def compile_helper(watermill_ids, api):
                         'class GF3HoneyTutorial {static void extracted(){}} '
                         'class h {static h[] tables; int[][] rows;} class e {void a(int frame,int flags,int[] bounds,int offset){}void a(byte[] sheet,int offset){}} '
                         'class GF3FarmAudio {static void watermillStart(){}static void watermillUpdate(boolean inside,boolean working){}static void watermillReady(){}static void watermillCollect(){}static void watermillClose(){}} '
-                        'class GF3Presentation {static void saveNow(){}} class f {int q,y,u,v,E,r,s;boolean a(int v){return false;}static int a(int g,int t,int r,f[] out,int n){return 0;}} '
+                        'class GF3Presentation {static void saveNow(){}} class f {int q,y,u,v,E,r,s;void a(int x,int y,int duration){}void c(int x,int y){}boolean a(int v){return false;}static int a(int g,int t,int r,f[] out,int n){return 0;}} '
                         'class k {k(e sheet,int x,int y){} static void f(){}void b(int id,int loops){}void a(int x,int y){}void c(){}void c(int elapsed){}void d(int zoom){}} class g {static void a(String n,byte[] b) {} '
                         'static int K,L,ac,ad,ab; static Graphics graphics;static int i(){return 0;} '
                         'static void d(Graphics g,int x,int y,int w,int h,boolean rotate) {} '
@@ -81,7 +81,7 @@ def compile_helper(watermill_ids, api):
             cf.pool[i] = entry[:3] + u2(new)
     if remap:
         raise ValueError(f'Unbound cooking fields: {remap}')
-    wm_names={('a','changeStock'):'a',('a','controls'):'a',('a','uiArt'):'a',('g','graphics'):'a',('a','wmRefund'):'h',('a','redrawWatermill'):'l'}
+    wm_names={('a','wmClock'):'e',('a','camera'):'c',('a','changeStock'):'a',('a','controls'):'a',('a','uiArt'):'a',('g','graphics'):'a',('a','wmRefund'):'h',('a','redrawWatermill'):'l'}
     for i,entry in enumerate(list(water.pool)):
         if not entry or entry[0] not in (9,10): continue
         owner=water.string(int.from_bytes(water.pool[int.from_bytes(entry[1:3],'big')][1:],'big'))
@@ -102,8 +102,8 @@ def compile_helper(watermill_ids, api):
 
 def patch_kitchen_queue(engine, catalog_save, watermill_ids, api):
     cf = ClassFile(engine)
-    expose_members(cf,cf.fields,{('b','Lf;'),('aP','I')})
-    expose_members(cf,cf.methods,{('a','(Lf;II)V'),('c','()V')})
+    expose_members(cf,cf.fields,{('b','Lf;'),('aP','I'),('bH','I'),('c','Lf;')})
+    expose_members(cf,cf.methods,{('a','(Lf;II)V'),('c','()V'),('e','(I)Ljava/lang/String;')})
     helper = 'GF3KitchenQueue'
     def call(owner, name, desc):
         return b'\xb8' + u2(cf.ref(owner, name, desc))

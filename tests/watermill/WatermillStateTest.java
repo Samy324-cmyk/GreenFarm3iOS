@@ -12,6 +12,12 @@ public class WatermillStateTest {
         check(a.build(1000L) && !a.build(1100L) && !a.completeBuild(1100L,false),"clock not instant");
         a.write(old);a.read(old);
         check(a.construction(2000L)==GF3WatermillState.BUILD_MS-1000L,"clock persists");
+        for(long duration:new long[]{GF3WatermillState.BUILD_MS,GF3WatermillState.BATCH_MS}){
+            check(GF3WatermillState.progress(duration+1L,duration,147)==0,"backward clock");
+            check(GF3WatermillState.progress(duration/2,duration,147)==73,"half progress");
+            check(GF3WatermillState.progress(1L,duration,147)==146,"last second");
+            check(GF3WatermillState.progress(0L,duration,147)==147,"finished");
+        }
         check(a.completeBuild(a.building,false) && a.stage==4,"natural finish offline");
         check(!a.completeBuild(1000L,true),"cannot finish twice");
         check(a.start(1000L) && !a.start(1001L) && !a.collected(1001L,0),"single batch/timer");

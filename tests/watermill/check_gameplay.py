@@ -28,7 +28,7 @@ for action in ('water-play','water-cold'):
         env[1:1]=['-Dgf3.bench.audio=true','-Dgf3.bench.foreground=true',
                   '-Dgf3.bench.pcmDirectory='+str(out/'media')]
     with (out/(action+'.log')).open('wb') as log:
-        r=subprocess.run(env,cwd=out,input=f'{ready}\n{action}\nquit\n'.encode(),stdout=log,stderr=subprocess.STDOUT,timeout=100)
+        r=subprocess.run(env,cwd=out,input=f'{ready}\n{action}\nquit\n'.encode(),stdout=log,stderr=subprocess.STDOUT,timeout=150)
     chk='WATERMILL_TOUCH_OK' if action=='water-play' else 'WATERMILL_COLD_OK'
     if r.returncode or chk not in (out/(action+'.log')).read_text(encoding='latin-1'):
         raise RuntimeError(f'{action}: see {out}')

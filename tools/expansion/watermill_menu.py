@@ -20,7 +20,7 @@ def _png(pixels, width, height):
             chunk(b'IDAT',zlib.compress(scan,9))+chunk(b'IEND',b''))
 
 
-def _frame(source, number, slices=0, shrink=1):
+def _frame(source, number, slices=0, shrink=1, repeat=1):
     sig,loc,reader,_,extra=geometry(source)
     _,colors,palette,blocks=android_modules(sig,loc,reader,extra)
     length,start,_=sig[3][number]
@@ -53,22 +53,30 @@ def _frame(source, number, slices=0, shrink=1):
         out=bytearray().join(out[4*(y*width+x):4*(y*width+x)+4]
                    for y in range(0,height,shrink) for x in range(0,width,shrink))
         width,height=w,h
+    if repeat>1:
+        if width!=1 or height!=14:
+            raise ValueError("Expected the original timer fill column")
+        out=b"".join(out[4*y:4*y+4]*repeat for y in range(height))
+        width=repeat
     return _png(out,width,height)
 
 
 def watermill_menu(apk):
     banks=[b for v in shards(apk,'assets/800x480/11').values() for b in v]
-    # 35: native confirmation panel; 289/245: active/inactive green button;
-    # 142: dialog close; 234: duration clock; 114: farm-bills icon.
+    # The action and close buttons now use the live MIDlet control renderer.
+    # 35: confirmation panel; 234: duration clock; 114: farm-bills icon.
     # Wheat and flour use the inventory graphics, not drawn silhouettes.
     selections={
-        'plate':(20,35,9,1),'button':(20,289,2,1),'disabled':(20,245,2,1),
-        'close':(20,142,0,1),'clock':(20,234,0,1),'bills':(20,114,0,1),
+        'plate':(20,35,9,1),'clock':(20,234,0,1),'bills':(20,114,0,1),
         'wheat':(9,4,0,2),'flour':(53,0,0,2),
-        'recipe-side':(20,33,9,1),'recipe-info':(20,196,9,1),
+        'recipe-info':(20,196,9,1),
     }
     art={'gf3-watermill-ui-'+k+'.png':_frame(banks[s],f,m,n)
          for k,(s,f,m,n) in selections.items()}
+    # The ported atlas ends before Android's rounded clock surround.
+    # Build the fill once and crop the running length in the MIDP framebuffer.
+    for name,frame,repeat in (('track',288,1),('fill',160,147),('cap',161,1),('shine',195,1)):
+        art['gf3-watermill-ui-'+name+'.png']=_frame(banks[20],frame,repeat=repeat)
     world=[b for v in shards(apk,'assets/800x480/9').values() for b in v]
     for index,frame in enumerate((4,6,8,10)):
         art['gf3-watermill-dust-'+str(index)+'.png']=_frame(world[13],frame,0,4)

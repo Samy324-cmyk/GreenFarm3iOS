@@ -49,6 +49,7 @@ final class GF3Zoom {
         if(cancelPending){
             // A first contact may already have armed a HUD button or actor.
             // Clear the hit on the game thread without firing a release.
+            GF3HomePredator.watermillPointer(0,0,-1);
             g.cancelZoomPress();
             a.bH=a.bK=-1;
             a.m=null;
@@ -58,6 +59,10 @@ final class GF3Zoom {
         int phase=phases[head],x=xs[head],y=ys[head];
         head=(head+1)%CAPACITY;
         count--;
+        if(a.screen()==17 && GF3HomePredator.watermillPointer(x,y,phase)){
+            if(phase==1 && count==0)gestureScreen=-1;
+            return;
+        }
         if(phase==0)canvas.gf3ZoomPressed(x,y);
         else if(phase==1){
             canvas.gf3ZoomReleased(x,y);

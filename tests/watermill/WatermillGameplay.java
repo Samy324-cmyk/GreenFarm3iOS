@@ -46,7 +46,7 @@ final class WatermillGameplay {
     }
     static void open(Object o,String want)throws Exception{
         if(o==box) {
-            focus(o);
+            if(stage()!=5)focus(o); // Delivery must work with the game's own camera.
             Class<?> sprite=Class.forName("e",true,game.getClassLoader());
             Object art=Array.get(vf(game,"b",Array.newInstance(sprite,0).getClass()).get(null),i(actor,o,"E"));
             int[] dims=new int[4];
@@ -113,13 +113,12 @@ final class WatermillGameplay {
             }
         },"video-capture");recorder.setDaemon(true);recorder.start();
     }
-    static final int[] anchors={15,9,27};
+    static final int[] anchors={15,18,27};
     static void marker(String s) {System.out.println("VIDEO_"+s+" "+frame);}
     static void crate(int pair)throws Exception{crate(pair,true);}
     static void crate(int pair,boolean real)throws Exception{
         Object anchor=find(anchors[pair]);check(anchor!=null,"Crate landmark "+pair);
-        focus(anchor);
-        Thread.sleep(350);
+        Thread.sleep(900); // Let the actual guide move the camera.
         int direction=(i(engine,state,"variation")>>pair)&1;
         if(!real)direction=1-direction;
         int n=pair+3*direction;
@@ -127,6 +126,15 @@ final class WatermillGameplay {
         int x=xs[n],y=ys[n]-9;
         System.out.println("CRATE_PIXEL "+n+" "+x+","+y+" real="+real);
         check(x>40 && x<760 && y>55 && y<420,"Crate touch offscreen");
+        if(pair==0 && !real) {
+            MobilePlatform.pointerPressed(479-y,x);Thread.sleep(130);
+            MobilePlatform.pointerDragged(479-y,x+44);Thread.sleep(240);
+            check(xs[n]>x+20,"Dragging over a crate should pan the farm");
+            MobilePlatform.pointerReleased(479-y,x+44);Thread.sleep(300);
+            check(screen()==17 && !(Boolean)method(engine,"has",boolean.class,int.class).invoke(state,n),
+                    "A drag opened the box or its underlying farm object");
+            x=xs[n];y=ys[n]-9;
+        }
         int count=(Integer)method(helper,"cratesFound",int.class).invoke(null);
         marker((real?"CRATE":"JUNK")+pair);
         tap(479-y,x);waitScreen(19);
@@ -150,13 +158,79 @@ final class WatermillGameplay {
     }
     static void openRecipe()throws Exception{millTouch();waitScreen(27);}
     static void recipeAction()throws Exception{tap(479-(i(helper,null,"WORK_Y")+20),i(helper,null,"WORK_X")+105);}
-    static void recipeClose()throws Exception{tap(479-45,745);waitScreen(17);}
+    static void recipeClose()throws Exception{
+        tap(479-45,745);
+        if(stage()==5 && screen()==19){
+            check(((String)vf(game,"p",String.class).get(null)).contains("cocina de la mansión"),"Wrong baking tip");
+            marker("CINDY_BREAD");Thread.sleep(1400);arrow(4);
+        }
+        waitScreen(17);
+    }
     static void selectRecipe()throws Exception{
         tap(479-(i(helper,null,"RECIPE_Y")+75),i(helper,null,"RECIPE_X")+81);
         check(vf(helper,"selected",boolean.class).getBoolean(null),"The flour recipe did not open");
     }
     static void hud(int want)throws Exception{
         check(i(helper,null,"overlay")==want,"Expected mill HUD "+want+" got "+i(helper,null,"overlay"));
+    }
+    static void slideOff(int x,int y)throws Exception{
+        MobilePlatform.pointerPressed(479-y,x);Thread.sleep(155);
+        check(i(helper,null,"panelPress")==5,"Pressed control not highlighted");
+        MobilePlatform.pointerDragged(479-y,x-75);Thread.sleep(95);
+        MobilePlatform.pointerReleased(479-y,x);Thread.sleep(290);
+        check(i(helper,null,"panelPress")==-1,"Release did not clear control");
+    }
+    static void tapMeter()throws Exception{
+        int x=i(helper,null,"meterX")+85,y=i(helper,null,"meterY")+10;
+        check(x>=85 && x<=715 && y>82 && y<460,"Missing mill progress bar");
+        tap(479-y,x);
+    }
+    static void pressControl(int id)throws Exception{
+        for(int[] h:(int[][])vf(game,"i",int[][].class).get(null)){
+            if(h[5]!=id || h[2]<=0 || h[3]<=0)continue;
+            tap(479-h[1]-h[3]/2,h[0]+h[2]/2);
+            return;
+        }
+        throw new AssertionError("No active control "+id+" on "+screen());
+    }
+    static void bake()throws Exception{
+        // The original mansion and kitchen handle all the inventory changes.
+        Object door=find(18);
+        int flour=stock(28),bread=stock(76),milk=stock(2),cash=bills();
+        tap(479-i(actor,door,"v")+50,i(actor,door,"u"));waitScreen(29);
+        pressControl(851970);waitScreen(11);
+        pressControl(1441951);Thread.sleep(500);
+        for(int swipe=0;swipe<2;swipe++){
+            MobilePlatform.pointerPressed(116,690);
+            for(int n=1;n<=20;n++){
+                Thread.sleep(24);
+                MobilePlatform.pointerDragged(116,690-564*n/20);
+            }
+            MobilePlatform.pointerReleased(116,126);
+            Thread.sleep(1050);
+        }
+        pressControl(1441906);waitScreen(10);
+        check(i(game,null,"cG")==76,"Selected recipe is not bread");
+        marker("BREAD_RECIPE");
+        pressControl(458787);
+        check(stock(28)==flour-2 && stock(2)==milk-2,"Wrong bread ingredients");
+        pressControl(458794);waitScreen(11);
+        // With both ingredients on hand, the original kitchen may already
+        // have folded the recipe drawer when returning to the queue.
+        Thread.sleep(650);
+        for(int[] h:(int[][])vf(game,"i",int[][].class).get(null)){
+            if(h[5]==1441951 && h[1]<380 && h[2]>0 && h[3]>0){
+                pressControl(1441951);Thread.sleep(650);break;
+            }
+        }
+        pressControl(1441806);Thread.sleep(1150);
+        check(bills()==cash-6,"Unexpected cost of advancing the kitchen clock");
+        pressControl(1441809);Thread.sleep(700);
+        check(stock(76)==bread+1,"Kitchen should deliver one bread");
+        pressControl(1441879);waitScreen(29);
+        pressControl(852006);waitScreen(17);Thread.sleep(850);
+        check(vf(game,"b",actor).get(null)==box,"Guide should lead back to Harold");
+        System.out.println("WATERMILL_KITCHEN_OK flour=2 milk=2 baked=1");
     }
     static void primary()throws Exception{
         int x=i(helper,null,"left")+290,y=i(helper,null,"top")+140;
@@ -187,6 +261,9 @@ final class WatermillGameplay {
             ledger[49]=9049;
             check((Boolean)method(helper,"eligible",boolean.class).invoke(null),"Original ghost and honey gates open the campaign");
             check(change(9,8),"Provide wheat");
+            ledger[0]=9000;
+            vf(game,"G",int.class).setInt(null,1);
+            check(change(2,1) && stock(2)==2,"Provide the second milk");
         }
         Thread.sleep(400);
         if(Boolean.getBoolean("gf3.bench.foreground")){
@@ -197,13 +274,16 @@ final class WatermillGameplay {
             marker("LETTER");
             step(box,"La carta del tío Hal",1);
             Thread.sleep(330);
+            int xp=(Integer)method(game,"x",int.class).invoke(null);
             int beforeCrates=bills(),coins=(Integer)method(game,"d",int.class).invoke(null);
             for(int pair=0;pair<3;pair++){crate(pair,false);crate(pair,true);}
             check(bills()==beforeCrates && (Integer)method(game,"d",int.class).invoke(null)==coins && coins>=0,"Crates altered saved currency");
+            check((Integer)method(game,"x",int.class).invoke(null)==xp,"Harvested a crop beneath a crate");
             check(stage()==3,"Materials did not unlock construction");
             marker("BUILD");
             focus(mill);marker("RUIN");Thread.sleep(700);
             millTap();hud(1);Thread.sleep(1000);
+            slideOff(i(helper,null,"left")+290,i(helper,null,"top")+140);hud(1);
             primary();hud(2);marker("TIMER");Thread.sleep(1150);
             long build=vf(engine,"building",long.class).getLong(state);
             check(build>System.currentTimeMillis()+1700000,"Real 30 minute timer");
@@ -212,8 +292,12 @@ final class WatermillGameplay {
             Object[] work=(Object[])vf(helper,"work",Array.newInstance(imageType,0).getClass()).get(null);
             check(work[0]!=null || work[1]!=null,"Worksite sprite was not drawn at the native world position");
             System.out.println("WATERMILL_WORKSITE_OK");
-            millTap();hud(2);primary();hud(3);marker("SKIP");Thread.sleep(950);
-            int cash=bills();close();hud(2);
+            tapMeter();hud(2);
+            check(vf(engine,"building",long.class).getLong(state)==build,"Reopening reset construction");
+            primary();hud(3);marker("SKIP");Thread.sleep(950);
+            int cash=bills();
+            slideOff(i(helper,null,"left")+290,i(helper,null,"top")+140);hud(3);
+            close();hud(2);
             check(bills()==cash,"Cancelling spent bills");
             primary();hud(3);primary();waitScreen(19);
             check("La primera molienda".equals(vf(game,"o",String.class).get(null)) &&
@@ -228,19 +312,26 @@ final class WatermillGameplay {
             check(animated>=3,"Restored wheel did not render multiple frames: "+animated);
             int wheat=stock(9),flour=stock(28),bread=stock(76);
             openRecipe();marker("RECIPE_LIST");Thread.sleep(850);
+            recipeAction();check(stock(9)==wheat,"An unselected recipe spent wheat");
             selectRecipe();marker("HUD");Thread.sleep(1250);
+            slideOff(i(helper,null,"WORK_X")+105,i(helper,null,"WORK_Y")+20);
+            check(stock(9)==wheat,"Dragging started milling");
             recipeAction();marker("MILLING");Thread.sleep(1200);
             check(stock(9)==wheat-4 && stock(28)==flour,"Consumes a single batch");
             long ready=vf(engine,"ready",long.class).getLong(state);
             check(ready>System.currentTimeMillis()+600000,"Real 12-minute timer");
             recipeAction();check(stock(9)==wheat-4,"Duplicate milling");
+            recipeClose();tapMeter();waitScreen(27);
+            check(vf(engine,"ready",long.class).getLong(state)==ready,"Reopening reset milling");
             marker("FAST_FORWARD");
             synchronized(lock){vf(engine,"ready",long.class).setLong(state,System.currentTimeMillis()-10L);}
             Thread.sleep(1150);marker("HARVEST");
             recipeAction();check(stage()==5 && stock(28)==flour+3,"Batch pays exactly three");
-            Thread.sleep(1050);recipeClose();
-            marker("SEED_BREAD");
-            synchronized(lock){check(change(76,1),"Provide one baked bread for turn-in test");}
+            Thread.sleep(1050);recipeClose();Thread.sleep(700);
+            check(vf(game,"b",actor).get(null)==find(18),"Guide should point to the manor entrance");
+            System.out.println("WATERMILL_CONTROLS_OK timers=2 slides=3 kitchen=18");
+            marker("BAKE_BREAD");
+            bake();
             open(box,"Pan para el vecino");arrow();Thread.sleep(650);
             check(stage()==6 && stock(76)==bread,"Exactly one bread delivery");
             if(screen()==19){check(i(game,null,"eG")==26,"Epilogue must use ghost Hal");arrow();waitScreen(17);}
