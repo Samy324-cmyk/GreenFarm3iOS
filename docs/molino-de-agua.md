@@ -87,12 +87,26 @@ misión original como superada:
   reutiliza cuatro fotogramas de la granja (atlas de mapa 13).
 - Las paletas del molino restaurado entran en el agua. Frente a la rueda
   se ven ondas y salpicaduras en movimiento.
-- El sonido del extractor de miel del APK (80) se reutiliza mientras la
-  molienda está en marcha y la sala está abierta. El aviso de tanda lista
-  reutiliza el de la tolva (36) y recoger harina reutiliza el del extractor
-  (81). No se atribuyen al molino de agua del APK. Las voces del molino no
-  reemplazan música, ambiente ni sonidos de los animales y respetan silencio,
-  pausa y salida de la sala.
+
+## Música y sonidos del molino
+
+**La rueda del río** es un tema original en sol mayor. La guitarra, el
+contrabajo y las campanitas acompañan el inicio de la búsqueda. En la
+segunda parte, la flauta retoma la melodía. Suena al abrir la primera
+tarjeta del diario o al leer la carta, y vuelve en la primera lección de
+Hal. Cambiar de panel o abrir una caja no reinicia la pieza. Una variación
+breve acompaña la receta del pan y su entrega cuando el canal queda libre.
+
+El molino tiene nueve efectos propios. El papel anuncia la carta, las
+cajas tienen sonidos distintos según su contenido y los martillazos
+marcan el inicio de la obra. Al terminar se oye el agua y una fanfarria.
+Dentro del molino se escuchan la rueda y el agua mientras mueles. Al
+salir, la rueda deja de sonar. La campana de harina lista, el saco y la
+entrega tienen sus propios avisos.
+
+Puedes apagar la música y conservar los efectos, o al revés. Las opciones
+del juego también se aplican a las grabaciones nuevas. Cada una se genera
+al compilar, a 32 kHz en mono con 16 bits, sin archivos de sonido externos.
 
 ## Partidas
 

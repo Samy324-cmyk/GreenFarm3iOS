@@ -103,6 +103,9 @@ final class GF3Watermill {
         // The original four-argument overload hardcodes Cindy (sheet 7).
         // The other native dialogue overload honors the supplied character.
         a.a(title,body,portrait,0,false);
+        if(act==LETTER || act==FIRST_MILL)GF3FarmAudio.watermillTheme(false);
+        else if(act==DELIVER || act==STORY_HAL)GF3FarmAudio.watermillTheme(true);
+        if(act==LETTER || act==STORY_HONEY || act==STORY_FLOUR)GF3FarmAudio.watermillLetter();
         return true;
     }
     static boolean mailbox() {
@@ -131,7 +134,7 @@ final class GF3Watermill {
     private static boolean finish(boolean expedited) {
         if(!state.completeBuild(System.currentTimeMillis(),expedited))return false;
         boolean wasOpen=overlay!=0;overlay=0;
-        refreshScenery();error="";a.c(53);GF3Presentation.saveNow();
+        refreshScenery();error="";GF3FarmAudio.watermillBuild(true);GF3Presentation.saveNow();
         if(expedited && wasOpen)openRecipe();
         return true;
     }
@@ -145,7 +148,7 @@ final class GF3Watermill {
     private static void interact() {
         long now=System.currentTimeMillis();
         if(overlay==BUILD) {
-            if(state.build(now)) {refreshScenery();overlay=TIMER;a.c(53);GF3Presentation.saveNow();}
+            if(state.build(now)) {refreshScenery();overlay=TIMER;GF3FarmAudio.watermillBuild(false);GF3Presentation.saveNow();}
         } else if(overlay==TIMER) {
             if(!finish(false)) {overlay=CONFIRM;error="";a.c(61);}
         } else if(overlay==CONFIRM) {
@@ -238,6 +241,7 @@ final class GF3Watermill {
         if(cmd==LETTER && state.accept((int)(System.currentTimeMillis()>>>1))) {follow=true;GF3Presentation.saveNow();}
         else if(cmd==STORY_HONEY && storyCard()==6 &&
                 a.changeStock(0,GF3WatermillState.HONEY,-1) && state.advanceStory(0)) {
+            GF3FarmAudio.watermillDelivered();
             GF3Presentation.saveNow();
             show("La carta de Harold","«Gracias por la miel. Dile a Hal que todavía me acuerdo de su cuaderno del molino. Ahí anotaba los encargos de todo el pueblo. Harold»",NOOP);
         }
@@ -246,6 +250,7 @@ final class GF3Watermill {
         }
         else if(cmd==STORY_FLOUR && storyCard()==8 &&
                 a.changeStock(0,GF3WatermillState.FLOUR,-STORY_FLOUR_COST) && state.advanceStory(3)) {
+            GF3FarmAudio.watermillDelivered();
             GF3Presentation.saveNow();
             show("De la rueda a la mesa","Humphrey recibió los sacos. Harold dejó una nota: «Antes esperaba a Hal junto al río. Ahora esperaré el pan en la mansión. Guárdenme un lugar».",NOOP);
         }
@@ -254,7 +259,7 @@ final class GF3Watermill {
             GF3Presentation.saveNow();
         }
         else if(cmd==DELIVER && state.canDeliver(a.g(0,GF3WatermillState.PAN)) && a.changeStock(0,GF3WatermillState.PAN,-1)) {
-            state.deliver();GF3Presentation.saveNow();
+            state.deliver();GF3FarmAudio.watermillDelivered();GF3Presentation.saveNow();
             show("El molino vuelve a la vida","Parece que Harold ya recibió el pan. ¡Me alegra ver mi vieja rueda girar otra vez! Vuelve cuando quieras moler más trigo. Tu tío Hal.",NOOP,26);
         }
         if(action==0)GF3KitchenQueue.leaveWatermillDialogue();
@@ -356,7 +361,7 @@ final class GF3Watermill {
         if(key==GF3WatermillState.CRATES)return mill();
         int found=state.openCrate(key);
         if(found==-1)return false;
-        a.c(found>=0?38:61);GF3Presentation.saveNow();
+        GF3FarmAudio.watermillFind(found>=0);GF3Presentation.saveNow();
         follow=true;GF3WatermillGuide.clear();
         String item=found>=0?PARTS[found]:g.c(JUNK[(-found-2+state.variation)%JUNK.length]);
         a.a(g.c(154)+item,7,0);
@@ -636,6 +641,7 @@ final class GF3Watermill {
         if(openAfterLesson){openAfterLesson=false;openRecipe();return;}
         if(breadNotice && stage()==GF3WatermillState.BREAD && a.C==-1){
             breadNotice=false;follow=true;GF3WatermillGuide.clear();
+            GF3FarmAudio.watermillTheme(true);
             a.a("En la cocina de la mansión, usa 2 de harina y 2 de leche para hacer pan. ¡Deja uno en el buzón para Harold!",7,0);
             return;
         }

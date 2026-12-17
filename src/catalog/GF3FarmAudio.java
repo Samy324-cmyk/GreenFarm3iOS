@@ -1,10 +1,10 @@
 /** Play the 4.4.4 farm music and ambience alongside the native MIDP effects. */
 final class GF3FarmAudio {
     private static final int MUSIC=1,AMBIENCE=2,FARM_LOOP=25,FIRST_EFFECT=3,LAST_EFFECT=7,WILDLIFE=8,FEEDING=9,THREATS=10,PICKUP=11,FLYOVER=12,DISTANT_WOLF=13,BRIGHT_HOWL=14,MILL_LOOP=15,MILL_ACTION=16;
-    // Unchanged APK samples, using the duplicate slots so the farm's
-    // ordinary feed/honey cues do not share the mill's MMAPI player.
-    private static final int MILL_GRIND=133,MILL_READY=89,MILL_COLLECT=134;
-    private static boolean millGrinding,millAction;
+    // Keep the pickup tail independent from the ready bell and the wheel.
+    private static final int MILL_REWARD=17;
+    private static boolean millGrinding,millAction,millReward;
+    private static int musicCue=-1;
     private static long millRetryAt;
     private static final long HOWL_INTERVAL=14400L, HOWL_FIRST=2000L;
     private static final long BRIGHT_INTERVAL=7200L, BRIGHT_FIRST=5500L;
@@ -20,7 +20,7 @@ final class GF3FarmAudio {
     private static int warmCursor;
     private static long warmAt;
     private static final long[] lastCue=new long[163];
-    private static final long[] reservedUntil=new long[MILL_ACTION+1];
+    private static final long[] reservedUntil=new long[MILL_REWARD+1];
 
     private static void loadSlot(int cue) {
         if(!k.loaded(cue)) {
@@ -56,7 +56,12 @@ final class GF3FarmAudio {
     // panel. Only nQ also checks HN for the special first-row theme.
     static void journalCard() {
         original(60);
+        int id=a.fE>=0 && a.bD!=null && a.fE<a.bD.length?a.bD[a.fE]:-1;
         a.hc();
+        // The watermill may be projected into any of the four rows.
+        // Layout refreshes never call this tap-only hook.
+        if(id==9310 || id==9314)watermillTheme(false);
+        else if(id==9315)watermillTheme(true);
     }
 
     static void firstJournalCard() {
@@ -158,6 +163,31 @@ final class GF3FarmAudio {
 
     private static boolean millSoundAllowed() {return a.R && a.S && !a.W;}
 
+    static void watermillTheme(boolean shortVersion) {
+        if(!a.R || !a.T || a.F!=0 || a.C!=-1)return;
+        int theme=shortVersion?GF3AudioIds.millReprise:GF3AudioIds.millTheme;
+        long now=System.currentTimeMillis();
+        // Only the random farm playlist can give way to a lesson. Never
+        // interrupt a dog, honey or predator cue, or restart on each panel.
+        if(k.playing(MUSIC) || now-musicStarted<250L) {
+            if(musicCue<1 || musicCue>9)return;
+            loadSlot(theme);
+            if(!k.loaded(theme))return;
+            k.a(MUSIC,true);
+        }
+        queue(MUSIC,theme,false);
+        if(k.loaded(theme)){musicCue=theme;musicStarted=now;}
+    }
+
+    static void watermillLetter() {watermillAction(GF3AudioIds.millLetter,false);}
+    static void watermillFind(boolean part) {
+        watermillAction(part?GF3AudioIds.millPart:GF3AudioIds.millJunk,part);
+    }
+    static void watermillBuild(boolean restored) {
+        watermillAction(restored?GF3AudioIds.millRestored:GF3AudioIds.millBuild,restored);
+    }
+    static void watermillDelivered() {watermillAction(GF3AudioIds.millDeliver,true);}
+
     static void watermillStart() {watermillUpdate(true,true);}
 
     static void watermillUpdate(boolean inside,boolean working) {
@@ -171,8 +201,8 @@ final class GF3FarmAudio {
         }
         long now=System.currentTimeMillis();
         if(now<millRetryAt || (millGrinding && k.playing(MILL_LOOP)))return;
-        queue(MILL_LOOP,MILL_GRIND,true);
-        millGrinding=k.loaded(MILL_GRIND);
+        queue(MILL_LOOP,GF3AudioIds.millGrind,true);
+        millGrinding=k.loaded(GF3AudioIds.millGrind);
         // Safeguard providers that accept or realize a queue asynchronously.
         millRetryAt=now+250L;
     }
@@ -186,29 +216,36 @@ final class GF3FarmAudio {
         millRetryAt=0L;
     }
 
-    private static void watermillAction(int cue) {
+    private static void watermillAction(int cue,boolean reward) {
         if(!millSoundAllowed())return;
         loadSlot(cue);
         if(!k.loaded(cue))return;
         // Ready and collect are separate actions even if tapped in one beat.
-        k.a(MILL_ACTION,cue,1,a.at,2);
-        millAction=true;
+        k.a(reward?MILL_REWARD:MILL_ACTION,cue,1,a.at,2);
+        if(reward)millReward=true;
+        else millAction=true;
     }
 
     static void watermillReady() {
         stopMillGrinding();
-        watermillAction(MILL_READY);
+        watermillAction(GF3AudioIds.millReady,false);
     }
 
     static void watermillCollect() {
         stopMillGrinding();
-        watermillAction(MILL_COLLECT);
+        watermillAction(GF3AudioIds.millCollect,true);
     }
 
     static void watermillClose() {
         stopMillGrinding();
+        // Let a short pickup finish while Cindy opens the next dialogue.
+        if(!millSoundAllowed())silenceMillActions();
+    }
+
+    private static void silenceMillActions() {
         if(millAction)k.a(MILL_ACTION,true);
-        millAction=false;
+        if(millReward)k.a(MILL_REWARD,true);
+        millAction=millReward=false;
     }
 
     static void feeding(int unused) {
@@ -267,23 +304,24 @@ final class GF3FarmAudio {
         // a theme submitted in the same frame as the first fox's arrival.
         if(k.playing(MUSIC) || System.currentTimeMillis()-musicStarted<150L)return;
         queue(MUSIC,cue,repeat);
-        if(k.loaded(cue))musicStarted=System.currentTimeMillis();
+        if(k.loaded(cue)){musicCue=cue;musicStarted=System.currentTimeMillis();}
     }
 
     static void stop() {
         if(a.R) {
             a.gf3StopSound();
             if(k.loaded(0) || k.loaded(13) || k.loaded(FARM_LOOP)) {
-                for(int channel=MUSIC;channel<=MILL_ACTION;channel++) k.a(channel,true);
+                for(int channel=MUSIC;channel<=MILL_REWARD;channel++) k.a(channel,true);
             }
         }
         watermillClose();
+        silenceMillActions();
         for(int i=0;i<reservedUntil.length;i++)reservedUntil[i]=0;
         for(int i=0;i<lastCue.length;i++)lastCue[i]=0;
         ambient=false;
         howlLive=false;brightLive=false;nextHowl=0L;nextBright=0L;
         warmCursor=0;warmAt=0;
-        musicStarted=0;
+        musicStarted=0;musicCue=-1;
     }
 
     static void update() {

@@ -14,7 +14,7 @@ import wave
 from zipfile import ZipFile
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from tools.media import unpack, read_audio_bank, DISTANT_WOLF_SLOT, DISTANT_WOLF_GAIN, BRIGHT_HOWL_SLOT, BRIGHT_HOWL_SOURCE, BRIGHT_HOWL_GAIN
+from tools.media import unpack, read_audio_bank, DISTANT_WOLF_SLOT, DISTANT_WOLF_GAIN, BRIGHT_HOWL_SLOT, BRIGHT_HOWL_SOURCE, BRIGHT_HOWL_GAIN, MILL_SLOTS
 
 
 def aac_reference(path, source, decoder):
@@ -60,8 +60,22 @@ def verify(apk,game,decoder):
             raise AssertionError(f'Playback banks disagree for Android {idx}')
         by_source[idx]=data[1:]
     mapped={info['j2me'] for info in report['media']['apkAudio']}
+    unique={info['wavSha256'] for info in report['media']['apkAudio']}
+    expansion=report['media']['watermillAudio']
+    assert {row['name']:row['j2me'] for row in expansion}==MILL_SLOTS
+    for row in expansion:
+        slot=row['j2me']
+        assert slot not in mapped and bank[slot][0]==1
+        data=bank[slot][1:]
+        digest=sha256(data).hexdigest()
+        assert digest==row['wavSha256'] and digest not in unique
+        with wave.open(io.BytesIO(data)) as sound:
+            assert (sound.getframerate(),sound.getnchannels(),sound.getsampwidth())==(32000,1,2)
+            assert sound.getnframes()==row['frames'] and any(sound.readframes(row['frames']))
+        mapped.add(slot)
+        unique.add(digest)
     if any(data for slot,data in enumerate(bank) if slot not in mapped):
-        raise AssertionError('A legacy recording survived the original-only audio bank')
+        raise AssertionError('Unaccounted recording in the audio bank')
     if set(by_source)!=set(range(82)) or len(originals)!=82:
         raise AssertionError('Incomplete Android audio library')
     if derived.keys()!=expected_layers.keys():

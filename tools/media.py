@@ -192,7 +192,12 @@ DISTANT_WOLF_GAIN = 0.12
 BRIGHT_HOWL_SLOT = 164
 BRIGHT_HOWL_SOURCE = 69
 BRIGHT_HOWL_GAIN = 0.14
-AUDIO_SLOT_COUNT = BRIGHT_HOWL_SLOT + 1
+# The first 165 positions retain their original meaning, including the
+# duplicate animal and honey players. The expansion has its own namespace.
+MILL_SLOTS = {name: BRIGHT_HOWL_SLOT + 1 + i for i, name in enumerate((
+    "theme", "letter", "junk", "part", "build", "restored", "grind",
+    "ready", "collect", "deliver", "reprise"))}
+AUDIO_SLOT_COUNT = max(MILL_SLOTS.values()) + 1
 # Event-only tracks have no equivalent in the original touch dispatch. Keep
 # both editions' behavior addressable, including their unrelated cue numbers.
 ADDITIONAL_SOUNDS = {source:137+i for i,source in enumerate((35,57,62,63,66,67,72,74,75,76,77,78,79))}
@@ -366,6 +371,16 @@ def aac_wav(source, scratch, decoder):
     return output.getvalue(), frames
 
 
+def mill_recordings():
+    from .expansion.mill_music import tutorial_music, tutorial_reprise
+    from .expansion.mill_effects import mill_effects
+    recordings = mill_effects()
+    recordings.update(theme=tutorial_music(), reprise=tutorial_reprise())
+    if recordings.keys() != MILL_SLOTS.keys():
+        raise ValueError("Incomplete watermill score or effects")
+    return recordings
+
+
 def build_audio(jar, apk, decoder):
     android = unpack(apk.read("assets/800x480/8"))
     original = unpack(jar.read("3"))
@@ -431,10 +446,26 @@ def build_audio(jar, apk, decoder):
                          "sampleRate": rate, "channels": channels, "gain": gain,
                          "sourceSha256": sha256(android[source][1:]).hexdigest(),
                          "wavSha256": sha256(data).hexdigest()})
+    expansion = []
+    recordings = mill_recordings()
+    known = {item["wavSha256"] for item in metadata}
+    for name, slot in MILL_SLOTS.items():
+        data = recordings[name]
+        digest = sha256(data).hexdigest()
+        if slot != len(result) or digest in known or len(data)+9 > 4*1024*1024:
+            raise ValueError(f"Invalid or duplicate mill recording: {name}")
+        with wave.open(io.BytesIO(data)) as sample:
+            frames = sample.getnframes()
+            if (sample.getframerate(), sample.getnchannels(), sample.getsampwidth()) != (32000, 1, 2) or not frames:
+                raise ValueError(f"Invalid mill PCM format: {name}")
+        known.add(digest)
+        result.append(b"\x01" + data)
+        expansion.append({"j2me": slot, "name": name, "frames": frames,
+                          "sampleRate": 32000, "channels": 1, "wavSha256": digest})
     data = pack(result)
     if unpack(data) != result:
         raise ValueError("Audio pack round-trip failed")
-    return data, metadata
+    return data, metadata, expansion
 
 
 def shard_audio(data):
@@ -478,10 +509,11 @@ def read_audio_bank(jar):
 def build_media(jar: zipfile.ZipFile, apk: zipfile.ZipFile, *, decoder=None):
     from .store_locale import localize_store
     data, report = localize(jar, apk)
-    audio, cues = build_audio(jar, apk, decoder)
+    audio, cues, mill = build_audio(jar, apk, decoder)
     updates = {"EN": data, **shard_audio(audio), **localize_store(jar)}
     updates["999"] = resize_index(jar.read("999"), updates, jar)
     return updates, {"language": "es-MX", "strings": report, "apkAudio": cues,
+                     "watermillAudio":mill,
                      "distinctAndroidRecordings":len({row['apk'] for row in cues}),
                      "audioShards":len(shard_audio(audio)),
                      "catalogLabels":23, "regionalNotices":11}

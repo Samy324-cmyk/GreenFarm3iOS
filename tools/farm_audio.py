@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 from tools.expansion.neighbor import expose
 from tools.expansion.hives import patch_code
-from tools.media import (MUSIC, EFFECTS, GAMEPLAY_SOUNDS, ANIMAL_SOUNDS, ORIGINAL_EMPTY_SLOTS,
+from tools.media import (MUSIC, EFFECTS, GAMEPLAY_SOUNDS, ANIMAL_SOUNDS, ORIGINAL_EMPTY_SLOTS, MILL_SLOTS,
                          PET_SOURCE_TO_SLOT, EXTRACTOR_SOURCE_TO_SLOT, ADDITIONAL_SOUNDS, COLLAR_KEY_SOUND, DISTANT_WOLF_SLOT, BRIGHT_HOWL_SLOT)
 from tools.timing.classfile import ClassFile, code_parts, convert_helper, pack_code, u2
 
@@ -43,7 +43,7 @@ def patch_farm_audio(game_data,sound_data):
                     header,code,ex,extras=code_parts(body)
                     if code[5:9]!=bytes.fromhex('04b3006c') or ex!=u2(0) or extras:
                         raise ValueError('Unknown sound channel initialization')
-                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x11'+code[6:],ex,extras)
+                    attributes[index]=tag,pack_code(header,code[:5]+b'\x10\x12'+code[6:],ex,extras)
     # k.a(String,int,boolean) originally opens the global g resource reader.
     # Load only the requested audio shard using an independent stream instead.
     def field(owner,name,desc):
@@ -138,7 +138,7 @@ def patch_farm_audio(game_data,sound_data):
         folder=Path(tmp)
         stub=folder/'a.java'
         stub.write_text('''class a {static boolean R,T,S,V,W,intro;static int at,C,aw,F; static long lastEffect;static int[][] d;
-            static int[] bE; static void hc(){} static void e(int id,int flags){} static boolean loadSound(int id){return false;}
+            static int[] bE,bD; static int fE; static void hc(){} static void e(int id,int flags){} static boolean loadSound(int id){return false;}
             static int a(){return 0;} static int f(){return 0;} static void b(int[] point,int[] screen){} static void c(int cue){} static void gf3StopSound(){}}
             class k {static boolean loaded(int cue){return false;} static boolean playing(int ch){return false;}
             static void tick(){} static void a(int ch,int cue,int loops,int volume,int priority){} static void a(int ch,boolean stop){}}
@@ -149,7 +149,8 @@ def patch_farm_audio(game_data,sound_data):
         slots.update(PET_SOURCE_TO_SLOT|EXTRACTOR_SOURCE_TO_SLOT|ADDITIONAL_SOUNDS|{73:COLLAR_KEY_SOUND})
         ids=folder/'GF3AudioIds.java'
         ids.write_text('class GF3AudioIds {static final int[] slots={'+
-                       ','.join(str(slots[i]) for i in range(82))+'};static final int distantWolf='+str(DISTANT_WOLF_SLOT)+';static final int brightHowl='+str(BRIGHT_HOWL_SLOT)+';}',encoding='ascii')
+                       ','.join(str(slots[i]) for i in range(82))+'};static final int distantWolf='+str(DISTANT_WOLF_SLOT)+';static final int brightHowl='+str(BRIGHT_HOWL_SLOT)+';'+
+                       ''.join(f'static final int mill{name.capitalize()}={slot};' for name,slot in MILL_SLOTS.items())+'}',encoding='ascii')
         api=folder/'javax/microedition/media/Player.java'
         api.parent.mkdir(parents=True)
         api.write_text('package javax.microedition.media; public interface Player {int REALIZED=200,STARTED=400;'

@@ -111,13 +111,15 @@ Las fuentes originales, incluido el aullido de un ataque, conservan su PCM,
 y también permanece la relación de duración y cadencia de las capas.
 La prueba de Manic comprueba las nuevas amplitudes de salida por separado.
 
-`check_watermill_audio.py juego.jar freej2me_plus-lr.jar salida` ejecuta la
-restauración por toques reales, arranca una tanda de harina, sale y entra de
-nuevo, comprueba la opción de efectos y cobra la harina. Captura y compara
-las muestras PCM de la maquinaria y ambos avisos. No hay una tanda
-funcional en el molino original Android que sirva de referencia directa.
-La ampliación reutiliza el giro del extractor (fuente 80, copia 133), el
-aviso de apertura del molino de pienso listo (fuente 36, copia 89), y el
-cobro del extractor (fuente 81, copia 134), sin sintetizar ni cambiar las
-grabaciones. La repetición de la maquinaria y sus reglas de pausa
-pertenecen al nuevo molino.
+`check_watermill_audio.py juego.jar freej2me_plus-lr.jar salida` conduce la
+misión de nivel 18 con toques en FreeJ2ME. La prueba identifica las muestras
+que llegan al mezclador y comprueba los dos temas y los nueve efectos propios.
+También verifica la pausa del molino al salir, el silencio de efectos, la
+reanudación, los tres hallazgos de cada tipo y el aviso único de harina lista.
+
+La partitura está en `tools/expansion/mill_music.py` y los efectos en
+`tools/expansion/mill_effects.py`. El banco reserva las posiciones 165 a 175.
+El informe de compilación distingue estas once grabaciones en
+`media.watermillAudio` de las 82 fuentes originales en `media.apkAudio`.
+La prueba `verify_bank.py` valida el formato, la integridad y la procedencia
+de ambos grupos por separado.
