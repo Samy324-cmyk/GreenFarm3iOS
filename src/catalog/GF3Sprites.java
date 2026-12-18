@@ -76,7 +76,12 @@ final class GF3Sprites {
         for(int j=0;j<prior;j++){
             if(tracked[prev][j]!=owner)continue;
             int a=x-px[prev][j],b=py[prev][j]-y;
-            if(a!=0 || b!=0)walking=true;
+            if(a!=0 || b!=0){
+                walking=true;
+                // Walking continues after the user lifts their finger.
+                // Leave the same quiet interval after the farmer arrives.
+                if(kind==42)GF3Presentation.touch();
+            }
             if(a>=-48 && a<=48 && b>=-48 && b<=48){dx=a;dy=b;}
             break;
         }
