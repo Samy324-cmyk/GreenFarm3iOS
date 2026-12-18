@@ -178,8 +178,10 @@ def build(source, output, api, javac="javac"):
                         "void gf3PointerReleased(int x,int y){} void gf3PointerDragged(int x,int y){}} "
                         "class GF3Wheel {static boolean resourcePointer(int x,int y,int phase){return false;}} "
                         "class GF3Watermill {static boolean pointer(int x,int y,int phase){return false;}} "
-                        "class GF3Camera {static boolean fit(javax.microedition.lcdui.Graphics gc,javax.microedition.lcdui.Image src,int x,int y,int w,int h){return false;} static void sky(javax.microedition.lcdui.Graphics g){} static boolean world(){return false;} static boolean preview(javax.microedition.lcdui.Graphics dest){return false;}} "
-                        "class GF3Zoom {static boolean followDrag(){return false;} static boolean moving(){return false;} static void dispatch(a canvas){} static void reset(){} static boolean pinchEvent(float ratio,int x,int y,int dx,int dy){return false;}} "
+                        "class GF3Camera {static javax.microedition.lcdui.Graphics batch; static void flush(){} static boolean enabled(){return false;} "
+                        "static boolean image(javax.microedition.lcdui.Image i,int sx,int sy,int w,int h,int transform,int x,int y,int anchor){return false;} "
+                        "static boolean reuse(javax.microedition.lcdui.Graphics gc){return false;} static boolean fit(javax.microedition.lcdui.Graphics gc,javax.microedition.lcdui.Image src,int x,int y,int w,int h){return false;} static void sky(javax.microedition.lcdui.Graphics g){} static boolean world(){return false;} static boolean preview(javax.microedition.lcdui.Graphics dest){return false;}} "
+                        "class GF3Zoom {static boolean moving(){return false;} static void dispatch(a canvas){} static void reset(){} static boolean pinchEvent(float ratio,int x,int y,int dx,int dy){return false;}} "
                         "class GF3DogToys {static boolean pointer(int x,int y,int phase){return false;}} "
                         "class f {static void b(){}} class k {static int[][] a; static int[] p;"
                         "static void a(javax.microedition.lcdui.Graphics g,int x,int y,int layer){}}",

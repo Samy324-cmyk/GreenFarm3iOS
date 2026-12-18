@@ -23,7 +23,10 @@ final class GF3FenceArt {
         for(f pen=f.actors[0];pen!=null;pen=pen.next) {
             if(pen.q!=50 || pen.E!=167 || pen.y<20 || pen.y>21 || pen.a(4096))continue;
             int x=pen.r*a.B/100-a.camera.r,y=pen.s*a.B/100-a.camera.s;
-            if(x < -250 || x>1050 || y < -240 || y>608)continue;
+            // Manic paints a larger surface before cropping it to the LCD.
+            // A 12-tile side spans 216 px. Include the end posts, flowers
+            // and 123 px sign even when their anchors lie outside that surface.
+            if(x < -250 || x>g.K+250 || y < -240 || y>g.L+128)continue;
             if(!front && pen.a(16777216))piece(pen,167,0,0,0,0);
             boolean flowers=pen.y==21;
             int rail=flowers?165:161;
@@ -53,7 +56,7 @@ final class GF3FenceArt {
         // fractional zoom, so neighboring segments share one camera origin.
         int x=(pen.r+(tx-ty)*18)*a.B/100-a.camera.r;
         int y=(pen.s+(tx+ty)*9+shift)*a.B/100-a.camera.s;
-        if(x < -72 || x>872 || y < -72 || y>608)return;
+        if(x < -72 || x>g.K+72 || y < -72 || y>g.L+128)return;
         if(a.B==100)sprite.a(g.screen,frame,x,y,0);
         else sprite.c(g.screen,frame,x,y,a.B);
     }

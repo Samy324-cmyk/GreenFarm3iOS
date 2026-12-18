@@ -31,6 +31,8 @@ public class GLES2 {
     public static native void texParameteri(int target,int name,int value);
     public static native void viewport(int x,int y,int w,int h);
     public static native void disable(int cap);
+    public static native void enable(int cap);
+    public static native void blendFunc(int src,int dst);
     public static native void useProgram(Object program);
     public static native void enableVertexAttribArray(int index);
     public static native void vertexAttribPointer(int index,int size,int type,boolean normalized,int stride,int offset);
@@ -46,10 +48,12 @@ def compile_gles():
     src = Path(__file__).resolve().parents[1] / 'src/catalog'
     with TemporaryDirectory() as scratch:
         path = Path(scratch)
+        (path / 'Image.java').write_text('package javax.microedition.lcdui; public class Image{}',encoding='ascii')
+        (path / 'DirectUtils.java').write_text('package com.nokia.mid.ui; public class DirectUtils {public static native javax.microedition.lcdui.Image createImage(int w,int h,int argb);}',encoding='ascii')
         (path / 'Graphics.java').write_text(GRAPHICS, encoding='ascii')
         (path / 'GLES2.java').write_text(GLES2, encoding='ascii')
         subprocess.run(['javac', '--release', '8', '-Xlint:-options', '-g:none',
                         '-classpath', str(path), '-d', str(path),
-                        str(path / 'Graphics.java'), str(path / 'GLES2.java'),
+                        str(path / 'Graphics.java'), str(path / 'GLES2.java'),str(path/'Image.java'),str(path/'DirectUtils.java'),
                         str(src / 'GF3Surface.java'), str(src / 'GF3Gles.java')], check=True)
         return convert_helper((path / 'GF3Gles.class').read_bytes())

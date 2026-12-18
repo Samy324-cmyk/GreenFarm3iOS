@@ -26,6 +26,7 @@ NOKIA = {
 MANIC = 'pl/zb3/freej2me/'
 GRAPHICS = 'javax/microedition/lcdui/Graphics'
 GLES = {
+    'com/nokia/mid/ui/DirectUtils': {('createImage','(III)Ljavax/microedition/lcdui/Image;')},
     GRAPHICS: {('drawImage2', '(Ljava/lang/Object;IIIIIIZZ)V')},
     MANIC+'bridge/gles2/GLES2': {
         ('ensure','()V'), ('setSurface','(II)V'), ('bind','()V'), ('release','()V'),
@@ -35,7 +36,7 @@ GLES = {
         ('createBuffer','()Ljava/lang/Object;'), ('createTexture','()Ljava/lang/Object;'),
         ('bindBuffer','(ILjava/lang/Object;)V'), ('bufferData','(III)V'), ('bufferSubData','(III[F)V'),
         ('activeTexture','(I)V'), ('bindTexture','(ILjava/lang/Object;)V'), ('texParameteri','(III)V'),
-        ('viewport','(IIII)V'), ('disable','(I)V'), ('useProgram','(Ljava/lang/Object;)V'),
+        ('viewport','(IIII)V'), ('disable','(I)V'), ('enable','(I)V'), ('blendFunc','(II)V'), ('useProgram','(Ljava/lang/Object;)V'),
         ('enableVertexAttribArray','(I)V'), ('vertexAttribPointer','(IIIZII)V'),
         ('texImageFromGraphics','(L'+GRAPHICS+';IIII)V'), ('uniform4f','(Ljava/lang/Object;FFFF)V'),
         ('pixelStorei','(II)V'), ('drawArrays','(III)V'), ('getCanvasRef','()Ljava/lang/Object;'),
@@ -118,7 +119,7 @@ def check(jar, jad, libraries):
     classes = read_classes(jar)
     if any(name.startswith(GESTURES) for name in classes):
         raise ValueError('Device gesture classes must not be bundled in the MIDlet')
-    if GRAPHICS in classes or any(name.startswith(MANIC) for name in classes):
+    if 'com/nokia/mid/ui/DirectUtils' in classes or GRAPHICS in classes or any(name.startswith(MANIC) for name in classes):
         raise ValueError('Manic and LCDUI adapter stubs must not be bundled in the MIDlet')
     standard = {}
     for library in libraries:
@@ -142,7 +143,7 @@ def check(jar, jad, libraries):
             owner = classname(cf, int.from_bytes(ref[1:3], 'big'))
             signature = cf.pool[int.from_bytes(ref[3:5], 'big')]
             key = cf.string(int.from_bytes(signature[1:3], 'big')), cf.string(int.from_bytes(signature[3:5], 'big'))
-            manic = owner.startswith(MANIC) or (owner==GRAPHICS and key[0]=='drawImage2')
+            manic = (name=='GF3Gles' and owner=='com/nokia/mid/ui/DirectUtils') or owner.startswith(MANIC) or (owner==GRAPHICS and key[0]=='drawImage2')
             if manic and (name!='GF3Gles' or key not in GLES.get(owner,())):
                 raise ValueError(f'Unexpected Manic link in {name}: {owner}.{key[0]}{key[1]}')
             if not name.startswith('GF3'):

@@ -44,6 +44,7 @@ final class FenceArtProbe {
                         MarketProbe.method(actor,"k",void.class,int.class).invoke(pen,8);
                         heads.set(null,isolated);
                         next.set(ground,pen);next.set(pen,null);
+                        if(zoom==100)checkOverscan(loader,engine,camera,ground,target,row);
                         int[] reference=null;
                         if((Integer)MarketProbe.field(actor,pen,"as",int.class)!=28)
                             throw new AssertionError("12x12 placement mask missing");
@@ -90,6 +91,60 @@ final class FenceArtProbe {
             }
         }
         System.out.println("FENCES_OK");
+    }
+
+    // Manic draws both passes at 100% on an oversized, rotated surface, then
+    // samples a different window from it at each step of a pinch or pan.
+    private static void checkOverscan(ClassLoader loader,Class<?> engine,Object camera,
+                                      Object ground,Field target,int row)throws Exception {
+        Class<?> art=Class.forName("GF3FenceArt",true,loader),actor=camera.getClass();
+        Class<?> renderer=Class.forName("GF3Camera",true,loader);
+        int w=MarketProbe.variable(renderer,"W",int.class).getInt(null);
+        int h=MarketProbe.variable(renderer,"H",int.class).getInt(null);
+        Method far=MarketProbe.method(art,"following",actor,actor);
+        Method near=MarketProbe.method(art,"overlays",actor,int.class);
+        Field width=MarketProbe.variable(engine,"K",int.class),height=MarketProbe.variable(engine,"L",int.class);
+        Field rotation=MarketProbe.variable(Class.forName("e",true,loader),"c",int.class);
+        Field r=MarketProbe.variable(actor,"r",int.class),s=MarketProbe.variable(actor,"s",int.class);
+        int savedW=width.getInt(null),savedH=height.getInt(null),savedRot=rotation.getInt(null);
+        int savedX=r.getInt(camera),savedY=s.getInt(camera);
+        Object saved=target.get(null);
+        try {
+            int[] reference=null,rgb=new int[480*800];
+            Image wide=Image.createImage(h,w);
+            int[][] views={{800,480,0,0},{w,h,(w-800)/2,(h-480)/2},
+                           {w,h,w-800,0},{w,h,0,h-480},{w,h,w-800,h-480}};
+            int failures=0;
+            for(int[] view:views){
+                int vw=view[0],vh=view[1],x=view[2],y=view[3];
+                width.setInt(null,vw);height.setInt(null,vh);rotation.setInt(null,vh);
+                r.setInt(camera,2088-400-x);s.setInt(camera,1188-140-y);
+                Image frame=reference==null?Image.createImage(480,800):wide;
+                Graphics gc=frame.getGraphics();
+                gc.setColor(0x76ad40);gc.fillRect(0,0,vh,vw);
+                target.set(null,gc);
+                far.invoke(null,ground);
+                near.invoke(null,0);
+                frame.getRGB(rgb,0,480,vh-y-480,x,480,800);
+                if(reference==null){
+                    reference=rgb.clone();
+                    int ink=0;
+                    for(int p:rgb)if((p&0xffffff)!=0x76ad40)ink++;
+                    if(ink<20000)throw new AssertionError("Missing fence on the reference display");
+                    continue;
+                }
+                int error=0;
+                for(int i=0;i<rgb.length;i++)if(rgb[i]!=reference[i])error++;
+                String label="fence-"+row+"-wide-"+x+"-"+y;
+                System.out.println("FENCE "+label+" diff="+error);
+                if(error!=0 || x==w-800 && y==h-480)SceneCacheProbe.save(rgb,label);
+                failures+=error;
+            }
+            if(failures!=0)throw new AssertionError("Clipped fence "+row+" in overscan: "+failures+" pixels");
+        }finally{
+            width.setInt(null,savedW);height.setInt(null,savedH);rotation.setInt(null,savedRot);
+            r.setInt(camera,savedX);s.setInt(camera,savedY);target.set(null,saved);
+        }
     }
 
     private static void compare(int[] reference,int[] pixels,int dx,int dy,String label)throws Exception {

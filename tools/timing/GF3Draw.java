@@ -103,7 +103,7 @@ final class GF3Draw {
     }
     static void terrain(Graphics g,int x,int y,int layer) {
         int first=current.size;
-        k.a(g,x,y,layer);
+        if(!GF3Camera.reuse(g))k.a(g,x,y,layer);
         if(layer==0 && g!=null)GF3Camera.sky(g);
         if(g==target && g!=null && layer==0 && k.a!=null && k.a[0]!=null) {
             int[] state=k.a[0];
@@ -248,6 +248,7 @@ final class GF3Draw {
         if(stableSkyStart<w) groundRect(g,current,current.tileX,current.tileY,stableSkyStart,0,w,h);
     }
     private static Command record(Graphics g,int type,Object key,int x,int y,int w,int h,int a,int b,int sx,int sy) {
+        if(g==GF3Camera.batch)GF3Camera.flush();
         if(g!=target) {beforeWrite(g);return null;}
         if(!valid) return null;
         if(current.size==MAX_COMMANDS) {valid=false; return null;}
@@ -266,11 +267,13 @@ final class GF3Draw {
         if(c!=null && src.isMutable()) sources.put(src,src);
     }
     static void drawImage(Graphics g,Image src,int x,int y,int anchor) {
+        if(g==GF3Camera.batch && GF3Camera.image(src,0,0,src.getWidth(),src.getHeight(),0,x,y,anchor))return;
         if(g==target && valid)image(record(g,IMAGE,src,x,y,src.getWidth(),src.getHeight(),anchor,0,0,0),src);
         else beforeWrite(g);
         g.drawImage(src,x,y,anchor);
     }
     static void drawRegion(Graphics g,Image src,int sx,int sy,int w,int h,int transform,int x,int y,int anchor) {
+        if(g==GF3Camera.batch && GF3Camera.image(src,sx,sy,w,h,transform,x,y,anchor))return;
         image(record(g,REGION,src,x,y,w,h,anchor,transform,sx,sy),src);
         g.drawRegion(src,sx,sy,w,h,transform,x,y,anchor);
     }

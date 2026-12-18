@@ -108,7 +108,6 @@ final class GF3Zoom {
             listenerCanvas.repaint();
         }
     }
-    static boolean followDrag(){return panning && moving();}
     static boolean moving(){
         return (gesture || pinch || panning) && System.currentTimeMillis()-lastMotion<40;
     }
@@ -133,6 +132,7 @@ final class GF3Zoom {
     }
     static synchronized boolean pinchEvent(float factor,int x,int y,int dx,int dy){
         if(!primary || secondary || pinch || !canZoom() || !(factor>0))return false;
+        GF3Presentation.touch();
         lastSample=System.currentTimeMillis();
         if(!gesture){
             begin(x-dx,y-dy);
@@ -208,6 +208,7 @@ final class GF3Zoom {
         phases[tail]=phase;xs[tail]=x;ys[tail]=y;
     }
     static synchronized void pointer(a canvas,int x,int y,int phase) {
+        GF3Presentation.touch();
         String id;
         try {id=System.getProperty("com.nokia.pointer.number");}
         catch(SecurityException unavailable){id=null;}

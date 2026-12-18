@@ -33,7 +33,7 @@ final class GF3Presentation {
     private static volatile g canvas;
     private static volatile boolean nativePending;
     private static int lastRemaining;
-    private static long tickStart, nextDeadline;
+    private static long tickStart, nextDeadline, nextFrame, nextRefresh;
     private static Image game;
     private static volatile int moving;
     private static long lastNative;
@@ -42,6 +42,8 @@ final class GF3Presentation {
     private static Graphics composedGraphics;
     private static int screenId=-1;
     private static long lastSave;
+    private static volatile long lastTouch;
+    static void touch(){lastTouch=System.currentTimeMillis();}
     private static boolean saving;
 
     static synchronized void saveNow(){
@@ -55,7 +57,12 @@ final class GF3Presentation {
         long now=System.currentTimeMillis();
         if(a.a()!=17 || !a.gf3SaveReady() || a.f()<3){lastSave=0;return;}
         if(lastSave==0){lastSave=now;return;}
-        if(now<lastSave || now-lastSave>=15000L)saveNow();
+        // RMS serialises both farm records synchronously. Prefer a short
+        // pause between touches, with a hard deadline even on a long drag.
+        // Explicit pause and quit snapshots always call saveNow directly.
+        long age=now-lastSave;
+        if(age<0 || age>=20000L || age>=15000L &&
+           (now<lastTouch || now-lastTouch>=750L))saveNow();
     }
     private static volatile int nativeCost,betweenCost;
     public static int ticks, presentations, interpolated, matchedSprites;
@@ -65,11 +72,28 @@ final class GF3Presentation {
         nativePending=true;
         // Coalesce a logic tick with the display-synchronised touch repaint.
         // A held finger or missing event must never starve the simulation.
-        if(waiting || !GF3Zoom.moving())owner.repaint();
+        if(waiting || screenId!=17 || g.o || g.M>=0 || !GF3Camera.enabled())owner.repaint();
     }
 
     static synchronized void paint(g owner,Graphics screen) {
         boolean intermediate=!nativePending;
+        if(screenId==17 && !g.o && g.M<0 && GF3Camera.enabled()){
+            long now=System.currentTimeMillis();
+            if(nextFrame==0 || now<nextFrame-100 || now>nextFrame+PERIOD)nextFrame=now;
+            intermediate=now+5<nextFrame;
+            if(!intermediate)nextFrame+=PERIOD;
+            nativePending=false;
+            // On high-refresh displays honour the saved 60/120 preference.
+            // Use scaled milliseconds to avoid rounding 16.67 ms to 17.
+            int target=fps();
+            long clock=now*target;
+            if(intermediate && nextRefresh-clock>target*4 && nextRefresh-clock<=1000){
+                owner.repaint();
+                return;
+            }
+            if(nextRefresh<clock-target*6 || nextRefresh>clock+target*4)nextRefresh=clock;
+            nextRefresh+=1000;
+        }else nextFrame=nextRefresh=0;
         if(!intermediate)nativePending=false;
         canvas=owner;
         int width=owner.getWidth(),height=owner.getHeight();
@@ -149,7 +173,7 @@ final class GF3Presentation {
         presentations++;
         // Manic commits repaints on the next display refresh. Keep that
         // cadence on devices that send fewer drag events than LCD frames.
-        if(screenId==17 && GF3Zoom.followDrag())owner.repaint();
+        if(screenId==17 && g.M<0 && GF3Camera.enabled())owner.repaint();
     }
     static void waitForTick(long millis) throws InterruptedException {
         long now=System.currentTimeMillis(), end=now+millis;
@@ -161,6 +185,10 @@ final class GF3Presentation {
         nextDeadline=end;
         g owner=canvas;
         // Only fill actual idle time. A slow renderer never causes extra simulation updates.
+        if(screenId==17 && GF3Camera.enabled()){
+            if(millis>0)Thread.sleep(millis);
+            return;
+        }
         int target=fps();
         for(int step=1;owner!=null && step<target/20 && !GF3Zoom.moving();step++) {
             // A simulation frame takes longer to draw than an intermediate

@@ -98,6 +98,7 @@ jobs:
           python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" zoom-check --probe zoom --rms-from tests/emulator/fixtures/level3
           python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" horizon-check --probe horizon --rms-from tests/emulator/fixtures/level3
           python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" scenery-check --probe scenery --rms-from tests/emulator/fixtures/level3
+          python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" fences-check --probe fences --rms-from tests/emulator/fixtures/level3
           python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" motion-check --probe motion --rms-from tests/emulator/fixtures/level3
           python3 tests/catalog/check_market.py build/GreenFarm3-MX.jar "$MIDP_API" pause-check --probe pause --rms-from tests/emulator/fixtures/level3
           python3 tests/sprites/verify_horizon.py "$SOURCE_APK" horizon-check
@@ -327,6 +328,8 @@ jobs:
             mill-story/diary-card-*.png
             horizon-check/run.log
             scenery-check/run.log
+            fences-check/run.log
+            fences-check/*.png
             motion-check/run.log
             pause-check/*.png
             pause-check/run.log
@@ -412,6 +415,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: python tests/manic/live_zoom.py build/GreenFarm3-MX.jar manic-zoom-live --engine webkit
 
+      - name: Medir la granja en reposo y al caminar en dos niveles de zoom
+        if: ${{ !cancelled() }}
+        run: |
+          python tests/manic/idle.py build/GreenFarm3-MX.jar manic-idle --engine webkit
+          python tests/manic/idle.py build/GreenFarm3-MX.jar manic-idle-75 --engine webkit --zoom 75
+
       - name: Guardar las mediciones y capturas de Manic
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -423,6 +432,7 @@ jobs:
             manic-pan*/
             manic-zoom/
             manic-zoom-live/
+            manic-idle*/
           if-no-files-found: warn
 
   iphone:

@@ -123,7 +123,7 @@ def patch_horizon(actor_data, terrain_data):
               static int cameraX(int layer){return 0;} static int cameraY(int layer){return 0;}
               static int e(){return 0;} static void fill(int x,int y,int w,int h,boolean all){}
               static void sprite(int layer,e pic,int frame,int x,int y,boolean all,int[] clip){}}
-            class g {static javax.microedition.lcdui.Graphics screen;
+            class g {static javax.microedition.lcdui.Graphics screen;static int K,L;
               static void o(){} static void n(int zoom){} static void p(){}}""")
         source=Path(__file__).resolve().parents[1]/'src/catalog/GF3Horizon.java'
         subprocess.run(['javac','--release','8','-Xlint:-options','-g:none','-d',tmp,

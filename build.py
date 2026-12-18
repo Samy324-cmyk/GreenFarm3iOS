@@ -21,7 +21,8 @@ from tools.ground_art import ground_tiles, patch_horizon
 from tools.loading_screen import restore_loading_screen
 from tools.startup_logo import center_startup_logo
 from tools.farm_hud_text import patch_farm_hud_text
-from tools.zoom_input import build_zoom
+from tools.timing.classfile import ClassFile
+from tools.zoom_input import build_zoom, redirect_actors
 from tools.farm_audio import patch_farm_audio, patch_audio_boot, patch_harvest_audio
 from tools.sprites import build_sprites
 from tools.sprite_runtime import patch_renderer
@@ -231,6 +232,9 @@ def build(args):
             classes.update(patch_enclosures(classes))
             classes.update(patch_wheel(classes,apk,api))
             classes.update(patch_watermill_world(classes, jar, apk))
+            farm_actor=ClassFile(classes['f.class'])
+            redirect_actors(farm_actor)
+            classes['f.class']=farm_actor.bytes()
             classes.update(watermill_menu(apk))
             classes.update(textile_menu())
             changes = world | media | sprites | renderer | classes
